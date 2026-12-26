@@ -42,3 +42,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v0.9.0 — Pure-Rust DEFLATE/PNG Encoder & TrueType (`ttf`/`ttc`) Analytical Outline Rasterizer
 - Implemented zero-dependency pure-Rust PNG encoder (`rulen-render::png_codec`) with PNG Sub-filter, CRC32, Adler32, and LZ77 + Fixed-Huffman DEFLATE compression.
 - Implemented zero-dependency pure-Rust TrueType (`ttf`/`ttc` `glyf`+`loca`+`cmap`+`hmtx`) parser and 4× analytical scanline coverage rasterizer (`rulen-render::ttf`) supporting Latin Regular/Bold, Monospace, and CJK system fonts with global glyph caching plus a built-in geometric vector stroke fallback.
+
+## v0.10.0 — Pure-Rust Anti-Aliased HD PNG Rasterizer
+- Implemented zero-dependency pure-Rust 2D software rasterizer (`rulen-render::png`) achieving 1:1 visual parity with SVG: analytical SDF rounded rectangles & soft ambient drop shadows, vertical surface gradients, dashed container outlines, Bezier-filleted orthogonal paths, arrowheads & crow's-foot markers, 25 vector tech icons, ER entity tables, sequence fragments, and crisp TrueType Latin+CJK typography at configurable HD scale (default 2×).
