@@ -2,7 +2,7 @@
 
 use rulen_layout::{evaluate_scene, layout, layout_autofix};
 use rulen_parse::{parse, to_rulen_dsl};
-use rulen_render::{render_ascii, render_png, render_svg, render_unicode};
+use rulen_render::{render_ascii, render_html, render_png, render_svg, render_unicode};
 use rulen_theme::Theme;
 
 fn assert_renders_all_formats(src: &str, name: &str) {
@@ -204,7 +204,136 @@ fn mermaid_round_trip_conversion_and_all_five_themes() {
         let th = Theme::by_name(tname);
         let svg = render_svg(&scene, &th);
         let png = render_png(&scene, &th, 1.0);
+        let html = render_html(&scene, &th);
         assert!(svg.contains("<svg"));
         assert!(png.starts_with(&[137, 80, 78, 71]));
+        assert!(html.contains("<!DOCTYPE html>") && html.contains("<svg"));
     }
+}
+
+#[test]
+fn chaos_100_random_topologies_property_fuzzer() {
+    let mut rng: u64 = 0x5EED_CAFE_BABE_1337;
+    let mut next_u64 = || {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        rng
+    };
+
+    for trial in 0..100 {
+        let n_nodes = 4 + (next_u64() as usize % 18); // 4..21 nodes
+        let n_edges = n_nodes + (next_u64() as usize % (n_nodes * 2));
+        let dir = if trial % 2 == 0 { "TB" } else { "LR" };
+        let sketch = trial % 5 == 0;
+        let has_groups = trial % 3 != 0;
+
+        let mut src = format!(
+            "diagram: arch\ndirection: {dir}\ntitle: \"Fuzz #{trial}\"\n{}\n",
+            if sketch { "sketch: true" } else { "" }
+        );
+
+        let group_count = if has_groups { 1 + (next_u64() as usize % 3) } else { 0 };
+        for g in 0..group_count {
+            src.push_str(&format!("group g{g} \"Cluster {g}\" [tone=info] {{\n"));
+            let per_g = (n_nodes / (group_count + 1)).max(1);
+            let start = g * per_g;
+            let end = ((g + 1) * per_g).min(n_nodes);
+            for i in start..end {
+                let lbl = if i % 4 == 0 {
+                    format!("服务节点 N{i}")
+                } else {
+                    format!("Service {i}")
+                };
+                src.push_str(&format!("  n{i}: \"{lbl}\" [icon=server]\n"));
+            }
+            src.push_str("}\n");
+        }
+        for i in 0..n_nodes {
+            if !src.contains(&format!("n{i}:")) {
+                src.push_str(&format!("n{i}: \"Node {i}\" [icon=api]\n"));
+            }
+        }
+        for e in 0..n_edges {
+            let u = next_u64() as usize % n_nodes;
+            let v = next_u64() as usize % n_nodes;
+            let op = match e % 3 {
+                0 => "->",
+                1 => "-->",
+                _ => "..>",
+            };
+            if e % 2 == 0 {
+                src.push_str(&format!("n{u} {op} n{v}: \"e{e}\"\n"));
+            } else {
+                src.push_str(&format!("n{u} {op} n{v}\n"));
+            }
+        }
+
+        let diag = parse(&src).unwrap_or_else(|e| panic!("fuzz #{trial} parse err: {e}"));
+        let scene = layout(&diag, trial as u64 % 6);
+        let eval = evaluate_scene(&scene);
+        assert!(
+            scene.width.is_finite() && scene.height.is_finite() && scene.width > 0.0 && scene.height > 0.0,
+            "fuzz #{trial}: non-finite scene bounds"
+        );
+        assert_eq!(eval.node_overlaps, 0, "fuzz #{trial} had node overlaps!");
+
+        let svg = render_svg(&scene, &Theme::linear_dark());
+        assert!(svg.starts_with("<svg") && !svg.contains("NaN"), "fuzz #{trial} invalid SVG");
+        let asc = render_ascii(&scene);
+        assert!(asc.is_ascii(), "fuzz #{trial} non-ascii output");
+    }
+}
+
+#[test]
+fn chaos_60_node_enterprise_scale_architecture() {
+    let mut src = String::from("diagram: arch\ndirection: TB\ntitle: \"60-Node Enterprise Mesh\"\n");
+    for tier in 0..6 {
+        src.push_str(&format!("group t{tier} \"Domain Tier {tier}\" [icon=layers, tone=primary] {{\n"));
+        for k in 0..10 {
+            let id = tier * 10 + k;
+            src.push_str(&format!(
+                "  s{id}: \"Microservice {id}\" [icon=server, sub=\"v{tier}.{k}\"]\n"
+            ));
+        }
+        src.push_str("}\n");
+    }
+    for tier in 0..5 {
+        for k in 0..10 {
+            let u = tier * 10 + k;
+            let v = (tier + 1) * 10 + k;
+            src.push_str(&format!("s{u} -> s{v}: \"rpc\"\n"));
+            if k + 1 < 10 && k % 3 == 0 {
+                src.push_str(&format!("s{u} --> s{}\n", (tier + 1) * 10 + k + 1));
+            }
+        }
+    }
+
+    let diag = parse(&src).expect("parse 60-node graph");
+    let scene = layout(&diag, 0);
+    let eval = evaluate_scene(&scene);
+    assert_eq!(scene.nodes.len(), 60);
+    assert_eq!(eval.node_overlaps, 0);
+    let svg = render_svg(&scene, &Theme::vercel_mono());
+    assert!(svg.starts_with("<svg") && !svg.contains("NaN"));
+}
+
+#[test]
+fn mermaid_style_hex_and_sketch_mode_end_to_end() {
+    let mmd = r#"
+        flowchart TB
+          A[Ingest] --> B{Validate}
+          B -->|ok| C[(Warehouse)]
+          style A fill:#1e293b,stroke:#38bdf8
+          style C fill:#052e16,stroke:#4ade80
+    "#;
+    let mut diag = parse(mmd).expect("parse mermaid with style");
+    assert_eq!(diag.find_node("A").unwrap().custom_fill.as_deref(), Some("#1e293b"));
+    assert_eq!(diag.find_node("C").unwrap().custom_stroke.as_deref(), Some("#4ade80"));
+    diag.sketch = true;
+    let scene = layout(&diag, 0);
+    let svg = render_svg(&scene, &Theme::notion_editorial());
+    let png = render_png(&scene, &Theme::notion_editorial(), 1.0);
+    assert!(svg.contains("<svg") && svg.contains("#1E293B"));
+    assert!(png.starts_with(&[137, 80, 78, 71]));
 }

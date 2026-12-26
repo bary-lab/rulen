@@ -165,3 +165,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Added zero-dependency self-contained HTML5 viewer (`rulen-render::html`, `--format html` / `.html` auto-detect, also exposed in MCP `render_diagram`) featuring smooth pan/zoom, live node search (`/`), click-to-inspect metadata & connection drawer, and one-click SVG download.
 - Added zero-dependency live hot-reload `rulen watch <input> -o <output>` printing real-time render latency and layout quality score on every save.
 - Upgraded Mermaid flowchart parser to preserve custom `style <node> fill:#...,stroke:#...` hex colors and tones.
+
+## v3.0.0 — Multi-Profile Autofix Expansion, 100-Graph Chaos Property Fuzzer & 60-Node Enterprise Stress Suite
+- Expanded `SugiyamaConfig::for_seed` to 6 distinct spacing/cluster-cohesion profiles for richer multi-seed `eval --autofix` convergence.
+- Added a **100-graph deterministic property-based topology fuzzer** (`chaos_100_random_topologies_property_fuzzer`) covering random cyclic/DAG/nested/bilingual/sketch topologies verifying 0 panics, 0 NaNs, 0 node overlaps, and valid SVG/ASCII across all 100 graphs.
+- Added 60-node 6-tier enterprise mesh stress test, Mermaid hex `style` + `--sketch` E2E test, and expanded live binary E2E checks across all 9 flagship diagrams (`01`..`09`) + HTML/SVG/Unicode/ASCII streaming (23/23 workspace tests passing).

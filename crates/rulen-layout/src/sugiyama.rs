@@ -51,19 +51,20 @@ pub struct SugiyamaConfig {
 
 impl SugiyamaConfig {
     pub fn for_seed(seed: u64) -> Self {
-        // Explore slightly varied spacing and tie-breaking strategies across seeds
-        let variant = seed % 4;
-        let (node_sep, rank_sep) = match variant {
-            0 => (42.0, 68.0),
-            1 => (48.0, 74.0),
-            2 => (36.0, 64.0),
-            _ => (52.0, 78.0),
+        // Explore rich spacing, cluster-cohesion, and tie-breaking profiles across seeds
+        let (node_sep, rank_sep, cluster_sep) = match seed % 6 {
+            0 => (42.0, 68.0, 56.0),
+            1 => (48.0, 74.0, 58.0),
+            2 => (36.0, 64.0, 52.0),
+            3 => (52.0, 78.0, 62.0),
+            4 => (40.0, 72.0, 48.0),
+            _ => (46.0, 66.0, 54.0),
         };
         Self {
             seed,
             node_sep,
             rank_sep,
-            cluster_sep: 56.0,
+            cluster_sep,
         }
     }
 }

@@ -18,7 +18,7 @@ fn repo_root() -> PathBuf {
 }
 
 #[test]
-fn all_six_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
+fn all_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
     let root = repo_root();
     let files = [
         "examples/01_cloud_microservices.rulen",
@@ -28,6 +28,8 @@ fn all_six_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
         "examples/05_raft_consensus_fsm.rulen",
         "examples/06_layered_system_architecture.rulen",
         "examples/07_mermaid_compat.mmd",
+        "examples/08_llm_inference_cluster.rulen",
+        "examples/09_whiteboard_sketch_demo.rulen",
     ];
 
     for rel in files {
@@ -122,9 +124,9 @@ fn live_mcp_stdio_pipe_round_trip_and_token_budget() {
 fn cli_renders_svg_unicode_ascii_and_png_from_stdin() {
     let src = "diagram: flow\na: \"Edge\" [icon=globe]\nb: \"Core\" [icon=server]\na -> b: \"TLS\"\n";
 
-    for fmt in ["svg", "unicode", "ascii"] {
+    for fmt in ["svg", "html", "unicode", "ascii"] {
         let mut child = Command::new(bin_path())
-            .args(["render", "-", "--format", fmt])
+            .args(["render", "-", "--format", fmt, "--theme", "vercel-mono", "--sketch"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -135,6 +137,8 @@ fn cli_renders_svg_unicode_ascii_and_png_from_stdin() {
         let s = String::from_utf8(out.stdout).unwrap();
         if fmt == "svg" {
             assert!(s.starts_with("<svg"));
+        } else if fmt == "html" {
+            assert!(s.starts_with("<!DOCTYPE html>") && s.contains("<svg"));
         } else if fmt == "ascii" {
             assert!(s.is_ascii() && s.contains("Edge") && s.contains("Core"));
         } else {
