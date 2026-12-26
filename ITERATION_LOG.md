@@ -61,3 +61,19 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v0.14.0 — Chaos Topology Test Suite & Sub-1MB Verification
 - Added `crates/rulen-cli/tests/chaos.rs` stress-testing triple self-loops, 5× parallel multi-edges, dense cyclic K5 tournaments, 6-level deep nested containers (verifying strict parent-encloses-child invariants), ultra-long bilingual CJK+English labels, empty/single/disconnected graphs, Mermaid round-trip conversion, and all 5 themes across SVG/PNG/Unicode/ASCII.
 - Verified `release-lite` binary size: **637 KB (652,464 bytes)** — well below the 950 KB ceiling!
+
+## v1.0.0 — First Full Release Milestone & 6 Real-World Engineering Diagrams Pixel Audit
+- Authored 6 complex engineering diagrams in `examples/`:
+  1. `01_cloud_microservices.rulen` (Linear Dark, nested VPC/EKS/Data clusters)
+  2. `02_multi_agent_mcp_sequence.rulen` (Stripe Light, 6 lifelines, nested `loop`/`par`/`alt`)
+  3. `03_gpu_raytracing_pipeline.rulen` (Blueprint, LR RT pipeline with ReSTIR feedback loop)
+  4. `04_ecommerce_er.rulen` (Notion Editorial, 8 relational tables, crow's-foot ER)
+  5. `05_raft_consensus_fsm.rulen` (Nord, Raft consensus FSM with PreVote & self-loops)
+  6. `06_layered_system_architecture.rulen` (Linear Dark, 5-tier AI platform architecture grid)
+- Benchmarked 100 SVG renders in **97.08 ms (0.971 ms/diagram)**; `release-lite` binary **637 KB**.
+- Pixel-inspected all 6 rendered 2× HD PNGs via `read_file` and catalogued concrete polish targets for v1.1–v1.6:
+  - Obstacle-avoidance corridor oscillation on multi-tier Grid skip-edges (`06`).
+  - FAS cycle-removal root priority for State initial `[*]` entry nodes (`05`).
+  - Sequence activation bar overlapping fragment header labels + `PAR` `and` divider keyword (`02`).
+  - Container header & badge clearance vs incoming wires and edge labels (`01`, `03`, `06`).
+  - Cylinder micro-badge vertical offset below top ellipse rim (`01`).

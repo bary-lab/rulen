@@ -1,0 +1,237 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1374" height="1703" viewBox="0 0 1374.0 1703.0" fill="none">
+  <defs>
+    <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.11"/>
+    </filter>
+    <pattern id="bg-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.05" fill="rgba(100,116,139,0.173)"/>
+    </pattern>
+    <linearGradient id="grad-neutral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FAFCFF"/>
+    </linearGradient>
+    <linearGradient id="grad-primary" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6F5FF"/>
+      <stop offset="100%" stop-color="#F5F7FF"/>
+    </linearGradient>
+    <linearGradient id="grad-accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F0FAFA"/>
+      <stop offset="100%" stop-color="#F3F9FC"/>
+    </linearGradient>
+    <linearGradient id="grad-success" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F1F9F6"/>
+      <stop offset="100%" stop-color="#F3F9FB"/>
+    </linearGradient>
+    <linearGradient id="grad-warning" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDF7F0"/>
+      <stop offset="100%" stop-color="#F9F8F8"/>
+    </linearGradient>
+    <linearGradient id="grad-danger" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDF1F4"/>
+      <stop offset="100%" stop-color="#F9F5F9"/>
+    </linearGradient>
+    <linearGradient id="grad-info" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F0F8FC"/>
+      <stop offset="100%" stop-color="#F3F8FD"/>
+    </linearGradient>
+    <linearGradient id="grad-muted" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6F7F8"/>
+      <stop offset="100%" stop-color="#F6F8FC"/>
+    </linearGradient>
+  </defs>
+  <rect width="1374.0" height="1703.0" fill="#F6F9FC"/>
+  <rect width="1374.0" height="1703.0" fill="url(#bg-grid)"/>
+  <g id="header">
+    <rect x="34" y="24" width="4" height="38.0" rx="2" fill="#635BFF"/>
+    <text x="48" y="42" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.02em" fill="#0A2540">多 Agent MCP 协同交互时序 · Multi-Agent MCP Workflow</text>
+    <text x="48" y="61" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="400" fill="#425466">Structured Planning · Parallel Tool Calls · Sandbox Verification Loop</text>
+    <line x1="34" y1="76.0" x2="1340.0" y2="76.0" stroke="#E3E8EE" stroke-width="1" opacity="0.6"/>
+  </g>
+  <g id="sequence-blocks">
+    <rect x="689.5" y="637.0" width="628.5" height="816.0" rx="10" fill="#E8F4F7" fill-opacity="0.45" stroke="#77C6CD" stroke-width="1.3" stroke-dasharray="5 3"/>
+    <path d="M 689.5 637.0 H 737.5 L 737.5 653.0 L 731.5 659.0 H 689.5 Z" fill="#00A6A6"/>
+    <text x="712.0" y="651.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#FFFFFF">LOOP</text>
+    <text x="747.5" y="652.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="600" fill="#425466">[Autonomous Edit &amp; Verify (max 6 rounds)]</text>
+    <rect x="717.5" y="803.0" width="572.5" height="322.0" rx="10" fill="#E9F4F4" fill-opacity="0.45" stroke="#7DC3B3" stroke-width="1.3" stroke-dasharray="5 3"/>
+    <path d="M 717.5 803.0 H 759.0 L 759.0 819.0 L 753.0 825.0 H 717.5 Z" fill="#0E9F6E"/>
+    <text x="736.8" y="817.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#FFFFFF">PAR</text>
+    <text x="769.0" y="818.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="600" fill="#425466">[Static Analysis]</text>
+    <line x1="717.5" y1="967.0" x2="1290.0" y2="967.0" stroke="#7DC3B3" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <text x="729.5" y="982.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="600" fill="#0B825A">else [Test &amp; Visual Check]</text>
+    <rect x="717.5" y="1155.0" width="377.0" height="268.0" rx="10" fill="#EEF0FC" fill-opacity="0.45" stroke="#A3A5F5" stroke-width="1.3" stroke-dasharray="5 3"/>
+    <path d="M 717.5 1155.0 H 759.0 L 759.0 1171.0 L 753.0 1177.0 H 717.5 Z" fill="#635BFF"/>
+    <text x="736.8" y="1169.5" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700" fill="#FFFFFF">ALT</text>
+    <text x="769.0" y="1170.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="600" fill="#425466">[All checks &amp; layout score &gt;= 95]</text>
+    <line x1="717.5" y1="1319.0" x2="1094.5" y2="1319.0" stroke="#A3A5F5" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <text x="729.5" y="1334.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="600" fill="#514BD1">else [Visual overlap detected]</text>
+  </g>
+  <g id="lifelines">
+    <line x1="120.0" y1="166.0" x2="120.0" y2="1615.0" stroke="#8792A2" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>
+    <line x1="352.0" y1="166.0" x2="352.0" y2="1615.0" stroke="#8792A2" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>
+    <line x1="587.0" y1="166.0" x2="587.0" y2="1615.0" stroke="#8792A2" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>
+    <line x1="779.5" y1="166.0" x2="779.5" y2="1615.0" stroke="#8792A2" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>
+    <line x1="1032.5" y1="166.0" x2="1032.5" y2="1615.0" stroke="#8792A2" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>
+    <line x1="1228.0" y1="166.0" x2="1228.0" y2="1615.0" stroke="#8792A2" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>
+    <rect x="581.0" y="304.0" width="12.0" height="171.0" rx="3.5" fill="#DEF3F3" stroke="#00A6A6" stroke-width="1.3"/>
+    <rect x="1026.5" y="708.0" width="12.0" height="57.0" rx="3.5" fill="#FAEDDF" stroke="#D97706" stroke-width="1.3"/>
+    <rect x="1222.0" y="874.0" width="12.0" height="57.0" rx="3.5" fill="#EBEDF0" stroke="#64748B" stroke-width="1.3"/>
+    <rect x="1222.0" y="1030.0" width="12.0" height="57.0" rx="3.5" fill="#EBEDF0" stroke="#64748B" stroke-width="1.3"/>
+    <rect x="773.5" y="599.0" width="12.0" height="903.0" rx="3.5" fill="#E0F3EC" stroke="#0E9F6E" stroke-width="1.3"/>
+    <rect x="346.0" y="247.0" width="12.0" height="1326.0" rx="3.5" fill="#EBEAFF" stroke="#635BFF" stroke-width="1.3"/>
+  </g>
+  <g id="edges">
+    <path d="M 120.0 247.0 L 352.0 247.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="352.0,247.0 342.5,251.5 344.6,247.0 342.5,242.5" fill="#8792A2"/>
+    <path d="M 358.0 304.0 L 587.0 304.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="587.0,304.0 577.5,308.5 579.6,304.0 577.5,299.5" fill="#8792A2"/>
+    <path d="M 593.0 361.0 L 1032.5 361.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1032.5,361.0 1023.0,365.5 1025.1,361.0 1023.0,356.5" fill="#8792A2"/>
+    <path d="M 1032.5 418.0 L 593.0 418.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="593.0,418.0 602.5,413.5 600.4,418.0 602.5,422.5" fill="#8792A2"/>
+    <path d="M 581.0 475.0 L 358.0 475.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="358.0,475.0 367.5,470.5 365.4,475.0 367.5,479.5" fill="#8792A2"/>
+    <path d="M 358.0 599.0 L 779.5 599.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="779.5,599.0 770.0,603.5 772.1,599.0 770.0,594.5" fill="#8792A2"/>
+    <path d="M 785.5 708.0 L 1032.5 708.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1032.5,708.0 1023.0,712.5 1025.1,708.0 1023.0,703.5" fill="#8792A2"/>
+    <path d="M 1026.5 765.0 L 785.5 765.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="785.5,765.0 795.0,760.5 792.9,765.0 795.0,769.5" fill="#8792A2"/>
+    <path d="M 785.5 874.0 L 1228.0 874.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1228.0,874.0 1218.5,878.5 1220.6,874.0 1218.5,869.5" fill="#8792A2"/>
+    <path d="M 1222.0 931.0 L 785.5 931.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="785.5,931.0 795.0,926.5 792.9,931.0 795.0,935.5" fill="#8792A2"/>
+    <path d="M 785.5 1030.0 L 1228.0 1030.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1228.0,1030.0 1218.5,1034.5 1220.6,1030.0 1218.5,1025.5" fill="#8792A2"/>
+    <path d="M 1222.0 1087.0 L 785.5 1087.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="785.5,1087.0 795.0,1082.5 792.9,1087.0 795.0,1091.5" fill="#8792A2"/>
+    <path d="M 785.5 1226.0 L 1032.5 1226.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1032.5,1226.0 1023.0,1230.5 1025.1,1226.0 1023.0,1221.5" fill="#8792A2"/>
+    <path d="M 1032.5 1283.0 L 785.5 1283.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="785.5,1283.0 795.0,1278.5 792.9,1283.0 795.0,1287.5" fill="#8792A2"/>
+    <path d="M 785.5 1355.0 L 819.5 1355.0 Q 827.5 1355.0 827.5 1363.0 L 827.5 1383.0 Q 827.5 1391.0 819.5 1391.0 L 785.5 1391.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="785.5,1391.0 795.0,1386.5 792.9,1391.0 795.0,1395.5" fill="#8792A2"/>
+    <path d="M 773.5 1502.0 L 358.0 1502.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="358.0,1502.0 367.5,1497.5 365.4,1502.0 367.5,1506.5" fill="#8792A2"/>
+    <path d="M 346.0 1573.0 L 120.0 1573.0" stroke="#8792A2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="120.0,1573.0 129.5,1568.5 127.4,1573.0 129.5,1577.5" fill="#8792A2"/>
+  </g>
+  <g id="participants">
+    <rect x="56.0" y="102.0" width="128.0" height="64.0" rx="12.0" fill="url(#grad-info)" stroke="#62AED8" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="68.0" y="103.0" width="104.0" height="3" rx="1.5" fill="#0284C7"/>
+    <rect x="68.0" y="122.0" width="24.0" height="24.0" rx="6.5" fill="#DEEFF8"/>
+    <g transform="translate(72.0,126.0) scale(0.6667)" stroke="#0284C7" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12.0" cy="8.0" r="3.8" fill="none"/>
+      <polyline points="5.0,19.5 6.2,15.8 9.0,14.2 15.0,14.2 17.8,15.8 19.0,19.5" fill="none"/>
+    </g>
+    <text x="101.0" y="132.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Developer</text>
+    <text x="101.0" y="147.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10" fill="#425466">IDE / CLI</text>
+    <rect x="56.0" y="1615.0" width="128.0" height="49.9" rx="12.0" fill="url(#grad-info)" stroke="#62AED8" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="120.0" y="1644.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Developer</text>
+    <rect x="280.0" y="102.0" width="144.0" height="64.0" rx="12.0" fill="url(#grad-primary)" stroke="#9897F6" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="292.0" y="103.0" width="120.0" height="3" rx="1.5" fill="#635BFF"/>
+    <rect x="292.0" y="122.0" width="24.0" height="24.0" rx="6.5" fill="#EBEAFF"/>
+    <g transform="translate(296.0,126.0) scale(0.6667)" stroke="#635BFF" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4.5" y="7.5" width="15.0" height="11.5" rx="3.0" fill="none"/>
+      <line x1="12.0" y1="3.8" x2="12.0" y2="7.5"/>
+      <circle cx="12.0" cy="3.5" r="1.0" fill="#635BFF" stroke="none"/>
+      <circle cx="9.2" cy="13.0" r="1.3" fill="#635BFF" stroke="none"/>
+      <circle cx="14.8" cy="13.0" r="1.3" fill="#635BFF" stroke="none"/>
+      <line x1="9.5" y1="16.2" x2="14.5" y2="16.2"/>
+    </g>
+    <text x="325.0" y="132.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Orchestrator</text>
+    <text x="325.0" y="147.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10" fill="#425466">Task Router</text>
+    <rect x="280.0" y="1615.0" width="144.0" height="49.9" rx="12.0" fill="url(#grad-primary)" stroke="#9897F6" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="352.0" y="1644.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Orchestrator</text>
+    <rect x="510.0" y="102.0" width="154.0" height="64.0" rx="12.0" fill="url(#grad-accent)" stroke="#61C1C6" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="522.0" y="103.0" width="130.0" height="3" rx="1.5" fill="#00A6A6"/>
+    <rect x="522.0" y="122.0" width="24.0" height="24.0" rx="6.5" fill="#DEF3F3"/>
+    <g transform="translate(526.0,126.0) scale(0.6667)" stroke="#00A6A6" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12.0,3.0 14.0,9.5 20.5,11.5 14.0,13.5 12.0,20.0 10.0,13.5 3.5,11.5 10.0,9.5" fill="none"/>
+      <circle cx="18.5" cy="5.5" r="1.2" fill="#00A6A6" stroke="none"/>
+      <circle cx="5.5" cy="18.5" r="1.0" fill="#00A6A6" stroke="none"/>
+    </g>
+    <text x="555.0" y="132.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Planner Agent</text>
+    <text x="555.0" y="147.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10" fill="#425466">Architecture</text>
+    <rect x="510.0" y="1615.0" width="154.0" height="49.9" rx="12.0" fill="url(#grad-accent)" stroke="#61C1C6" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="587.0" y="1644.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Planner Agent</text>
+    <rect x="708.0" y="102.0" width="143.0" height="64.0" rx="12.0" fill="url(#grad-success)" stroke="#69BDA7" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="720.0" y="103.0" width="119.0" height="3" rx="1.5" fill="#0E9F6E"/>
+    <rect x="720.0" y="122.0" width="24.0" height="24.0" rx="6.5" fill="#E0F3EC"/>
+    <g transform="translate(724.0,126.0) scale(0.6667)" stroke="#0E9F6E" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="4.5" width="17.0" height="15.0" rx="2.5" fill="none"/>
+      <polyline points="7.5,9.5 10.5,12.0 7.5,14.5" fill="none"/>
+      <line x1="12.5" y1="14.5" x2="16.5" y2="14.5"/>
+    </g>
+    <text x="753.0" y="132.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Coder Agent</text>
+    <text x="753.0" y="147.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10" fill="#425466">Patch Synth</text>
+    <rect x="708.0" y="1615.0" width="143.0" height="49.9" rx="12.0" fill="url(#grad-success)" stroke="#69BDA7" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="779.5" y="1644.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Coder Agent</text>
+    <rect x="959.5" y="102.0" width="146.0" height="64.0" rx="12.0" fill="url(#grad-warning)" stroke="#D9A76D" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="971.5" y="103.0" width="122.0" height="3" rx="1.5" fill="#D97706"/>
+    <rect x="971.5" y="122.0" width="24.0" height="24.0" rx="6.5" fill="#FAEDDF"/>
+    <g transform="translate(975.5,126.0) scale(0.6667)" stroke="#D97706" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="8.5,6.5 4.0,12.0 8.5,17.5" fill="none"/>
+      <polyline points="15.5,6.5 20.0,12.0 15.5,17.5" fill="none"/>
+      <line x1="13.5" y1="5.5" x2="10.5" y2="18.5"/>
+    </g>
+    <text x="1004.5" y="132.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">MCP Server</text>
+    <text x="1004.5" y="147.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10" fill="#425466">Stdio JSON-RPC</text>
+    <rect x="959.5" y="1615.0" width="146.0" height="49.9" rx="12.0" fill="url(#grad-warning)" stroke="#D9A76D" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="1032.5" y="1644.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">MCP Server</text>
+    <rect x="1149.5" y="102.0" width="157.0" height="64.0" rx="12.0" fill="url(#grad-muted)" stroke="#98A5B7" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <rect x="1161.5" y="103.0" width="133.0" height="3" rx="1.5" fill="#64748B"/>
+    <rect x="1161.5" y="122.0" width="24.0" height="24.0" rx="6.5" fill="#EBEDF0"/>
+    <g transform="translate(1165.5,126.0) scale(0.6667)" stroke="#64748B" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12.0,3.2 19.8,7.5 19.8,16.5 12.0,20.8 4.2,16.5 4.2,7.5" fill="none"/>
+      <polyline points="4.2,7.5 12.0,11.8 19.8,7.5" fill="none"/>
+      <line x1="12.0" y1="11.8" x2="12.0" y2="20.8"/>
+    </g>
+    <text x="1194.5" y="132.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Build Sandbox</text>
+    <text x="1194.5" y="147.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10" fill="#425466">Cargo + Clippy</text>
+    <rect x="1149.5" y="1615.0" width="157.0" height="49.9" rx="12.0" fill="url(#grad-muted)" stroke="#98A5B7" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="1228.0" y="1644.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#0A2540">Build Sandbox</text>
+  </g>
+  <g id="notes">
+    <rect x="395.8" y="499.0" width="235.0" height="47.0" rx="8" fill="#FDF7F0" stroke="#D9A76D" stroke-width="1.2" filter="url(#card-shadow)"/>
+    <text x="513.2" y="518.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" fill="#0A2540">Zero-dependency budget: release-lite &lt;=</text>
+    <text x="513.2" y="534.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" fill="#0A2540">950 KB</text>
+  </g>
+  <g id="edge-labels">
+    <rect x="149.0" y="204.0" width="174.0" height="37.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="236.0" y="219.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Implement sub-1MB SVG/PNG</text>
+    <text x="236.0" y="233.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">renderer</text>
+    <rect x="384.0" y="275.0" width="177.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="472.5" y="290.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Decompose spec &amp; constraints</text>
+    <rect x="732.2" y="332.0" width="161.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="812.8" y="347.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">tools/call: search_codebase</text>
+    <rect x="744.2" y="389.0" width="137.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="812.8" y="404.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">AST + layout contracts</text>
+    <rect x="394.0" y="446.0" width="151.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="469.5" y="461.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Execution DAG (4 stages)</text>
+    <rect x="488.8" y="570.0" width="160.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="568.8" y="585.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Execute Stage 1–3 patches</text>
+    <rect x="842.5" y="679.0" width="133.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="909.0" y="694.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">tools/call: apply_patch</text>
+    <rect x="858.5" y="736.0" width="95.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="906.0" y="751.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">3 files updated</text>
+    <rect x="928.2" y="845.0" width="157.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="1006.8" y="860.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">cargo clippy -- -D warnings</text>
+    <rect x="966.2" y="902.0" width="75.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="1003.8" y="917.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">0 warnings</text>
+    <rect x="932.8" y="1001.0" width="148.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="1006.8" y="1016.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">cargo test &amp;&amp; render PNG</text>
+    <rect x="934.2" y="1058.0" width="139.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="1003.8" y="1073.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">17 passed + PNG bytes</text>
+    <rect x="820.5" y="1197.0" width="177.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="909.0" y="1212.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">tools/call: eval_layout --autofix</text>
+    <rect x="839.0" y="1254.0" width="140.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="909.0" y="1269.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">score=98.5 (0 overlaps)</text>
+    <rect x="835.5" y="1361.5" width="161.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="916.0" y="1376.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Refine routing &amp; label offset</text>
+    <rect x="487.8" y="1473.0" width="156.0" height="23.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="565.8" y="1488.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Verified commit + artifacts</text>
+    <rect x="160.0" y="1530.0" width="146.0" height="37.0" rx="6" fill="#FFFFFF" stroke="#D8E1EC" stroke-width="1"/>
+    <text x="233.0" y="1545.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">Delivered v1.0.0 (637 KB</text>
+    <text x="233.0" y="1559.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#3C4257">binary)</text>
+  </g>
+</svg>

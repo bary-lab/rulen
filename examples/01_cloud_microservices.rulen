@@ -1,0 +1,44 @@
+diagram: arch
+direction: TB
+theme: linear-dark
+title: "云原生微服务核心拓扑 · Cloud-Native Microservices"
+subtitle: "Multi-AZ Zero-Trust Ingress · EKS Service Mesh · Event-Driven Data Plane"
+
+cdn: "Global Edge CDN" [icon=globe, sub="Anycast · HTTP/3 QUIC", badge="EDGE", tone=info]
+waf: "WAF & DDoS Shield" [icon=shield, sub="Rate Limit · Bot Filter", tone=warning]
+
+group vpc "AWS Production VPC (10.20.0.0/16)" [icon=cloud, badge="us-east-1", tone=primary] {
+  gw: "Envoy API Gateway" [icon=router, sub="mTLS · JWT Verify · gRPC-Web", badge="L7", tone=primary]
+
+  group eks "EKS Service Mesh (Istio Ambient)" [icon=k8s, badge="3 AZ", tone=info] {
+    auth: "Auth & Identity" [icon=lock, sub="OIDC · Short-Lived JWT", tone=primary]
+    order: "Order Service" [icon=server, sub="Rust · Saga Coordinator", badge="12 pods", tone=accent]
+    pay: "Payment Engine" [icon=shield, sub="Idempotent Ledger · PCI", badge="8 pods", tone=success]
+    inv: "Inventory Service" [icon=container, sub="CAS Stock Lock", badge="6 pods", tone=info]
+  }
+
+  group data "Data & Event Plane" [icon=db, tone=success] {
+    kafka: "Kafka Event Bus" [shape=queue, icon=queue, sub="KRaft · 64 Partitions", tone=warning]
+    redis: "Redis Cluster" [shape=cylinder, icon=cache, sub="Session & Hot Cache", badge="<1ms", tone=danger]
+    pg: "PostgreSQL Primary" [shape=cylinder, icon=db, sub="Multi-AZ Sync · Citus", tone=success]
+    ch: "ClickHouse OLAP" [shape=cylinder, icon=metrics, sub="Real-Time Analytics", tone=accent]
+  }
+}
+
+obs: "Grafana & OTel Stack" [icon=metrics, sub="Traces · Metrics · Logs", badge="PROM", tone=muted]
+
+cdn -> waf: "TLS 1.3"
+waf -> gw: "Clean Traffic"
+gw -> auth: "Verify Token"
+gw -> order: "gRPC Order"
+order -> pay: "Authorize Charge"
+order -> inv: "Reserve Stock"
+auth -> redis: "Session Lookup" [style=dashed]
+order -> pg: "ACID Write"
+pay -> pg: "Ledger Commit"
+order -> kafka: "OrderCreated" [style=dashed, tone=warning]
+pay -> kafka: "PaymentSettled" [style=dashed, tone=warning]
+inv -> redis: "Stock Counter" [style=dashed]
+kafka -> ch: "Streaming Sink" [tone=accent]
+kafka -> obs: "Audit Events" [style=dotted]
+gw -> obs: "OTLP Traces" [style=dotted]

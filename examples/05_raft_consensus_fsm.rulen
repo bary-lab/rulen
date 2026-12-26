@@ -1,0 +1,28 @@
+diagram: state
+direction: LR
+theme: nord
+title: "分布式共识状态机 · Raft Consensus State Machine"
+subtitle: "Pre-Vote Extension · Leader Lease · Snapshot Catch-Up · Graceful Drain"
+
+state Follower "Follower" [icon=server, sub="Accept AppendEntries · Reset Election Timer", badge="PASSIVE", tone=info]
+state PreVote "PreVote" [icon=search, sub="Probe Quorum Without Incrementing Term", badge="PROBE", tone=accent]
+state Candidate "Candidate" [icon=event, sub="term += 1 · RequestVote RPC Broadcast", badge="ELECT", tone=warning]
+state Leader "Leader" [icon=shield, sub="Replicate WAL · Commit Index · Heartbeats", badge="QUORUM", tone=success]
+state SnapshotSync "Snapshot Sync" [icon=storage, sub="Stream Chunked InstallSnapshot RPC", badge="CATCHUP", tone=primary]
+state Draining "Graceful Drain" [icon=lock, sub="Transfer Leadership · Flush WAL", badge="EXIT", tone=danger]
+
+[*] -> Follower: "Node Boot"
+Follower -> Follower: "Valid Heartbeat"
+Follower -> PreVote: "Election Timeout"
+Follower -> SnapshotSync: "Log Behind Compacted"
+SnapshotSync -> Follower: "Snapshot Applied" [style=dashed]
+PreVote -> Candidate: "PreVote Majority"
+PreVote -> Follower: "Higher Term Seen" [style=dashed]
+Candidate -> Candidate: "Split Vote Timeout"
+Candidate -> Leader: "Quorum Votes Granted" [tone=success]
+Candidate -> Follower: "Discover Leader / Higher Term" [style=dashed]
+Leader -> Leader: "Heartbeat Tick (50ms)" [tone=success]
+Leader -> Follower: "Step Down (term > current)" [style=dashed, tone=warning]
+Leader -> Draining: "SIGTERM / Transfer" [tone=danger]
+Follower -> Draining: "SIGTERM" [style=dotted]
+Draining -> [*]: "Shutdown Clean"

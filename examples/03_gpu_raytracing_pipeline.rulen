@@ -1,0 +1,41 @@
+diagram: arch
+direction: LR
+theme: blueprint
+title: "GPU 实时光追渲染管线 · Real-Time Ray Tracing Pipeline"
+subtitle: "Vulkan KHR Ray Tracing · ReSTIR GI · SVGF Temporal Denoising (16.6 ms Frame Budget)"
+
+scene: "Scene & Instance Prep" [icon=code, sub="TLAS / BLAS Rebuild", badge="CPU/GPU", tone=info]
+raygen: "Ray Generation" [icon=gpu, sub="Camera + Motion Jitter", badge="RGEN", tone=primary]
+
+group rtcore "Hardware RT Core Traversal" [icon=gpu, badge="BVH-8", tone=accent] {
+  bvh: "BVH Intersection" [shape=diamond, sub="Ray-Box / Tri", tone=accent]
+  chit: "Closest-Hit Shader" [icon=gpu, sub="PBR Material BSDF", tone=primary]
+  ahit: "Any-Hit Alpha Test" [icon=gpu, sub="Foliage / Cutout", tone=warning]
+  miss: "Sky & Env Miss" [icon=cloud, sub="HDRI Atmospheric LUT", tone=info]
+}
+
+group lighting "Direct + ReSTIR Indirect" [icon=llm, badge="SPP=1", tone=primary] {
+  restir: "ReSTIR Reservoir" [icon=cache, sub="Spatial + Temporal Reuse", tone=primary]
+  gbuf: "G-Buffer & Motion" [shape=cylinder, icon=storage, sub="Depth · Normal · Albedo", tone=info]
+}
+
+group post "Denoise & Display" [icon=metrics, tone=success] {
+  svgf: "SVGF Denoiser" [icon=gpu, sub="A-Trous Wavelet 5×5", tone=success]
+  taa: "TAA + ACES ToneMap" [icon=browser, sub="HDR10 -> sRGB", tone=success]
+  swap: "Swapchain Present" [shape=pill, icon=browser, sub="4K @ 120Hz VRR", tone=accent]
+}
+
+scene -> raygen: "TLAS Handle"
+raygen -> bvh: "TraceRayEXT"
+bvh -> ahit: "Alpha Masked" [style=dashed]
+ahit -> bvh: "Ignore / Accept" [style=dashed]
+bvh -> chit: "Nearest Hit"
+bvh -> miss: "No Hit"
+chit -> gbuf: "Surface Hit"
+chit -> restir: "Shadow + Bounce Rays"
+miss -> restir: "Env Radiance"
+gbuf -> svgf: "Normal / Depth Guide"
+restir -> svgf: "Noisy Radiance"
+svgf -> restir: "History Buffer (t-1)" [style=dashed, tone=warning]
+svgf -> taa: "Clean Lighting"
+taa -> swap: "Final Frame"

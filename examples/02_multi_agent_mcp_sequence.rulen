@@ -1,0 +1,44 @@
+diagram: sequence
+theme: stripe-light
+title: "多 Agent MCP 协同交互时序 · Multi-Agent MCP Workflow"
+subtitle: "Structured Planning · Parallel Tool Calls · Sandbox Verification Loop"
+
+actor dev "Developer" [icon=user, sub="IDE / CLI", tone=info]
+participant orch "Orchestrator" [icon=bot, sub="Task Router", tone=primary]
+participant plan "Planner Agent" [icon=llm, sub="Architecture", tone=accent]
+participant coder "Coder Agent" [icon=code, sub="Patch Synth", tone=success]
+participant mcp "MCP Server" [icon=api, sub="Stdio JSON-RPC", tone=warning]
+participant box "Build Sandbox" [icon=container, sub="Cargo + Clippy", tone=muted]
+
+dev ->>+ orch: "Implement sub-1MB SVG/PNG renderer"
+orch ->>+ plan: "Decompose spec & constraints"
+plan ->> mcp: "tools/call: search_codebase"
+mcp -->> plan: "AST + layout contracts"
+plan -->>- orch: "Execution DAG (4 stages)"
+
+note over orch, coder: "Zero-dependency budget: release-lite <= 950 KB"
+
+orch ->>+ coder: "Execute Stage 1–3 patches"
+
+loop "Autonomous Edit & Verify (max 6 rounds)" {
+  coder ->>+ mcp: "tools/call: apply_patch"
+  mcp -->>- coder: "3 files updated"
+
+  par "Static Analysis" {
+    coder ->>+ box: "cargo clippy -- -D warnings"
+    box -->>- coder: "0 warnings"
+  } and "Test & Visual Check" {
+    coder ->>+ box: "cargo test && render PNG"
+    box -->>- coder: "17 passed + PNG bytes"
+  }
+
+  alt "All checks & layout score >= 95" {
+    coder ->> mcp: "tools/call: eval_layout --autofix"
+    mcp -->> coder: "score=98.5 (0 overlaps)"
+  } else "Visual overlap detected" {
+    coder ->> coder: "Refine routing & label offset"
+  }
+}
+
+coder -->>- orch: "Verified commit + artifacts"
+orch -->>- dev: "Delivered v1.0.0 (637 KB binary)"

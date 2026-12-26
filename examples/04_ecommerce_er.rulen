@@ -1,0 +1,77 @@
+diagram: er
+direction: LR
+theme: notion
+title: "电商交易核心数据模型 · E-Commerce Core ER Schema"
+subtitle: "Normalized Transactional Schema · PostgreSQL 16 · Multi-Currency Orders & Fulfillment"
+
+entity users "users" [icon=user, sub="auth.users", tone=primary] {
+  id: uuid [pk]
+  email: varchar(255) [uk]
+  tier: enum_tier
+  created_at: timestamptz
+}
+
+entity addresses "addresses" [icon=globe, sub="shipping", tone=info] {
+  id: uuid [pk]
+  user_id: uuid [fk]
+  country_code: char(2)
+  postal_code: varchar(20)
+  is_default: boolean
+}
+
+entity orders "orders" [icon=storage, sub="core.orders", tone=accent] {
+  id: uuid [pk]
+  user_id: uuid [fk]
+  shipping_addr_id: uuid [fk]
+  status: order_status
+  total_cents: bigint
+  currency: char(3)
+}
+
+entity order_items "order_items" [icon=container, sub="line_items", tone=accent] {
+  id: uuid [pk]
+  order_id: uuid [fk]
+  sku_id: uuid [fk]
+  quantity: int
+  unit_price_cents: bigint
+}
+
+entity products "products" [icon=box, sub="catalog", tone=success] {
+  id: uuid [pk]
+  slug: varchar(120) [uk]
+  title: varchar(240)
+  category_id: uuid [fk]
+}
+
+entity skus "skus" [icon=cache, sub="inventory", tone=success] {
+  id: uuid [pk]
+  product_id: uuid [fk]
+  sku_code: varchar(64) [uk]
+  stock_qty: int
+  price_cents: bigint
+}
+
+entity payments "payments" [icon=shield, sub="ledger", tone=warning] {
+  id: uuid [pk]
+  order_id: uuid [fk]
+  provider_ref: varchar(128) [uk]
+  amount_cents: bigint
+  state: pay_state
+}
+
+entity shipments "shipments" [icon=router, sub="logistics", tone=info] {
+  id: uuid [pk]
+  order_id: uuid [fk]
+  tracking_no: varchar(96) [uk]
+  carrier: varchar(40)
+  shipped_at: timestamptz [null]
+}
+
+users ||--o{ addresses: "owns"
+users ||--o{ orders: "places"
+addresses ||--o{ orders: "destination"
+orders ||--|{ order_items: "contains"
+products ||--|{ skus: "variants"
+skus ||--o{ order_items: "purchased as"
+orders ||--o{ payments: "settled by"
+orders ||--o| shipments: "fulfilled by"

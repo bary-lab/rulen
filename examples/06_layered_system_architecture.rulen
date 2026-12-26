@@ -1,0 +1,50 @@
+diagram: grid
+theme: linear-dark
+title: "AI 研发平台组件分层架构 · Layered System Architecture"
+subtitle: "5-Tier Editorial Grid · Unified Client Surfaces to Distributed Model & Storage Plane"
+
+tier clients "Tier 1 · Client & Developer Surfaces" [icon=browser, badge="FRONTEND", cols=4, tone=info] {
+  ide: "Desktop IDE" [icon=code, sub="LSP · Diff Review", tone=info]
+  web: "Web Workspace" [icon=browser, sub="Live Canvas · Chat", tone=info]
+  cli: "Terminal CLI" [icon=code, sub="Headless CI Agent", tone=info]
+  ext: "GitHub / PR Bot" [icon=bot, sub="Auto Review · Fixes", tone=info]
+}
+
+tier edge "Tier 2 · Edge Ingress & Zero-Trust Control" [icon=shield, badge="SECURITY", cols=3, tone=primary] {
+  gateway: "Global Edge Gateway" [icon=router, sub="HTTP/3 · SSE Stream", tone=primary]
+  authz: "OIDC & RBAC Policy" [icon=lock, sub="Org Scopes · Audit", tone=primary]
+  quota: "Token Quota & Rate Guard" [icon=metrics, sub="Burst Control · Billing", tone=primary]
+}
+
+tier orch "Tier 3 · Multi-Agent Orchestration Core" [icon=llm, badge="CONTROL PLANE", cols=4, tone=accent] {
+  planner: "Task Planner" [icon=llm, sub="DAG Decomposition", tone=accent]
+  router: "Model Router" [icon=router, sub="Latency / Cost Aware", tone=accent]
+  memory: "Context & Memory Engine" [icon=search, sub="Hybrid RAG + Graph", tone=accent]
+  eval: "Quality & Safety Eval" [icon=shield, sub="Score + Auto-Fix", tone=accent]
+}
+
+tier runtime "Tier 4 · Isolated Execution & Tool Runtime" [icon=container, badge="SANDBOX", cols=3, tone=warning] {
+  microvm: "Firecracker MicroVMs" [icon=container, sub="<120ms Cold Boot", tone=warning]
+  mcpgw: "MCP Tool Gateway" [icon=api, sub="Stdio / SSE Plugins", tone=warning]
+  diagram: "Rulen Render Engine" [icon=gpu, sub="<1MB · <5ms SVG/PNG", badge="RUST", tone=success]
+}
+
+tier storage "Tier 5 · Model Serving, Data & Telemetry" [icon=db, badge="INFRA", cols=4, tone=success] {
+  vllm: "GPU Inference Fleet" [icon=gpu, sub="FP8 · KV Cache Pool", tone=primary]
+  pg: "Postgres Metadata" [shape=cylinder, icon=db, sub="Multi-Region ACID", tone=success]
+  vec: "Vector Index Cluster" [shape=cylinder, icon=search, sub="HNSW · 1B Embeddings", tone=accent]
+  otel: "Observability Lake" [icon=metrics, sub="ClickHouse · Grafana", tone=muted]
+}
+
+ide -> gateway
+web -> gateway
+cli -> gateway
+gateway -> planner: "Stream Session"
+authz -> planner
+planner -> microvm: "Execute Code"
+planner -> mcpgw: "Tool Calls"
+mcpgw -> diagram: "Render Visuals"
+router -> vllm: "gRPC Stream"
+memory -> vec: "Top-K Recall"
+eval -> otel: "Quality Metrics"
+planner -> pg: "State Snapshots"
