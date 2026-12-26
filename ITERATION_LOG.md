@@ -9,3 +9,10 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Selected unique project name **`rulen`** and initialized local workspace (`rulen-ast`, `rulen-theme`, `rulen-parse`, `rulen-layout`, `rulen-render`, `rulen-mcp`, `rulen-cli`) with **zero external crate dependencies** (`std`-only pure Rust) to guarantee a strict `<= 950 KB` `release-lite` binary.
 - Implemented core AST/IR (`rulen-ast`) supporting 5 diagram kinds (`Arch`/`Flow`, `Sequence`, `State`, `Er`, `Grid`), nested containers, 15 shapes, 25 tech icons, rich edges, ER tables, sequence fragments, and layout evaluation metrics.
 - Implemented 5 studio-grade themes (`linear-dark`, `stripe-light`, `blueprint`, `notion`, `nord`) and 25 shared vector tech icons in `rulen-theme`.
+
+## v0.2.0 — Native `rulen` DSL Parser
+- Implemented zero-dependency recursive/line-structured parser in `rulen-parse::native` supporting directives, inline `[key=val]` attributes, arbitrary-depth `group`/`tier` containers, ER `entity` blocks + crow's-foot relations, Sequence `participant`/`actor`/messages/activations/notes/nested fragments (`alt`/`else`/`loop`/`opt`/`par`), and State `[*]` + composite state blocks.
+
+## v0.3.0 — Mermaid Compatibility Parser & Native DSL Formatter
+- Added auto-detecting Mermaid parser (`rulen-parse::mermaid`) supporting `flowchart`/`graph`, `sequenceDiagram`, `stateDiagram-v2`, and `erDiagram`, including subgraphs, chained arrows, `&` fan-in/fan-out, inline labels, and CSS tone inference.
+- Added `to_rulen_dsl` formatter (`rulen-parse::format`) for lossless Mermaid -> native `rulen` migration.

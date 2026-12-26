@@ -1,5 +1,7 @@
-//! Parser for `rulen` native DSL and Mermaid diagram subsets.
+//! Parser for `rulen` native DSL and Mermaid diagram subsets, plus DSL formatter.
 
+pub mod format;
+pub mod mermaid;
 pub mod native;
 
 use rulen_ast::Diagram;
@@ -27,7 +29,16 @@ impl std::fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-/// Parse either native `rulen` DSL or supported Mermaid syntax (auto-detected).
+/// Auto-detect Mermaid vs Native `rulen` DSL and parse into a `Diagram` IR.
 pub fn parse(input: &str) -> Result<Diagram, ParseError> {
-    native::parse_native(input)
+    if mermaid::is_mermaid(input) {
+        mermaid::parse_mermaid(input)
+    } else {
+        native::parse_native(input)
+    }
+}
+
+/// Format a parsed `Diagram` IR back into clean idiomatic native `rulen` DSL.
+pub fn to_rulen_dsl(diagram: &Diagram) -> String {
+    format::to_rulen_dsl(diagram)
 }
