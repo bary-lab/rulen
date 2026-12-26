@@ -115,8 +115,9 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
         }
     }
 
-    // 1. Greedy Feedback Arc Set cycle removal
-    let reversed_edges = remove_cycles(n_real, &raw_adj_edges, cfg.seed);
+    // 1. Greedy Feedback Arc Set cycle removal (pinning Initial [*] entry nodes & targets to front)
+    let pinned_roots = find_pinned_entry_nodes(diag, &raw_adj_edges);
+    let reversed_edges = remove_cycles(n_real, &raw_adj_edges, &pinned_roots, cfg.seed);
 
     // Build oriented DAG edges (u -> v with no cycles)
     let dag_edges: Vec<(usize, usize, usize, u32)> = raw_adj_edges
@@ -400,16 +401,71 @@ fn resolve_endpoint_node(
     }
 }
 
-/// Eades-Lin-Smyth greedy feedback arc set cycle removal.
+/// Identify entry root nodes (e.g., `[*]` initial pseudostate and its immediate target state)
+/// so cyclic state machines flow naturally forward from the initial state!
+fn find_pinned_entry_nodes(
+    diag: &Diagram,
+    edges: &[(usize, usize, usize, u32)],
+) -> HashSet<usize> {
+    let mut pinned = HashSet::new();
+    for (i, n) in diag.nodes.iter().enumerate() {
+        if n.shape == rulen_ast::NodeShape::Initial {
+            pinned.insert(i);
+            for &(_, u, v, _) in edges {
+                if u == i {
+                    pinned.insert(v);
+                }
+            }
+        }
+    }
+    pinned
+}
+
+/// Eades-Lin-Smyth greedy feedback arc set cycle removal with entry-root priority.
 fn remove_cycles(
     n: usize,
     edges: &[(usize, usize, usize, u32)],
+    pinned_roots: &HashSet<usize>,
     seed: u64,
 ) -> HashSet<usize> {
     let mut alive = vec![true; n];
     let mut remaining = n;
     let mut left_order = Vec::with_capacity(n);
     let mut right_order = Vec::with_capacity(n);
+
+    // First place pure sources that are Initial pseudostates, then their immediate target states
+    let mut init_sources: Vec<usize> = pinned_roots
+        .iter()
+        .copied()
+        .filter(|&u| {
+            edges
+                .iter()
+                .filter(|&&(_, a, b, _)| b == u && a != b)
+                .count()
+                == 0
+        })
+        .collect();
+    init_sources.sort_unstable();
+    for u in init_sources {
+        if alive[u] {
+            alive[u] = false;
+            remaining -= 1;
+            left_order.push(u);
+        }
+    }
+    let mut entry_targets: Vec<usize> = pinned_roots
+        .iter()
+        .copied()
+        .filter(|&u| alive[u])
+        .collect();
+    entry_targets.sort_unstable();
+    for u in entry_targets {
+        if alive[u] {
+            alive[u] = false;
+            remaining -= 1;
+            left_order.push(u);
+        }
+    }
 
     while remaining > 0 {
         // 1. Pull all sinks into right_order

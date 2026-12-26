@@ -82,3 +82,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Replaced naive single-box detouring in `rulen-layout::routing::avoid_obstacles` with merged-interval guaranteed-clear corridor routing, completely eliminating multi-tier detour oscillation on skip-edges (`06_layered_system_architecture` & `01_cloud_microservices`).
 - Protected container top-right badge pills in `place_edge_labels` (fixing `"Env Radiance"` vs `"BVH-8"` collision in `03_gpu_raytracing_pipeline`).
 - Increased Architecture Grid inter-card gap (`34px`) and inter-tier corridor height (`60px`) for crisp multi-wire routing lanes.
+
+## v1.2.0 — Visual Craft Sprint 2: Clean Skip-Tier Corridor Bus Router & Initial-State FAS Root Pinning
+- Added obstacle-aware Manhattan corridor-bus routing in `rulen-layout::routing::route_orthogonal_forward` for multi-rank / skip-tier edges: detects intermediate node bands upfront and routes along a single guaranteed-clear inter-card corridor between clean exit/entry rails.
+- Added Initial (`[*]`) entry-root pinning in `rulen-layout::sugiyama::remove_cycles` so cyclic state machines (like Raft consensus) flow naturally left-to-right from `[*] -> Follower -> PreVote -> Candidate -> Leader`.

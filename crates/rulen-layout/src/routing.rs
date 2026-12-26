@@ -18,15 +18,6 @@ pub enum Side {
 }
 
 impl Side {
-    fn normal(self) -> (f64, f64) {
-        match self {
-            Self::Top => (0.0, -1.0),
-            Self::Bottom => (0.0, 1.0),
-            Self::Left => (-1.0, 0.0),
-            Self::Right => (1.0, 0.0),
-        }
-    }
-
     fn is_vertical(self) -> bool {
         matches!(self, Self::Top | Self::Bottom)
     }
@@ -227,6 +218,10 @@ pub fn route_edges(
                 wps,
                 plan.pair_slot,
                 plan.pair_count,
+                nodes,
+                &plan.from,
+                &plan.to,
+                pi,
                 &mut h_channels,
                 &mut v_channels,
             );
@@ -483,6 +478,10 @@ fn route_orthogonal_forward(
     waypoints: Option<&Vec<(f64, f64)>>,
     pair_slot: usize,
     pair_count: usize,
+    nodes: &[LayoutNode],
+    from_id: &str,
+    to_id: &str,
+    edge_ord: usize,
     h_channels: &mut HashMap<i32, usize>,
     v_channels: &mut HashMap<i32, usize>,
 ) -> Vec<Point> {
@@ -491,6 +490,140 @@ fn route_orthogonal_forward(
     } else {
         0.0
     };
+
+    // Check whether intermediate non-endpoint nodes exist in the span between p0 and p1!
+    let margin = 6.0;
+    let obstacles: Vec<Rect> = nodes
+        .iter()
+        .filter(|n| n.id != from_id && n.id != to_id)
+        .map(|n| n.rect)
+        .collect();
+
+    // Clean corridor-bus routing when vertical edge spans across intermediate rows/tiers!
+    if src_side.is_vertical() && dst_side.is_vertical() {
+        let y_lo = p0.y.min(p1.y) + 6.0;
+        let y_hi = p0.y.max(p1.y) - 6.0;
+        let between_obs: Vec<&Rect> = obstacles
+            .iter()
+            .filter(|o| o.bottom() > y_lo && o.y < y_hi)
+            .collect();
+
+        if !between_obs.is_empty() {
+            // Check if a straight aligned drop at p0.x is completely unobstructed
+            let aligned_clear = (p0.x - p1.x).abs() < 2.0
+                && pair_count == 1
+                && !between_obs
+                    .iter()
+                    .any(|o| p0.x > o.x - margin && p0.x < o.right() + margin);
+            if aligned_clear {
+                return vec![p0, Point::new(p0.x, p1.y)];
+            }
+
+            // Pick a guaranteed-clear vertical corridor X spanning ALL intermediate tiers!
+            let blocked_x = merge_intervals(
+                between_obs
+                    .iter()
+                    .map(|o| (o.x - margin, o.right() + margin))
+                    .collect(),
+            );
+            let target_x = if let Some(wps) = waypoints
+                && !wps.is_empty()
+            {
+                wps[0].0 + pair_bias
+            } else {
+                0.5 * (p0.x + p1.x) + pair_bias
+            };
+            let lane_jit = alternating_offset(edge_ord % 5) * 4.5;
+            let corridor_x = pick_clear_corridor(target_x, &blocked_x, lane_jit);
+
+            // Place exit horizontal rail right below source tier and entry rail right above target tier
+            let top_obs_y = between_obs.iter().map(|o| o.y).fold(f64::INFINITY, f64::min);
+            let bot_obs_y = between_obs
+                .iter()
+                .map(|o| o.bottom())
+                .fold(f64::NEG_INFINITY, f64::max);
+
+            let rail_off = alternating_offset(edge_ord % 5) * 5.0;
+            let (exit_y, enter_y) = if p0.y < p1.y {
+                let ey = safe_clamp(0.5 * (p0.y + top_obs_y) + rail_off, p0.y + 12.0, top_obs_y - 10.0);
+                let ny = safe_clamp(0.5 * (bot_obs_y + p1.y) + rail_off, bot_obs_y + 10.0, p1.y - 12.0);
+                (ey, ny)
+            } else {
+                let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + rail_off, bot_obs_y + 10.0, p0.y - 12.0);
+                let ny = safe_clamp(0.5 * (top_obs_y + p1.y) + rail_off, p1.y + 12.0, top_obs_y - 10.0);
+                (ey, ny)
+            };
+
+            return vec![
+                p0,
+                Point::new(p0.x, exit_y),
+                Point::new(corridor_x, exit_y),
+                Point::new(corridor_x, enter_y),
+                Point::new(p1.x, enter_y),
+                p1,
+            ];
+        }
+    } else if !src_side.is_vertical() && !dst_side.is_vertical() {
+        let x_lo = p0.x.min(p1.x) + 6.0;
+        let x_hi = p0.x.max(p1.x) - 6.0;
+        let between_obs: Vec<&Rect> = obstacles
+            .iter()
+            .filter(|o| o.right() > x_lo && o.x < x_hi)
+            .collect();
+
+        if !between_obs.is_empty() {
+            let aligned_clear = (p0.y - p1.y).abs() < 2.0
+                && pair_count == 1
+                && !between_obs
+                    .iter()
+                    .any(|o| p0.y > o.y - margin && p0.y < o.bottom() + margin);
+            if aligned_clear {
+                return vec![p0, Point::new(p1.x, p0.y)];
+            }
+
+            let blocked_y = merge_intervals(
+                between_obs
+                    .iter()
+                    .map(|o| (o.y - margin, o.bottom() + margin))
+                    .collect(),
+            );
+            let target_y = if let Some(wps) = waypoints
+                && !wps.is_empty()
+            {
+                wps[0].1 + pair_bias
+            } else {
+                0.5 * (p0.y + p1.y) + pair_bias
+            };
+            let lane_jit = alternating_offset(edge_ord % 5) * 4.5;
+            let corridor_y = pick_clear_corridor(target_y, &blocked_y, lane_jit);
+
+            let left_obs_x = between_obs.iter().map(|o| o.x).fold(f64::INFINITY, f64::min);
+            let right_obs_x = between_obs
+                .iter()
+                .map(|o| o.right())
+                .fold(f64::NEG_INFINITY, f64::max);
+
+            let rail_off = alternating_offset(edge_ord % 5) * 5.0;
+            let (exit_x, enter_x) = if p0.x < p1.x {
+                let ex = safe_clamp(0.5 * (p0.x + left_obs_x) + rail_off, p0.x + 12.0, left_obs_x - 10.0);
+                let nx = safe_clamp(0.5 * (right_obs_x + p1.x) + rail_off, right_obs_x + 10.0, p1.x - 12.0);
+                (ex, nx)
+            } else {
+                let ex = safe_clamp(0.5 * (p0.x + right_obs_x) + rail_off, right_obs_x + 10.0, p0.x - 12.0);
+                let nx = safe_clamp(0.5 * (left_obs_x + p1.x) + rail_off, p1.x + 12.0, left_obs_x - 10.0);
+                (ex, nx)
+            };
+
+            return vec![
+                p0,
+                Point::new(exit_x, p0.y),
+                Point::new(exit_x, corridor_y),
+                Point::new(enter_x, corridor_y),
+                Point::new(enter_x, p1.y),
+                p1,
+            ];
+        }
+    }
 
     // Direct aligned straight line when cleanly opposing and nearly aligned
     if src_side.is_vertical() && dst_side.is_vertical() && (p0.x - p1.x).abs() < 2.0 && pair_count == 1
@@ -502,37 +635,7 @@ fn route_orthogonal_forward(
         return vec![p0, Point::new(p1.x, p0.y)];
     }
 
-    // If multi-rank dummy waypoints exist, route smoothly through the first & last channel
-    if let Some(wps) = waypoints
-        && !wps.is_empty()
-    {
-        if src_side.is_vertical() && dst_side.is_vertical() {
-            let lead_y1 = p0.y + src_side.normal().1 * 18.0;
-            let lead_y2 = p1.y + dst_side.normal().1 * 18.0;
-            let mid_x = wps[0].0 + pair_bias;
-            return vec![
-                p0,
-                Point::new(p0.x, lead_y1),
-                Point::new(mid_x, lead_y1),
-                Point::new(mid_x, lead_y2),
-                Point::new(p1.x, lead_y2),
-                p1,
-            ];
-        } else if !src_side.is_vertical() && !dst_side.is_vertical() {
-            let lead_x1 = p0.x + src_side.normal().0 * 18.0;
-            let lead_x2 = p1.x + dst_side.normal().0 * 18.0;
-            let mid_y = wps[0].1 + pair_bias;
-            return vec![
-                p0,
-                Point::new(lead_x1, p0.y),
-                Point::new(lead_x1, mid_y),
-                Point::new(lead_x2, mid_y),
-                Point::new(lead_x2, p1.y),
-                p1,
-            ];
-        }
-    }
-
+    // Standard adjacent-rank orthogonal 3-segment channel routing
     if src_side.is_vertical() && dst_side.is_vertical() {
         let raw_mid_y = 0.5 * (p0.y + p1.y) + pair_bias;
         let bucket = (raw_mid_y / 14.0).round() as i32;
@@ -562,7 +665,7 @@ fn route_orthogonal_forward(
         };
         vec![p0, Point::new(mid_x, p0.y), Point::new(mid_x, p1.y), p1]
     } else {
-        // L-shape perpendicular connection (vertical exit -> horizontal entry or vice versa)
+        // L-shape perpendicular connection
         if src_side.is_vertical() {
             vec![p0, Point::new(p0.x, p1.y), p1]
         } else {
