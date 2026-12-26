@@ -48,3 +48,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 
 ## v0.11.0 — Terminal Unicode & ASCII Renderer
 - Implemented `rulen-render::terminal` rendering laid-out graphs, nested containers, ER tables, and sequence diagrams to clean Unicode box-drawing (`╭─╮│╰─╯▶▼`) and 7-bit ASCII (`+-|+>v`) strings with junction merging.
+
+## v0.12.0 — Quantitative Layout Quality Evaluator & Multi-Seed `--autofix` Optimizer
+- Implemented `rulen-layout::eval` computing exact geometric edge crossings, node overlaps, label-node/header/label overlaps, edge-through-node penetrations, bend count, total/average edge length, aspect ratio, and composite 0–100 score.
+- Implemented `layout_autofix(diagram, seeds)` evaluating candidate layout seeds and selecting the highest-scoring layout deterministically.

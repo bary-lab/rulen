@@ -1,11 +1,14 @@
 //! Layout engines, orthogonal router, and quantitative quality evaluator for `rulen`.
 
 pub mod containers;
+pub mod eval;
 pub mod grid;
 pub mod metrics;
 pub mod routing;
 pub mod sequence;
 pub mod sugiyama;
+
+pub use eval::{evaluate_scene, layout_autofix};
 
 use rulen_ast::{Diagram, DiagramKind, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, Point};
 
