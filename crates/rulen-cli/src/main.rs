@@ -1,10 +1,538 @@
+//! `rulen` CLI — sub-1MB pure-Rust modern architecture & flowchart engine.
+
+use std::io::Read;
+use std::path::Path;
+use std::time::Instant;
+
+use rulen_layout::{evaluate_scene, layout, layout_autofix};
+use rulen_mcp::eval_to_json;
+use rulen_parse::{parse, to_rulen_dsl};
+use rulen_render::{render_ascii, render_png, render_svg, render_unicode};
+use rulen_theme::{icons::all_icon_names, Theme};
+
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("rulen {}", env!("CARGO_PKG_VERSION"));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        print_help();
         return;
     }
-    println!("rulen {} — sub-1MB pure-Rust architecture & flowchart engine", env!("CARGO_PKG_VERSION"));
-    println!("themes: {}", rulen_theme::Theme::all_names().join(", "));
-    println!("icons: {} built-in", rulen_theme::icons::all_icon_names().len());
+
+    let code = match args[0].as_str() {
+        "render" => cmd_render(&args[1..]),
+        "eval" => cmd_eval(&args[1..]),
+        "convert" | "fmt" => cmd_convert(&args[1..]),
+        "bench" => cmd_bench(&args[1..]),
+        "mcp" => match rulen_mcp::run_stdio() {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("mcp error: {e}");
+                1
+            }
+        },
+        "themes" => {
+            for t in Theme::all_names() {
+                let th = Theme::by_name(t);
+                println!("{:<14} {}", th.name, th.display_name);
+            }
+            0
+        }
+        "icons" => {
+            println!("{}", all_icon_names().join(", "));
+            0
+        }
+        "-V" | "--version" | "version" => {
+            println!("rulen {}", env!("CARGO_PKG_VERSION"));
+            0
+        }
+        "-h" | "--help" | "help" => {
+            print_help();
+            0
+        }
+        other => {
+            // Shorthand: `rulen file.rulen -o out.svg`
+            if Path::new(other).exists() {
+                cmd_render(&args)
+            } else {
+                eprintln!("unknown subcommand '{other}'. Run `rulen --help`.");
+                2
+            }
+        }
+    };
+
+    if code != 0 {
+        std::process::exit(code);
+    }
+}
+
+fn print_help() {
+    println!(
+        "rulen {} — Sub-1MB pure-Rust modern architecture & flowchart engine
+
+USAGE:
+  rulen render <input|-> [-o <output>] [--format svg|png|unicode|ascii]
+                         [--theme <name>] [--scale <f>] [--autofix] [--seeds <n>] [--seed <n>]
+  rulen eval   <input|-> [--autofix] [--seeds <n>] [--json] [-o <best-output>] [--theme <name>]
+  rulen convert <input|-> [-o <output>]
+  rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
+  rulen mcp              Start slim AI-native MCP stdio server (< 1,000 schema tokens)
+  rulen themes           List curated design-system themes
+  rulen icons            List built-in 24x24 vector tech icons",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
+fn read_source(input: &str) -> Result<String, String> {
+    if input == "-" {
+        let mut buf = String::new();
+        std::io::stdin()
+            .read_to_string(&mut buf)
+            .map_err(|e| format!("failed reading stdin: {e}"))?;
+        Ok(buf)
+    } else {
+        std::fs::read_to_string(input).map_err(|e| format!("failed reading '{input}': {e}"))
+    }
+}
+
+fn infer_format(explicit: Option<&str>, out_path: Option<&str>) -> String {
+    if let Some(f) = explicit {
+        return f.to_ascii_lowercase();
+    }
+    if let Some(p) = out_path {
+        let low = p.to_ascii_lowercase();
+        if low.ends_with(".png") {
+            return "png".to_string();
+        }
+        if low.ends_with(".txt") || low.ends_with(".ansi") {
+            return "unicode".to_string();
+        }
+        if low.ends_with(".asc") || low.ends_with(".ascii") {
+            return "ascii".to_string();
+        }
+    }
+    "svg".to_string()
+}
+
+fn cmd_render(args: &[String]) -> i32 {
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut format: Option<String> = None;
+    let mut theme_override: Option<String> = None;
+    let mut scale: f64 = 2.0;
+    let mut autofix = false;
+    let mut seeds: u64 = 12;
+    let mut seed: u64 = 0;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--output" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            "-f" | "--format" => {
+                i += 1;
+                format = args.get(i).cloned();
+            }
+            "-t" | "--theme" => {
+                i += 1;
+                theme_override = args.get(i).cloned();
+            }
+            "--scale" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    scale = v;
+                }
+            }
+            "--autofix" => autofix = true,
+            "--seeds" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<u64>().ok()) {
+                    seeds = v;
+                }
+            }
+            "--seed" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<u64>().ok()) {
+                    seed = v;
+                }
+            }
+            val if input.is_none() => input = Some(val.to_string()),
+            other => {
+                eprintln!("unrecognized option: {other}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    let Some(inp) = input else {
+        eprintln!("missing input file (or '-' for stdin)");
+        return 2;
+    };
+
+    let src = match read_source(&inp) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let diag = match parse(&src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("parse error: {e}");
+            return 1;
+        }
+    };
+
+    let scene = if autofix {
+        layout_autofix(&diag, seeds).0
+    } else {
+        layout(&diag, seed)
+    };
+
+    let theme_name = theme_override
+        .as_deref()
+        .or(diag.theme.as_deref())
+        .unwrap_or("linear-dark");
+    let theme = Theme::by_name(theme_name);
+    let fmt = infer_format(format.as_deref(), output.as_deref());
+
+    match fmt.as_str() {
+        "png" => {
+            let bytes = render_png(&scene, &theme, scale);
+            let Some(out_path) = output else {
+                eprintln!("PNG output requires `-o <path.png>`");
+                return 2;
+            };
+            if let Err(e) = write_output_bytes(&out_path, &bytes) {
+                eprintln!("{e}");
+                return 1;
+            }
+        }
+        "unicode" => {
+            let text = render_unicode(&scene);
+            if let Err(e) = emit_text(output.as_deref(), &text) {
+                eprintln!("{e}");
+                return 1;
+            }
+        }
+        "ascii" => {
+            let text = render_ascii(&scene);
+            if let Err(e) = emit_text(output.as_deref(), &text) {
+                eprintln!("{e}");
+                return 1;
+            }
+        }
+        _ => {
+            let svg = render_svg(&scene, &theme);
+            if let Err(e) = emit_text(output.as_deref(), &svg) {
+                eprintln!("{e}");
+                return 1;
+            }
+        }
+    }
+    0
+}
+
+fn cmd_eval(args: &[String]) -> i32 {
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut theme_override: Option<String> = None;
+    let mut autofix = false;
+    let mut as_json = false;
+    let mut seeds: u64 = 12;
+    let mut scale: f64 = 2.0;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--autofix" => autofix = true,
+            "--json" => as_json = true,
+            "--seeds" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<u64>().ok()) {
+                    seeds = v;
+                }
+            }
+            "-o" | "--output" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            "-t" | "--theme" => {
+                i += 1;
+                theme_override = args.get(i).cloned();
+            }
+            "--scale" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    scale = v;
+                }
+            }
+            val if input.is_none() => input = Some(val.to_string()),
+            other => {
+                eprintln!("unrecognized option: {other}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    let Some(inp) = input else {
+        eprintln!("missing input file");
+        return 2;
+    };
+    let src = match read_source(&inp) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let diag = match parse(&src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("parse error: {e}");
+            return 1;
+        }
+    };
+
+    let (scene, eval, base_opt) = if autofix {
+        let (s, best, base) = layout_autofix(&diag, seeds);
+        (s, best, Some(base))
+    } else {
+        let s = layout(&diag, 0);
+        let ev = evaluate_scene(&s);
+        (s, ev, None)
+    };
+
+    if let Some(ref out_path) = output {
+        let theme_name = theme_override
+            .as_deref()
+            .or(diag.theme.as_deref())
+            .unwrap_or("linear-dark");
+        let theme = Theme::by_name(theme_name);
+        let fmt = infer_format(None, Some(out_path));
+        let res = match fmt.as_str() {
+            "png" => write_output_bytes(out_path, &render_png(&scene, &theme, scale)),
+            "unicode" => emit_text(Some(out_path), &render_unicode(&scene)),
+            "ascii" => emit_text(Some(out_path), &render_ascii(&scene)),
+            _ => emit_text(Some(out_path), &render_svg(&scene, &theme)),
+        };
+        if let Err(e) = res {
+            eprintln!("{e}");
+            return 1;
+        }
+    }
+
+    if as_json {
+        if let Some(base) = base_opt {
+            println!(
+                r#"{{"baseline":{},"optimized":{}}}"#,
+                eval_to_json(&base),
+                eval_to_json(&eval)
+            );
+        } else {
+            println!("{}", eval_to_json(&eval));
+        }
+    } else {
+        if let Some(base) = base_opt {
+            println!(
+                "Baseline score: {:.1}/100 (crossings={}, overlaps={}, label_overlaps={}, edge_node={})",
+                base.score,
+                base.edge_crossings,
+                base.node_overlaps,
+                base.label_overlaps,
+                base.edge_node_crossings
+            );
+            println!(
+                "Autofix  score: {:.1}/100 [seed={}] (crossings={}, overlaps={}, label_overlaps={}, edge_node={})",
+                eval.score,
+                eval.seed,
+                eval.edge_crossings,
+                eval.node_overlaps,
+                eval.label_overlaps,
+                eval.edge_node_crossings
+            );
+        } else {
+            println!(
+                "Layout score: {:.1}/100 (crossings={}, node_overlaps={}, label_overlaps={}, edge_node={}, bends={}, avg_len={:.0}px, canvas={:.0}x{:.0}, ar={:.2})",
+                eval.score,
+                eval.edge_crossings,
+                eval.node_overlaps,
+                eval.label_overlaps,
+                eval.edge_node_crossings,
+                eval.bend_count,
+                eval.avg_edge_length,
+                eval.width,
+                eval.height,
+                eval.aspect_ratio
+            );
+        }
+        for note in &eval.notes {
+            println!("  • {note}");
+        }
+    }
+    0
+}
+
+fn cmd_convert(args: &[String]) -> i32 {
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--output" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            val if input.is_none() => input = Some(val.to_string()),
+            other => {
+                eprintln!("unrecognized option: {other}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+    let Some(inp) = input else {
+        eprintln!("missing input file");
+        return 2;
+    };
+    let src = match read_source(&inp) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let diag = match parse(&src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("parse error: {e}");
+            return 1;
+        }
+    };
+    let dsl = to_rulen_dsl(&diag);
+    if let Err(e) = emit_text(output.as_deref(), &dsl) {
+        eprintln!("{e}");
+        return 1;
+    }
+    0
+}
+
+fn cmd_bench(args: &[String]) -> i32 {
+    let mut target: Option<String> = None;
+    let mut iterations: usize = 100;
+    let mut format = String::from("svg");
+    let mut scale: f64 = 1.0;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--iterations" | "-n" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<usize>().ok()) {
+                    iterations = v.max(1);
+                }
+            }
+            "--format" | "-f" => {
+                i += 1;
+                if let Some(v) = args.get(i) {
+                    format = v.to_ascii_lowercase();
+                }
+            }
+            "--scale" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    scale = v;
+                }
+            }
+            val if target.is_none() => target = Some(val.to_string()),
+            _ => {}
+        }
+        i += 1;
+    }
+
+    let Some(path_str) = target else {
+        eprintln!("missing file or directory for bench");
+        return 2;
+    };
+    let path = Path::new(&path_str);
+    let mut files = Vec::new();
+    if path.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(path) {
+            for ent in rd.flatten() {
+                let p = ent.path();
+                if let Some(ext) = p.extension().and_then(|e| e.to_str())
+                    && matches!(ext, "rulen" | "rl" | "mmd")
+                {
+                    files.push(p);
+                }
+            }
+        }
+        files.sort();
+    } else {
+        files.push(path.to_path_buf());
+    }
+
+    if files.is_empty() {
+        eprintln!("no diagram files found in {path_str}");
+        return 1;
+    }
+
+    let sources: Vec<(String, String)> = files
+        .iter()
+        .filter_map(|p| {
+            let name = p.file_name()?.to_string_lossy().into_owned();
+            let text = std::fs::read_to_string(p).ok()?;
+            Some((name, text))
+        })
+        .collect();
+
+    let theme = Theme::linear_dark();
+    let t0 = Instant::now();
+    let mut total_bytes = 0usize;
+    let mut renders = 0usize;
+
+    for iter in 0..iterations {
+        let (_, src) = &sources[iter % sources.len()];
+        if let Ok(diag) = parse(src) {
+            let scene = layout(&diag, 0);
+            match format.as_str() {
+                "png" => total_bytes += render_png(&scene, &theme, scale).len(),
+                "unicode" => total_bytes += render_unicode(&scene).len(),
+                _ => total_bytes += render_svg(&scene, &theme).len(),
+            }
+            renders += 1;
+        }
+    }
+
+    let elapsed = t0.elapsed();
+    let total_ms = elapsed.as_secs_f64() * 1000.0;
+    let avg_ms = total_ms / (renders.max(1) as f64);
+    println!(
+        "Benchmarked {renders} {format} renders across {} diagram(s): total={total_ms:.2}ms, avg={avg_ms:.3}ms/diagram, output={} KB",
+        sources.len(),
+        total_bytes / 1024
+    );
+    0
+}
+
+fn write_output_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = Path::new(path).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("failed creating parent dir: {e}"))?;
+    }
+    std::fs::write(path, bytes).map_err(|e| format!("failed writing '{path}': {e}"))
+}
+
+fn emit_text(output: Option<&str>, text: &str) -> Result<(), String> {
+    if let Some(path) = output {
+        write_output_bytes(path, text.as_bytes())
+    } else {
+        print!("{text}");
+        Ok(())
+    }
 }

@@ -52,3 +52,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v0.12.0 — Quantitative Layout Quality Evaluator & Multi-Seed `--autofix` Optimizer
 - Implemented `rulen-layout::eval` computing exact geometric edge crossings, node overlaps, label-node/header/label overlaps, edge-through-node penetrations, bend count, total/average edge length, aspect ratio, and composite 0–100 score.
 - Implemented `layout_autofix(diagram, seeds)` evaluating candidate layout seeds and selecting the highest-scoring layout deterministically.
+
+## v0.13.0 — Slim AI-Native MCP Stdio Server (`< 1,000` Tokens) & Full Zero-Dependency CLI
+- Implemented zero-dependency JSON parser/serializer (`rulen-mcp::json`) and MCP stdio JSON-RPC 2.0 server (`rulen-mcp`) supporting both newline-delimited JSON and `Content-Length` framing.
+- Verified MCP `tools/list` schema is strictly `< 1,000` tokens (~380 tokens for 4 tools: `render_diagram`, `eval_layout`, `convert_mermaid`, `list_capabilities`).
+- Implemented complete `rulen` CLI (`render`, `eval --autofix`, `convert`, `bench`, `mcp`, `themes`, `icons`).
