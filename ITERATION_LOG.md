@@ -16,3 +16,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v0.3.0 — Mermaid Compatibility Parser & Native DSL Formatter
 - Added auto-detecting Mermaid parser (`rulen-parse::mermaid`) supporting `flowchart`/`graph`, `sequenceDiagram`, `stateDiagram-v2`, and `erDiagram`, including subgraphs, chained arrows, `&` fan-in/fan-out, inline labels, and CSS tone inference.
 - Added `to_rulen_dsl` formatter (`rulen-parse::format`) for lossless Mermaid -> native `rulen` migration.
+
+## v0.4.0–v0.5.0 — Sugiyama Hierarchical Layout, Brandes-Köpf Alignment & Nested Containers
+- Implemented calibrated Latin + CJK text measurement, wrapping, and 17-shape node sizing (`rulen-layout::metrics`).
+- Implemented complete Sugiyama layered pipeline (`rulen-layout::sugiyama`): Eades-Lin-Smyth FAS cycle removal, rank assignment & span tightening, virtual dummy nodes for multi-rank edges, cluster-aware barycenter + adjacent-transpose crossing minimization, and 4-pass Brandes-Köpf balanced coordinate assignment.
+- Implemented arbitrary-depth bottom-up nested container bounding boxes, explicit header clearance, and sibling container collision separation (`rulen-layout::containers`).
