@@ -21,6 +21,21 @@ impl CharGrid {
 
     fn set(&mut self, x: usize, y: usize, ch: char) {
         if x < self.w && y < self.h {
+            let ch = if self.ascii && !ch.is_ascii() {
+                match ch {
+                    '·' | '•' => '.',
+                    '—' | '–' => '-',
+                    '→' => '>',
+                    '←' => '<',
+                    '↔' => '-',
+                    '×' => 'x',
+                    '“' | '”' => '"',
+                    '‘' | '’' => '\'',
+                    _ => '?',
+                }
+            } else {
+                ch
+            };
             self.cells[y * self.w + x] = ch;
         }
     }

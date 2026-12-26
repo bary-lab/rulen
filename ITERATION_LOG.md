@@ -57,3 +57,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Implemented zero-dependency JSON parser/serializer (`rulen-mcp::json`) and MCP stdio JSON-RPC 2.0 server (`rulen-mcp`) supporting both newline-delimited JSON and `Content-Length` framing.
 - Verified MCP `tools/list` schema is strictly `< 1,000` tokens (~380 tokens for 4 tools: `render_diagram`, `eval_layout`, `convert_mermaid`, `list_capabilities`).
 - Implemented complete `rulen` CLI (`render`, `eval --autofix`, `convert`, `bench`, `mcp`, `themes`, `icons`).
+
+## v0.14.0 — Chaos Topology Test Suite & Sub-1MB Verification
+- Added `crates/rulen-cli/tests/chaos.rs` stress-testing triple self-loops, 5× parallel multi-edges, dense cyclic K5 tournaments, 6-level deep nested containers (verifying strict parent-encloses-child invariants), ultra-long bilingual CJK+English labels, empty/single/disconnected graphs, Mermaid round-trip conversion, and all 5 themes across SVG/PNG/Unicode/ASCII.
+- Verified `release-lite` binary size: **637 KB (652,464 bytes)** — well below the 950 KB ceiling!

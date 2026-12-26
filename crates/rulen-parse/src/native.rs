@@ -1132,7 +1132,7 @@ fn starts_with_keyword(line: &str, kw: &str) -> bool {
 
 fn strip_keyword<'a>(line: &'a str, kw: &str) -> Option<&'a str> {
     let trimmed = line.trim_start();
-    if trimmed.len() < kw.len() {
+    if trimmed.len() < kw.len() || !trimmed.is_char_boundary(kw.len()) {
         return None;
     }
     if !trimmed[..kw.len()].eq_ignore_ascii_case(kw) {
