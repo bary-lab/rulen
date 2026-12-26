@@ -33,7 +33,7 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
     draw_title_header(&mut c, scene, logical_w, theme);
 
     for g in &scene.groups {
-        draw_group_frame(&mut c, g, theme);
+        draw_group_frame(&mut c, g, theme, scene.sketch);
     }
     for b in &scene.seq_blocks {
         draw_seq_block_frame(&mut c, b, theme);
@@ -69,13 +69,13 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
                 );
             }
         }
-        draw_edge(&mut c, e, theme);
+        draw_edge(&mut c, e, theme, scene.sketch);
     }
     for g in &scene.groups {
         draw_group_header(&mut c, g, theme);
     }
     for n in &scene.nodes {
-        draw_node(&mut c, n, theme);
+        draw_node(&mut c, n, theme, scene.sketch);
     }
     for l in &scene.lifelines {
         draw_participant_box(&mut c, l, l.top_rect, false, theme);
@@ -786,7 +786,7 @@ fn draw_title_header(c: &mut Canvas, scene: &LayoutScene, w: f32, theme: &Theme)
     );
 }
 
-fn draw_group_frame(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
+fn draw_group_frame(c: &mut Canvas, g: &LayoutGroup, theme: &Theme, sketch: bool) {
     let pal = theme.resolve_tone(g.tone);
     let shift = ((g.depth as f64) * 0.055).min(0.22);
     let bg = if theme.is_dark {
@@ -797,7 +797,18 @@ fn draw_group_frame(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
     .with_alpha(if theme.is_dark { 184 } else { 174 });
     let rad = (theme.group_radius - (g.depth as f64) * 2.0).max(8.0) as f32;
 
-    if g.dashed || g.depth > 0 {
+    if sketch {
+        c.draw_rrect_fill(g.rect, rad, bg);
+        let strokes = crate::sketch::sketch_rrect_strokes(g.rect, rad as f64, 1.15);
+        for (idx, pts) in strokes.iter().enumerate() {
+            let col = pal.group_border.with_alpha(if idx == 0 { 235 } else { 110 });
+            if g.dashed || g.depth > 0 {
+                c.draw_dashed_polyline(pts, 1.4, col, 6.0, 4.0);
+            } else {
+                c.draw_polyline(pts, 1.4, col);
+            }
+        }
+    } else if g.dashed || g.depth > 0 {
         c.draw_rrect_fill(g.rect, rad, bg);
         c.draw_rrect_dashed_stroke(g.rect, rad, pal.group_border, 1.3, 6.0, 4.0);
     } else {
@@ -866,7 +877,7 @@ fn draw_group_header(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
     }
 }
 
-fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
+fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
     let pal = theme.resolve_tone(n.tone);
     let stroke = n
         .custom_stroke
@@ -921,8 +932,14 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
             let sh_pts: Vec<Point> = pts.iter().map(|p| Point::new(p.x, p.y + 4.0)).collect();
             c.fill_polygon(&sh_pts, theme.card_shadow.with_alpha(theme.card_shadow.a / 2), theme.card_shadow.with_alpha(theme.card_shadow.a / 2));
             c.fill_polygon(&pts, fill_top, fill_bot);
-            let closed = [pts[0], pts[1], pts[2], pts[3], pts[0]];
-            c.draw_polyline(&closed, 1.5, stroke);
+            if sketch {
+                for (idx, sp) in crate::sketch::sketch_polygon_strokes(&pts, 1.1).iter().enumerate() {
+                    c.draw_polyline(sp, if idx == 0 { 1.6 } else { 1.2 }, stroke.with_alpha(if idx == 0 { 242 } else { 120 }));
+                }
+            } else {
+                let closed = [pts[0], pts[1], pts[2], pts[3], pts[0]];
+                c.draw_polyline(&closed, 1.5, stroke);
+            }
         }
         NodeShape::Hexagon => {
             let dx = 16.0_f64.min(r.w * 0.16);
@@ -1027,16 +1044,26 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
                 theme.card_radius as f32
             };
             c.draw_rrect_shadow(r, rad, theme.card_shadow, 6.5, 3.5);
-            c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, 1.4)), None);
-            if theme.is_dark {
-                c.draw_line(
-                    (r.x + rad as f64) as f32,
-                    r.y as f32 + 1.0,
-                    (r.right() - rad as f64) as f32,
-                    r.y as f32 + 1.0,
-                    0.9,
-                    Color::rgba(255, 255, 255, 30),
-                );
+            if sketch {
+                c.draw_rrect_grad(r, rad, fill_top, fill_bot, None, None);
+                let strokes = crate::sketch::sketch_rrect_strokes(r, rad as f64, 1.15);
+                for (idx, sp) in strokes.iter().enumerate() {
+                    let sw = if idx == 0 { 1.65 } else { 1.2 };
+                    let col = stroke.with_alpha(if idx == 0 { 242 } else { 120 });
+                    c.draw_polyline(sp, sw, col);
+                }
+            } else {
+                c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, 1.4)), None);
+                if theme.is_dark {
+                    c.draw_line(
+                        (r.x + rad as f64) as f32,
+                        r.y as f32 + 1.0,
+                        (r.right() - rad as f64) as f32,
+                        r.y as f32 + 1.0,
+                        0.9,
+                        Color::rgba(255, 255, 255, 30),
+                    );
+                }
             }
             if n.tone != Tone::Neutral && matches!(n.shape, NodeShape::Card | NodeShape::Rounded) {
                 c.draw_rrect_fill(
@@ -1296,7 +1323,7 @@ fn draw_micro_badge(c: &mut Canvas, x: f64, y: f64, text: &str, color: Color, th
     );
 }
 
-fn draw_edge(c: &mut Canvas, e: &LayoutEdge, theme: &Theme) {
+fn draw_edge(c: &mut Canvas, e: &LayoutEdge, theme: &Theme, sketch: bool) {
     if e.points.len() < 2 {
         return;
     }
@@ -1306,7 +1333,12 @@ fn draw_edge(c: &mut Canvas, e: &LayoutEdge, theme: &Theme) {
         _ => 1.65,
     };
 
-    let sampled = sample_rounded_polyline(&e.points, e.corner_radius);
+    let sampled = if sketch {
+        crate::sketch::sketch_polyline(&e.points, 1.15, (e.id as u64) * 41 + 7)
+    } else {
+        sample_rounded_polyline(&e.points, e.corner_radius)
+    };
+    let sw = if sketch { sw + 0.15 } else { sw };
     match e.style {
         EdgeStyle::Solid | EdgeStyle::Thick => c.draw_polyline(&sampled, sw, color),
         EdgeStyle::Dashed => c.draw_dashed_polyline(&sampled, sw, color, 6.0, 4.0),

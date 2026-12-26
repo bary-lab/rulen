@@ -1,0 +1,36 @@
+diagram: arch
+direction: LR
+theme: vercel-mono
+title: "分布式大模型推理集群 · Disaggregated LLM Serving"
+subtitle: "Prefill/Decode Split · PagedAttention KV-Cache RDMA · Speculative Decoding"
+
+client: "SDK & Streaming API" [icon=terminal, sub="SSE · OpenAI / gRPC", badge="HTTP/3", tone=info]
+router: "KV-Aware Router" [icon=balancer, sub="Prefix Hash · TTFT SLA", badge="L7", tone=primary]
+
+group prefill "Prefill Pool (Compute-Bound)" [icon=tensor, badge="8× H200", tone=accent] {
+  p_sched: "Chunked Scheduler" [icon=clock, sub="Continuous Batching", tone=accent]
+  p_gpu: "Prefill Tensor Workers" [icon=gpu, sub="TP=8 · FP8 GEMM", badge="TTFT <45ms", tone=primary]
+}
+
+group kv "Distributed KV Fabric" [icon=mesh, badge="400GbE RDMA", tone=warning] {
+  kv_hbm: "GPU HBM Paged KV" [icon=memory, sub="Zero-Copy NVLink", tone=warning]
+  kv_dram: "Prefix Cache Tier" [shape=cylinder, icon=cache, sub="Radix Tree · 4TB DRAM", tone=success]
+}
+
+group decode "Decode Pool (Memory-Bound)" [icon=layers, badge="16× H200", tone=success] {
+  d_spec: "Draft Speculator" [icon=llm, sub="EAGLE-3 · 4-Token Lookahead", tone=info]
+  d_gpu: "Decode Workers" [icon=gpu, sub="EP=16 · FlashMLA", badge="180 tok/s", tone=success]
+}
+
+obs: "SLO & Token Ledger" [icon=metrics, sub="TTFT · TPOT · Billing", tone=muted]
+
+client -> router: "Prompt Tokens"
+router -> p_sched: "Cache Miss"
+router -> kv_dram: "Prefix Probe" [style=dashed]
+p_sched -> p_gpu: "Chunked Batch"
+p_gpu -> kv_hbm: "Write KV Pages" [tone=warning]
+kv_dram -> kv_hbm: "Hydrate Prefix" [style=dashed, tone=success]
+kv_hbm -> d_gpu: "RDMA KV Transfer" [tone=warning]
+d_spec -> d_gpu: "Verify Drafts" [style=dashed, tone=info]
+d_gpu -> client: "SSE Token Stream" [style=dashed, tone=success]
+d_gpu -> obs: "Usage Telemetry" [style=dotted]

@@ -148,3 +148,9 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Added `autonumber: true` (native DSL + Mermaid `autonumber`) rendering crisp circular step number badges (`1`, `2`, ...) inside sequence message pills in both SVG and pure-Rust PNG.
 - Added horizontal sequence phase dividers (`== Phase ==`), folded-corner dog-ear note callouts, matching footer participant icons + bottom accent caps, and full-span lifeline-avoiding fragment header/branch pill positioning (`label_x`/`divider_label_x`).
 - Increased vertical card/pill breathing room for wrapped 2-line subtitles and multi-line edge labels (`metrics.rs`).
+
+## v2.7.0 — Hand-Drawn `--sketch` Mode, `vercel-mono` 6th Theme, 36 Tech Icons & FAS Style Priority
+- Added deterministic Excalidraw-meets-Linear **whiteboard `--sketch` mode** (`sketch: true` / `--sketch`) with smooth hand-drawn rounded corners, double-stroke organic ink borders, and subtly bowed connectors across both SVG and pure-Rust PNG (`rulen-render::sketch`).
+- Added 6th signature theme **`vercel-mono`** (obsidian Geist monochrome) and expanded built-in 24×24 vector tech icons from 25 to **36** (`tensor`, `memory`, `balancer`, `firewall`, `pipeline`, `terminal`, `branch`, `clock`, `key`, `mesh`, `layers`).
+- Added solid-over-dashed edge style weighting in `sugiyama::remove_cycles` FAS so cyclic streaming architectures naturally keep solid requests forward and dashed response streams as top return arcs.
+- Fixed sequence fragment header clamping so long `LOOP` headers align cleanly next to activation bars without overflowing right; added flagship examples `08_llm_inference_cluster.rulen` (`93.4/100`, 0 crossings) and `09_whiteboard_sketch_demo.rulen` (`100.0/100`, 0 crossings).

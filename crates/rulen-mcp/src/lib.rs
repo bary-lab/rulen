@@ -13,7 +13,7 @@ use rulen_theme::{icons::all_icon_names, Theme};
 use crate::json::{escape_json_str, parse_json, Json};
 
 /// Compact MCP `tools/list` schema JSON (strictly < 1,000 tokens!).
-pub const TOOLS_LIST_JSON: &str = r#"{"tools":[{"name":"render_diagram","description":"Render Rulen DSL or Mermaid diagram to SVG, PNG, Unicode, or ASCII with optional multi-seed layout autofix.","inputSchema":{"type":"object","properties":{"source":{"type":"string","description":"Rulen DSL or Mermaid source"},"format":{"type":"string","enum":["svg","png","unicode","ascii"]},"theme":{"type":"string","enum":["linear-dark","stripe-light","blueprint","notion","nord"]},"autofix":{"type":"boolean"},"scale":{"type":"number"},"output_path":{"type":"string","description":"Optional file path to save output"}},"required":["source"]}},{"name":"eval_layout","description":"Score diagram layout quality (crossings, overlaps, edge length, aspect ratio) and optionally optimize across seeds.","inputSchema":{"type":"object","properties":{"source":{"type":"string"},"autofix":{"type":"boolean"},"seeds":{"type":"integer"}},"required":["source"]}},{"name":"convert_mermaid","description":"Convert Mermaid flowchart/sequence/state/er source to native Rulen DSL.","inputSchema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}},{"name":"list_capabilities","description":"List available themes, diagram types, shapes, and built-in vector icons.","inputSchema":{"type":"object","properties":{}}}]}"#;
+pub const TOOLS_LIST_JSON: &str = r#"{"tools":[{"name":"render_diagram","description":"Render Rulen DSL or Mermaid diagram to SVG, PNG, Unicode, or ASCII with optional multi-seed layout autofix and hand-drawn sketch mode.","inputSchema":{"type":"object","properties":{"source":{"type":"string","description":"Rulen DSL or Mermaid source"},"format":{"type":"string","enum":["svg","png","unicode","ascii"]},"theme":{"type":"string","enum":["linear-dark","stripe-light","blueprint","notion","nord","vercel-mono"]},"autofix":{"type":"boolean"},"sketch":{"type":"boolean"},"scale":{"type":"number"},"output_path":{"type":"string","description":"Optional file path to save output"}},"required":["source"]}},{"name":"eval_layout","description":"Score diagram layout quality (crossings, overlaps, edge length, aspect ratio) and optionally optimize across seeds.","inputSchema":{"type":"object","properties":{"source":{"type":"string"},"autofix":{"type":"boolean"},"seeds":{"type":"integer"}},"required":["source"]}},{"name":"convert_mermaid","description":"Convert Mermaid flowchart/sequence/state/er source to native Rulen DSL.","inputSchema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}},{"name":"list_capabilities","description":"List available themes, diagram types, shapes, and built-in vector icons.","inputSchema":{"type":"object","properties":{}}}]}"#;
 
 /// Run the MCP stdio JSON-RPC 2.0 event loop (supports both line-delimited JSON and Content-Length framing).
 pub fn run_stdio() -> io::Result<()> {
@@ -121,10 +121,17 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
             let Some(source) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
                 return ("missing required argument 'source'".to_string(), true);
             };
-            let diag = match parse(source) {
+            let mut diag = match parse(source) {
                 Ok(d) => d,
                 Err(e) => return (format!("parse error: {e}"), true),
             };
+            if args
+                .and_then(|a| a.get("sketch"))
+                .and_then(Json::as_bool)
+                .unwrap_or(false)
+            {
+                diag.sketch = true;
+            }
             let format = args
                 .and_then(|a| a.get("format"))
                 .and_then(Json::as_str)
@@ -225,10 +232,17 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
             let Some(source) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
                 return ("missing required argument 'source'".to_string(), true);
             };
-            let diag = match parse(source) {
+            let mut diag = match parse(source) {
                 Ok(d) => d,
                 Err(e) => return (format!("parse error: {e}"), true),
             };
+            if args
+                .and_then(|a| a.get("sketch"))
+                .and_then(Json::as_bool)
+                .unwrap_or(false)
+            {
+                diag.sketch = true;
+            }
             let autofix = args
                 .and_then(|a| a.get("autofix"))
                 .and_then(Json::as_bool)

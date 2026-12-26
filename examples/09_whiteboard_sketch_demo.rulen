@@ -1,0 +1,24 @@
+diagram: arch
+direction: TB
+theme: notion
+sketch: true
+title: "白板手绘架构模式 · Whiteboard Sketch Mode"
+subtitle: "Excalidraw-Style Organic Double-Stroke Ink · Pure Rust Sub-1MB Engine"
+
+user: "Product Designer" [icon=user, sub="Figma · Web App", tone=primary]
+api: "Edge API Gateway" [icon=router, sub="Auth · Rate Limit", badge="TLS 1.3", tone=info]
+
+group core "Realtime Sync Engine" [icon=layers, badge="Rust + CRDT", tone=accent] {
+  ws: "WebSocket Hub" [icon=mesh, sub="100k Concurrent Conns", tone=accent]
+  crdt: "Yjs / Loro State" [icon=branch, sub="Conflict-Free Merge", tone=success]
+  ai: "Copilot Agent" [icon=llm, sub="MCP Tool Loop", badge="STREAM", tone=warning]
+}
+
+store: "Snapshot Storage" [shape=cylinder, icon=db, sub="Postgres + S3 WAL", tone=success]
+
+user -> api: "HTTPS / WSS"
+api -> ws: "Upgrade Stream"
+ws -> crdt: "Apply Ops"
+crdt -> ai: "Context Patch" [style=dashed, tone=warning]
+ai -> ws: "Stream Suggestions" [style=dashed, tone=accent]
+crdt -> store: "Checkpoint Delta"

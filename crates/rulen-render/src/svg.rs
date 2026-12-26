@@ -27,7 +27,7 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
     if !scene.groups.is_empty() {
         let _ = writeln!(s, r#"  <g id="containers">"#);
         for g in &scene.groups {
-            write_group_frame(&mut s, g, theme);
+            write_group_frame(&mut s, g, theme, scene.sketch);
         }
         let _ = writeln!(s, "  </g>");
     }
@@ -71,7 +71,7 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
                     );
                 }
             }
-            write_edge_path(&mut s, e, theme);
+            write_edge_path(&mut s, e, theme, scene.sketch);
         }
         let _ = writeln!(s, "  </g>");
     }
@@ -87,7 +87,7 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
     if !scene.nodes.is_empty() {
         let _ = writeln!(s, r#"  <g id="nodes">"#);
         for n in &scene.nodes {
-            write_node(&mut s, n, theme);
+            write_node(&mut s, n, theme, scene.sketch);
         }
         let _ = writeln!(s, "  </g>");
     }
@@ -281,7 +281,7 @@ fn write_title_header(s: &mut String, scene: &LayoutScene, w: f64, theme: &Theme
     let _ = writeln!(s, "  </g>");
 }
 
-fn write_group_frame(s: &mut String, g: &LayoutGroup, theme: &Theme) {
+fn write_group_frame(s: &mut String, g: &LayoutGroup, theme: &Theme, sketch: bool) {
     let pal = theme.resolve_tone(g.tone);
     let shift = ((g.depth as f64) * 0.055).min(0.22);
     let bg = if theme.is_dark {
@@ -296,17 +296,40 @@ fn write_group_frame(s: &mut String, g: &LayoutGroup, theme: &Theme) {
         ""
     };
 
-    let _ = writeln!(
-        s,
-        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{r:.1}" fill="{}" fill-opacity="{:.2}" stroke="{}" stroke-width="1.3"{dash}/>"#,
-        g.rect.x,
-        g.rect.y,
-        g.rect.w,
-        g.rect.h,
-        bg.to_hex(),
-        if theme.is_dark { 0.72 } else { 0.68 },
-        pal.group_border.to_hex()
-    );
+    if sketch {
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{r:.1}" fill="{}" fill-opacity="{:.2}"/>"#,
+            g.rect.x,
+            g.rect.y,
+            g.rect.w,
+            g.rect.h,
+            bg.to_hex(),
+            if theme.is_dark { 0.68 } else { 0.62 }
+        );
+        let strokes = crate::sketch::sketch_rrect_strokes(g.rect, r, 1.15);
+        for (idx, pts) in strokes.iter().enumerate() {
+            let d = crate::sketch::polyline_to_svg_d(pts);
+            let op = if idx == 0 { 0.92 } else { 0.42 };
+            let _ = writeln!(
+                s,
+                r#"    <path d="{d}" stroke="{}" stroke-width="1.4" stroke-opacity="{op:.2}" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+                pal.group_border.to_hex()
+            );
+        }
+    } else {
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{r:.1}" fill="{}" fill-opacity="{:.2}" stroke="{}" stroke-width="1.3"{dash}/>"#,
+            g.rect.x,
+            g.rect.y,
+            g.rect.w,
+            g.rect.h,
+            bg.to_hex(),
+            if theme.is_dark { 0.72 } else { 0.68 },
+            pal.group_border.to_hex()
+        );
+    }
 }
 
 fn write_group_header(s: &mut String, g: &LayoutGroup, theme: &Theme) {
@@ -377,7 +400,7 @@ fn write_group_header(s: &mut String, g: &LayoutGroup, theme: &Theme) {
     }
 }
 
-fn write_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
+fn write_node(s: &mut String, n: &LayoutNode, theme: &Theme, sketch: bool) {
     let pal = theme.resolve_tone(n.tone);
     let stroke = n
         .custom_stroke
@@ -623,25 +646,44 @@ fn write_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
             } else {
                 theme.card_radius
             };
-            let _ = writeln!(
-                s,
-                r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.4" filter="url(#card-shadow)"/>"#,
-                r.x,
-                r.y,
-                r.w,
-                r.h,
-                stroke.to_hex()
-            );
-            // Subtle 1px specular top-edge sheen on dark studio cards
-            if theme.is_dark {
+            if sketch {
                 let _ = writeln!(
                     s,
-                    r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>"#,
-                    r.x + rad,
-                    r.y + 1.0,
-                    r.right() - rad,
-                    r.y + 1.0
+                    r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{fill_attr}" filter="url(#card-shadow)"/>"#,
+                    r.x, r.y, r.w, r.h
                 );
+                let strokes = crate::sketch::sketch_rrect_strokes(r, rad, 1.15);
+                for (idx, pts) in strokes.iter().enumerate() {
+                    let d = crate::sketch::polyline_to_svg_d(pts);
+                    let op = if idx == 0 { 0.95 } else { 0.48 };
+                    let _ = writeln!(
+                        s,
+                        r#"    <path d="{d}" stroke="{}" stroke-width="{:.2}" stroke-opacity="{op:.2}" stroke-linecap="round" stroke-linejoin="round"/>"#,
+                        stroke.to_hex(),
+                        if idx == 0 { 1.6 } else { 1.2 }
+                    );
+                }
+            } else {
+                let _ = writeln!(
+                    s,
+                    r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.4" filter="url(#card-shadow)"/>"#,
+                    r.x,
+                    r.y,
+                    r.w,
+                    r.h,
+                    stroke.to_hex()
+                );
+                // Subtle 1px specular top-edge sheen on dark studio cards
+                if theme.is_dark {
+                    let _ = writeln!(
+                        s,
+                        r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>"#,
+                        r.x + rad,
+                        r.y + 1.0,
+                        r.right() - rad,
+                        r.y + 1.0
+                    );
+                }
             }
             // Crisp left semantic accent pill strip for Card / Rounded with non-neutral tone
             if n.tone != Tone::Neutral && matches!(n.shape, NodeShape::Card | NodeShape::Rounded) {
@@ -929,7 +971,7 @@ fn write_micro_badge(s: &mut String, x: f64, y: f64, text: &str, color: Color, t
     );
 }
 
-fn write_edge_path(s: &mut String, e: &LayoutEdge, theme: &Theme) {
+fn write_edge_path(s: &mut String, e: &LayoutEdge, theme: &Theme, sketch: bool) {
     if e.points.len() < 2 {
         return;
     }
@@ -944,12 +986,23 @@ fn write_edge_path(s: &mut String, e: &LayoutEdge, theme: &Theme) {
         _ => "",
     };
 
-    let d = build_rounded_svg_path(&e.points, e.corner_radius);
-    let _ = writeln!(
-        s,
-        r#"    <path d="{d}" stroke="{}" stroke-width="{sw:.2}" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
-        color.to_hex()
-    );
+    if sketch {
+        let sk = crate::sketch::sketch_polyline(&e.points, 1.15, (e.id as u64) * 41 + 7);
+        let d = crate::sketch::polyline_to_svg_d(&sk);
+        let _ = writeln!(
+            s,
+            r#"    <path d="{d}" stroke="{}" stroke-width="{:.2}" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+            color.to_hex(),
+            sw + 0.15
+        );
+    } else {
+        let d = build_rounded_svg_path(&e.points, e.corner_radius);
+        let _ = writeln!(
+            s,
+            r#"    <path d="{d}" stroke="{}" stroke-width="{sw:.2}" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+            color.to_hex()
+        );
+    }
 
     // Draw end & start arrowheads/markers directly at exact endpoint tangent
     let n = e.points.len();

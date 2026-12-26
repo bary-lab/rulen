@@ -70,8 +70,8 @@ fn print_help() {
 
 USAGE:
   rulen render <input|-> [-o <output>] [--format svg|png|unicode|ascii]
-                         [--theme <name>] [--scale <f>] [--autofix] [--seeds <n>] [--seed <n>]
-  rulen eval   <input|-> [--autofix] [--seeds <n>] [--json] [-o <best-output>] [--theme <name>]
+                         [--theme <name>] [--scale <f>] [--sketch] [--autofix] [--seeds <n>] [--seed <n>]
+  rulen eval   <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
   rulen convert <input|-> [-o <output>]
   rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
   rulen mcp              Start slim AI-native MCP stdio server (< 1,000 schema tokens)
@@ -119,6 +119,7 @@ fn cmd_render(args: &[String]) -> i32 {
     let mut theme_override: Option<String> = None;
     let mut scale: f64 = 2.0;
     let mut autofix = false;
+    let mut sketch = false;
     let mut seeds: u64 = 12;
     let mut seed: u64 = 0;
 
@@ -144,6 +145,7 @@ fn cmd_render(args: &[String]) -> i32 {
                 }
             }
             "--autofix" => autofix = true,
+            "--sketch" => sketch = true,
             "--seeds" => {
                 i += 1;
                 if let Some(v) = args.get(i).and_then(|s| s.parse::<u64>().ok()) {
@@ -177,13 +179,16 @@ fn cmd_render(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let diag = match parse(&src) {
+    let mut diag = match parse(&src) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("parse error: {e}");
             return 1;
         }
     };
+    if sketch {
+        diag.sketch = true;
+    }
 
     let scene = if autofix {
         layout_autofix(&diag, seeds).0
@@ -240,6 +245,7 @@ fn cmd_eval(args: &[String]) -> i32 {
     let mut output: Option<String> = None;
     let mut theme_override: Option<String> = None;
     let mut autofix = false;
+    let mut sketch = false;
     let mut as_json = false;
     let mut seeds: u64 = 12;
     let mut scale: f64 = 2.0;
@@ -248,6 +254,7 @@ fn cmd_eval(args: &[String]) -> i32 {
     while i < args.len() {
         match args[i].as_str() {
             "--autofix" => autofix = true,
+            "--sketch" => sketch = true,
             "--json" => as_json = true,
             "--seeds" => {
                 i += 1;
@@ -289,13 +296,16 @@ fn cmd_eval(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let diag = match parse(&src) {
+    let mut diag = match parse(&src) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("parse error: {e}");
             return 1;
         }
     };
+    if sketch {
+        diag.sketch = true;
+    }
 
     let (scene, eval, base_opt) = if autofix {
         let (s, best, base) = layout_autofix(&diag, seeds);

@@ -111,7 +111,13 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
         if u == v {
             self_loop_edges.insert(eidx);
         } else {
-            raw_adj_edges.push((eidx, u, v, e.weight.max(1)));
+            // Prioritize preserving solid/thick forward request edges over dashed/dotted feedback arcs in FAS!
+            let style_mult = match e.style {
+                rulen_ast::EdgeStyle::Thick => 4,
+                rulen_ast::EdgeStyle::Solid => 3,
+                rulen_ast::EdgeStyle::Dashed | rulen_ast::EdgeStyle::Dotted => 1,
+            };
+            raw_adj_edges.push((eidx, u, v, e.weight.max(1) * style_mult));
         }
     }
 

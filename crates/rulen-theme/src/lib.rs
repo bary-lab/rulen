@@ -162,6 +162,7 @@ impl Theme {
             "blueprint" | "cad" | "tech" => Self::blueprint(),
             "notion" | "notion-editorial" | "editorial" | "warm" => Self::notion_editorial(),
             "nord" | "polar" => Self::nord(),
+            "vercel" | "vercel-mono" | "mono" | "geist" => Self::vercel_mono(),
             _ => Self::linear_dark(),
         }
     }
@@ -173,6 +174,7 @@ impl Theme {
             "blueprint",
             "notion",
             "nord",
+            "vercel-mono",
         ]
     }
 
@@ -358,6 +360,43 @@ impl Theme {
             danger: Color::hex(0xBF616A),
             info: Color::hex(0x81A1C1),
             muted: Color::hex(0x9BA6BC),
+        }
+    }
+
+    pub const fn vercel_mono() -> Self {
+        Self {
+            name: "vercel-mono",
+            display_name: "Vercel Mono",
+            is_dark: true,
+            bg: Color::hex(0x000000),
+            bg_accent: Color::hex(0x0A0A0A),
+            grid_pattern: GridPattern::Dots,
+            grid_color: Color::rgba(255, 255, 255, 26),
+            card_top: Color::hex(0x111111),
+            card_bottom: Color::hex(0x0A0A0A),
+            card_border: Color::hex(0x2E2E2E),
+            card_shadow: Color::rgba(0, 0, 0, 160),
+            text_primary: Color::hex(0xFAFAFA),
+            text_secondary: Color::hex(0xA1A1AA),
+            text_muted: Color::hex(0x71717A),
+            edge_stroke: Color::hex(0x71717A),
+            edge_label_bg: Color::hex(0x09090B),
+            edge_label_border: Color::hex(0x3F3F46),
+            edge_label_text: Color::hex(0xE4E4E7),
+            table_header_bg: Color::hex(0x18181B),
+            table_row_alt: Color::hex(0x0F0F12),
+            divider: Color::hex(0x27272A),
+            font_sans: "Geist, Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif",
+            font_mono: "'Geist Mono', 'JetBrains Mono', 'SF Mono', Menlo, monospace",
+            card_radius: 10.0,
+            group_radius: 14.0,
+            primary: Color::hex(0xFFFFFF),
+            accent: Color::hex(0x38BDF8),
+            success: Color::hex(0x4ADE80),
+            warning: Color::hex(0xFBBF24),
+            danger: Color::hex(0xF87171),
+            info: Color::hex(0x93C5FD),
+            muted: Color::hex(0xA1A1AA),
         }
     }
 

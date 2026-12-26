@@ -190,7 +190,8 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                     let rect = Rect::new(bx0, blk.start_y, (bx1 - bx0).max(160.0), cur_y - blk.start_y);
                     let tab_w = measure_line(blk.kind.tag(), 10.0, true, true) + 22.0;
                     let tab_rect = Rect::new(rect.x, rect.y, tab_w, 22.0);
-                    // Ensure fragment header & branch pills cleanly clear any vertical lifeline activation bar!
+                    // Ensure fragment header & branch pills clear the left-side activation bar cleanly
+                    // without ever jumping across unrelated lifelines on the right!
                     let hdr_pill_w = measure_line(&format!("[{}]", blk.label), 11.0, true, false) + 18.0;
                     let max_div_w = blk
                         .dividers
@@ -200,11 +201,15 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                     let mut label_x = tab_rect.right() + 6.0;
                     let mut divider_label_x = rect.x + 10.0;
                     for &lx in &xs {
-                        if label_x < lx + 12.0 && label_x + hdr_pill_w > lx - 12.0 {
-                            label_x = lx + 16.0;
+                        if lx >= rect.x && lx <= label_x + 48.0 && label_x < lx + 14.0 {
+                            label_x = (lx + 16.0).min((rect.right() - hdr_pill_w - 8.0).max(tab_rect.right() + 6.0));
+                            break;
                         }
-                        if divider_label_x < lx + 12.0 && divider_label_x + max_div_w > lx - 12.0 {
-                            divider_label_x = lx + 16.0;
+                    }
+                    for &lx in &xs {
+                        if lx >= rect.x && lx <= divider_label_x + 70.0 && divider_label_x < lx + 14.0 {
+                            divider_label_x = (lx + 16.0).min((rect.right() - max_div_w - 8.0).max(rect.x + 10.0));
+                            break;
                         }
                     }
 

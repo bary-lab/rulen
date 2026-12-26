@@ -54,6 +54,17 @@ pub fn all_icon_names() -> &'static [&'static str] {
         "code",
         "mail",
         "mobile",
+        "tensor",
+        "memory",
+        "balancer",
+        "firewall",
+        "pipeline",
+        "terminal",
+        "branch",
+        "clock",
+        "key",
+        "mesh",
+        "layers",
     ]
 }
 
@@ -68,25 +79,36 @@ pub fn resolve_icon(name: &str) -> Option<&'static [IconOp]> {
         "llm" | "ai" | "brain" | "spark" | "model" => Some(ICON_LLM),
         "browser" | "web" | "ui" | "client" | "window" => Some(ICON_BROWSER),
         "cloud" | "vpc" | "aws" | "gcp" | "region" => Some(ICON_CLOUD),
-        "lock" | "auth" | "key" | "tls" | "secret" => Some(ICON_LOCK),
-        "shield" | "waf" | "security" | "firewall" | "guard" => Some(ICON_SHIELD),
+        "lock" | "auth" | "tls" | "secret" => Some(ICON_LOCK),
+        "shield" | "waf" | "security" | "guard" => Some(ICON_SHIELD),
         "globe" | "cdn" | "edge" | "dns" | "internet" => Some(ICON_GLOBE),
         "api" | "gateway" | "grpc" | "rest" | "http" => Some(ICON_API),
         "lambda" | "fn" | "function" | "serverless" => Some(ICON_LAMBDA),
         "container" | "docker" | "box" | "package" => Some(ICON_CONTAINER),
-        "k8s" | "kubernetes" | "cluster" | "mesh" => Some(ICON_K8S),
+        "k8s" | "kubernetes" | "cluster" => Some(ICON_K8S),
         "storage" | "s3" | "bucket" | "disk" | "volume" => Some(ICON_STORAGE),
         "metrics" | "chart" | "grafana" | "prometheus" | "monitor" | "telemetry" => {
             Some(ICON_METRICS)
         }
         "user" | "actor" | "person" | "human" | "customer" => Some(ICON_USER),
         "bot" | "agent" | "robot" | "mcp" | "assistant" => Some(ICON_BOT),
-        "router" | "lb" | "envoy" | "nginx" | "ingress" | "proxy" => Some(ICON_ROUTER),
+        "router" | "envoy" | "nginx" | "ingress" | "proxy" => Some(ICON_ROUTER),
         "event" | "webhook" | "bell" | "notify" | "pubsub" => Some(ICON_EVENT),
         "search" | "vector" | "index" | "elastic" => Some(ICON_SEARCH),
-        "code" | "repo" | "git" | "sandbox" | "terminal" => Some(ICON_CODE),
+        "code" | "repo" | "sandbox" => Some(ICON_CODE),
         "mail" | "email" | "message" | "notification" => Some(ICON_MAIL),
         "mobile" | "phone" | "app" | "ios" | "android" => Some(ICON_MOBILE),
+        "tensor" | "gpu_cluster" | "matrix" | "tpu" => Some(ICON_TENSOR),
+        "memory" | "kv" | "ram" | "hbm" => Some(ICON_MEMORY),
+        "balancer" | "lb" | "load_balancer" | "split" => Some(ICON_BALANCER),
+        "firewall" | "brick" | "filter" => Some(ICON_FIREWALL),
+        "pipeline" | "workflow" | "dag" | "ci" => Some(ICON_PIPELINE),
+        "terminal" | "cli" | "shell" | "bash" => Some(ICON_TERMINAL),
+        "branch" | "git" | "pr" | "merge" => Some(ICON_BRANCH),
+        "clock" | "timer" | "cron" | "schedule" => Some(ICON_CLOCK),
+        "key" | "token" | "jwt" | "kms" => Some(ICON_KEY),
+        "mesh" | "graph" | "network" | "rdma" => Some(ICON_MESH),
+        "layers" | "stack" | "tier" | "platform" => Some(ICON_LAYERS),
         _ => None,
     }
 }
@@ -566,4 +588,94 @@ const ICON_MOBILE: &[IconOp] = &[
         fill: false,
     },
     IconOp::Line(10.0, 17.8, 14.0, 17.8),
+];
+
+const ICON_TENSOR: &[IconOp] = &[
+    IconOp::Rect { x: 3.5, y: 3.5, w: 7.0, h: 7.0, r: 1.5, fill: false },
+    IconOp::Rect { x: 13.5, y: 3.5, w: 7.0, h: 7.0, r: 1.5, fill: false },
+    IconOp::Rect { x: 3.5, y: 13.5, w: 7.0, h: 7.0, r: 1.5, fill: false },
+    IconOp::Rect { x: 13.5, y: 13.5, w: 7.0, h: 7.0, r: 1.5, fill: false },
+    IconOp::Line(10.5, 7.0, 13.5, 7.0),
+    IconOp::Line(10.5, 17.0, 13.5, 17.0),
+    IconOp::Line(7.0, 10.5, 7.0, 13.5),
+    IconOp::Line(17.0, 10.5, 17.0, 13.5),
+];
+
+const ICON_MEMORY: &[IconOp] = &[
+    IconOp::Rect { x: 3.0, y: 6.5, w: 18.0, h: 11.0, r: 2.0, fill: false },
+    IconOp::Rect { x: 6.0, y: 9.5, w: 3.2, h: 5.0, r: 0.6, fill: false },
+    IconOp::Rect { x: 10.4, y: 9.5, w: 3.2, h: 5.0, r: 0.6, fill: false },
+    IconOp::Rect { x: 14.8, y: 9.5, w: 3.2, h: 5.0, r: 0.6, fill: false },
+    IconOp::Line(6.0, 17.5, 6.0, 20.5),
+    IconOp::Line(10.0, 17.5, 10.0, 20.5),
+    IconOp::Line(14.0, 17.5, 14.0, 20.5),
+    IconOp::Line(18.0, 17.5, 18.0, 20.5),
+];
+
+const ICON_BALANCER: &[IconOp] = &[
+    IconOp::Circle { cx: 5.0, cy: 12.0, r: 2.2, fill: false },
+    IconOp::Circle { cx: 19.0, cy: 5.5, r: 2.0, fill: false },
+    IconOp::Circle { cx: 19.0, cy: 12.0, r: 2.0, fill: false },
+    IconOp::Circle { cx: 19.0, cy: 18.5, r: 2.0, fill: false },
+    IconOp::Line(7.2, 12.0, 17.0, 12.0),
+    IconOp::Polyline(&[(7.0, 10.8), (11.5, 5.5), (17.0, 5.5)], false),
+    IconOp::Polyline(&[(7.0, 13.2), (11.5, 18.5), (17.0, 18.5)], false),
+];
+
+const ICON_FIREWALL: &[IconOp] = &[
+    IconOp::Rect { x: 3.5, y: 4.5, w: 17.0, h: 15.0, r: 2.0, fill: false },
+    IconOp::Line(3.5, 9.5, 20.5, 9.5),
+    IconOp::Line(3.5, 14.5, 20.5, 14.5),
+    IconOp::Line(12.0, 4.5, 12.0, 9.5),
+    IconOp::Line(8.5, 9.5, 8.5, 14.5),
+    IconOp::Line(15.5, 9.5, 15.5, 14.5),
+    IconOp::Line(12.0, 14.5, 12.0, 19.5),
+];
+
+const ICON_PIPELINE: &[IconOp] = &[
+    IconOp::Circle { cx: 5.0, cy: 12.0, r: 2.2, fill: false },
+    IconOp::Rect { x: 10.0, y: 9.5, w: 4.5, h: 5.0, r: 1.2, fill: false },
+    IconOp::Circle { cx: 19.5, cy: 12.0, r: 2.2, fill: false },
+    IconOp::Line(7.2, 12.0, 10.0, 12.0),
+    IconOp::Line(14.5, 12.0, 17.3, 12.0),
+];
+
+const ICON_TERMINAL: &[IconOp] = &[
+    IconOp::Polyline(&[(4.5, 7.0), (10.5, 12.0), (4.5, 17.0)], false),
+    IconOp::Line(12.0, 17.0, 19.5, 17.0),
+];
+
+const ICON_BRANCH: &[IconOp] = &[
+    IconOp::Circle { cx: 6.5, cy: 6.0, r: 2.2, fill: false },
+    IconOp::Circle { cx: 6.5, cy: 18.0, r: 2.2, fill: false },
+    IconOp::Circle { cx: 17.5, cy: 8.5, r: 2.2, fill: false },
+    IconOp::Line(6.5, 8.2, 6.5, 15.8),
+    IconOp::Polyline(&[(17.5, 10.7), (17.5, 14.0), (8.7, 17.0)], false),
+];
+
+const ICON_CLOCK: &[IconOp] = &[
+    IconOp::Circle { cx: 12.0, cy: 12.0, r: 8.5, fill: false },
+    IconOp::Polyline(&[(12.0, 7.0), (12.0, 12.0), (16.0, 14.2)], false),
+];
+
+const ICON_KEY: &[IconOp] = &[
+    IconOp::Circle { cx: 8.0, cy: 12.0, r: 4.0, fill: false },
+    IconOp::Line(12.0, 12.0, 20.5, 12.0),
+    IconOp::Line(17.0, 12.0, 17.0, 15.5),
+    IconOp::Line(20.0, 12.0, 20.0, 15.0),
+];
+
+const ICON_MESH: &[IconOp] = &[
+    IconOp::Circle { cx: 12.0, cy: 5.0, r: 2.2, fill: false },
+    IconOp::Circle { cx: 5.0, cy: 18.0, r: 2.2, fill: false },
+    IconOp::Circle { cx: 19.0, cy: 18.0, r: 2.2, fill: false },
+    IconOp::Line(10.8, 7.0, 6.2, 16.0),
+    IconOp::Line(13.2, 7.0, 17.8, 16.0),
+    IconOp::Line(7.2, 18.0, 16.8, 18.0),
+];
+
+const ICON_LAYERS: &[IconOp] = &[
+    IconOp::Polyline(&[(12.0, 3.5), (20.5, 8.0), (12.0, 12.5), (3.5, 8.0)], true),
+    IconOp::Polyline(&[(3.5, 12.5), (12.0, 17.0), (20.5, 12.5)], false),
+    IconOp::Polyline(&[(3.5, 16.5), (12.0, 21.0), (20.5, 16.5)], false),
 ];

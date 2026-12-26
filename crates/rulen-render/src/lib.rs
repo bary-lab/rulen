@@ -2,6 +2,7 @@
 
 pub mod png;
 pub mod png_codec;
+pub mod sketch;
 pub mod svg;
 pub mod terminal;
 pub mod ttf;
