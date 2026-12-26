@@ -70,6 +70,12 @@ pub fn layout_grid(diag: &Diagram, seed: u64) -> LayoutScene {
             tier_members.push((None, orphans));
         }
 
+        // On autofix seeds (`seed > 0`), optimize intra-tier card order to minimize
+        // inter-tier edge crossings and total horizontal wire travel!
+        if seed > 0 {
+            optimize_tier_orders(diag, &mut tier_members, seed);
+        }
+
         // First pass: compute the natural width of each tier so we can harmonize all tiers to a crisp uniform width!
         let mut tier_specs: Vec<(usize, f64)> = Vec::with_capacity(tier_members.len());
         let mut uniform_inner_w = 0.0_f64;
@@ -235,4 +241,192 @@ pub fn layout_grid(diag: &Diagram, seed: u64) -> LayoutScene {
     );
 
     finalize_scene(diag, layout_nodes, layout_groups, edges, seed)
+}
+
+/// Optimize horizontal card ordering within each architectural tier to minimize
+/// inter-tier crossings and total wire span while preserving every card's tier membership.
+fn optimize_tier_orders(
+    diag: &Diagram,
+    tier_members: &mut [(Option<&rulen_ast::Group>, Vec<usize>)],
+    seed: u64,
+) {
+    let n_tiers = tier_members.len();
+    if n_tiers <= 1 {
+        return;
+    }
+
+    let id_to_idx: HashMap<&str, usize> = diag
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id.as_str(), i))
+        .collect();
+
+    // Map each node index to its tier index
+    let mut node_tier: HashMap<usize, usize> = HashMap::new();
+    for (ti, (_, members)) in tier_members.iter().enumerate() {
+        for &ni in members {
+            node_tier.insert(ni, ti);
+        }
+    }
+
+    // Collect directed/undirected inter-tier edges as (tier_u, node_u, tier_v, node_v)
+    let mut inter_edges: Vec<(usize, usize, usize, usize)> = Vec::new();
+    for e in &diag.edges {
+        if let (Some(&u), Some(&v)) = (id_to_idx.get(e.from.as_str()), id_to_idx.get(e.to.as_str()))
+            && let (Some(&tu), Some(&tv)) = (node_tier.get(&u), node_tier.get(&v))
+            && tu != tv
+        {
+            if tu < tv {
+                inter_edges.push((tu, u, tv, v));
+            } else {
+                inter_edges.push((tv, v, tu, u));
+            }
+        }
+    }
+    if inter_edges.is_empty() {
+        return;
+    }
+
+    // Helper: normalized horizontal slot in [0, 1] for every node given current tier orders
+    let build_pos = |tiers: &[(Option<&rulen_ast::Group>, Vec<usize>)]| -> HashMap<usize, f64> {
+        let mut pos = HashMap::new();
+        for (_, members) in tiers {
+            let m = members.len().max(1);
+            for (slot, &ni) in members.iter().enumerate() {
+                let norm = (slot as f64 + 0.5) / (m as f64);
+                pos.insert(ni, norm);
+            }
+        }
+        pos
+    };
+
+    // Score a full tier layout: crossings (heavily weighted) + horizontal span squared
+    let eval_cost = |tiers: &[(Option<&rulen_ast::Group>, Vec<usize>)], span_weight: f64| -> f64 {
+        let pos = build_pos(tiers);
+        let mut crossings = 0.0_f64;
+        for i in 0..inter_edges.len() {
+            let (tu1, u1, tv1, v1) = inter_edges[i];
+            let x_u1 = pos[&u1];
+            let x_v1 = pos[&v1];
+            for &(tu2, u2, tv2, v2) in &inter_edges[i + 1..] {
+                // Edges overlap vertically if their tier intervals intersect
+                if tu1 < tv2 && tu2 < tv1 {
+                    let x_u2 = pos[&u2];
+                    let x_v2 = pos[&v2];
+                    // Same endpoints don't cross
+                    if u1 == u2 || v1 == v2 {
+                        continue;
+                    }
+                    // Linear interpolation crossing check across their overlapping vertical band
+                    let (a_top, a_bot) = if tu1 == tu2 && tv1 == tv2 {
+                        (x_u1 - x_u2, x_v1 - x_v2)
+                    } else {
+                        let y_top = tu1.max(tu2) as f64;
+                        let y_bot = tv1.min(tv2) as f64;
+                        let interp = |y: f64, y0: usize, x0: f64, y1: usize, x1: f64| {
+                            let t = (y - y0 as f64) / ((y1 - y0).max(1) as f64);
+                            x0 + (x1 - x0) * t
+                        };
+                        let ax0 = interp(y_top, tu1, x_u1, tv1, x_v1);
+                        let ax1 = interp(y_bot, tu1, x_u1, tv1, x_v1);
+                        let bx0 = interp(y_top, tu2, x_u2, tv2, x_v2);
+                        let bx1 = interp(y_bot, tu2, x_u2, tv2, x_v2);
+                        (ax0 - bx0, ax1 - bx1)
+                    };
+                    if a_top * a_bot < -1e-6 {
+                        crossings += 1.0;
+                    }
+                }
+            }
+        }
+        let mut span = 0.0_f64;
+        for &(tu, u, tv, v) in &inter_edges {
+            let dx = (pos[&u] - pos[&v]).abs();
+            let tier_mult = if tv - tu > 1 { 1.4 } else { 1.0 };
+            span += dx * dx * tier_mult;
+        }
+        crossings * 100.0 + span * span_weight
+    };
+
+    let span_weight = match seed % 3 {
+        1 => 12.0,
+        2 => 28.0,
+        _ => 18.0,
+    };
+
+    // Deterministic slight perturbation on higher seeds to escape local minima
+    if seed >= 3 {
+        let target_t = ((seed - 3) as usize) % n_tiers;
+        let len = tier_members[target_t].1.len();
+        if len >= 2 {
+            let i = ((seed / 3) as usize) % (len - 1);
+            tier_members[target_t].1.swap(i, i + 1);
+        }
+    }
+
+    // Iterative exact-tier-permutation coordinate descent (exact for <= 6 cards per tier,
+    // adjacent-swap + barycenter for larger tiers)
+    let top_down_first = seed % 2 == 1;
+    for sweep in 0..5 {
+        let mut changed = false;
+        let order: Vec<usize> = if (sweep % 2 == 0) == top_down_first {
+            (0..n_tiers).collect()
+        } else {
+            (0..n_tiers).rev().collect()
+        };
+
+        for ti in order {
+            let m = tier_members[ti].1.len();
+            if m <= 1 {
+                continue;
+            }
+            if m <= 6 {
+                let mut best_perm = tier_members[ti].1.clone();
+                let mut best_cost = eval_cost(tier_members, span_weight);
+                let mut cur = best_perm.clone();
+                // Heap's algorithm to inspect all m! permutations (at most 720)
+                let mut c = vec![0usize; m];
+                let mut i = 0;
+                while i < m {
+                    if c[i] < i {
+                        if i % 2 == 0 {
+                            cur.swap(0, i);
+                        } else {
+                            cur.swap(c[i], i);
+                        }
+                        tier_members[ti].1.clone_from(&cur);
+                        let cost = eval_cost(tier_members, span_weight);
+                        if cost + 1e-6 < best_cost {
+                            best_cost = cost;
+                            best_perm.clone_from(&cur);
+                            changed = true;
+                        }
+                        c[i] += 1;
+                        i = 0;
+                    } else {
+                        c[i] = 0;
+                        i += 1;
+                    }
+                }
+                tier_members[ti].1 = best_perm;
+            } else {
+                // Greedy adjacent swap pass for wide tiers (> 6 cards)
+                let mut best_cost = eval_cost(tier_members, span_weight);
+                for i in 0..m - 1 {
+                    tier_members[ti].1.swap(i, i + 1);
+                    let cost = eval_cost(tier_members, span_weight);
+                    if cost + 1e-6 < best_cost {
+                        best_cost = cost;
+                        changed = true;
+                    } else {
+                        tier_members[ti].1.swap(i, i + 1);
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
 }

@@ -325,6 +325,10 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
     }
 
     // 6. Compound nested container bounds + sibling container collision separation
+    let pre_pos: Vec<(f64, f64)> = layout_nodes
+        .iter()
+        .map(|n| (n.rect.cx(), n.rect.cy()))
+        .collect();
     let mut layout_groups = compute_group_bounds(diag, &layout_nodes);
     if !layout_groups.is_empty() {
         separate_sibling_groups(diag, &mut layout_nodes, &mut layout_groups, horizontal);
@@ -334,6 +338,23 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
     resolve_any_node_overlaps(&mut layout_nodes, horizontal);
     if !diag.groups.is_empty() {
         layout_groups = compute_group_bounds(diag, &layout_nodes);
+    }
+
+    // Drop stale dummy waypoints for edges whose endpoints moved substantially during container separation
+    let moved_nodes: HashSet<&str> = layout_nodes
+        .iter()
+        .enumerate()
+        .filter(|&(i, n)| {
+            (n.rect.cx() - pre_pos[i].0).abs() > 18.0 || (n.rect.cy() - pre_pos[i].1).abs() > 18.0
+        })
+        .map(|(_, n)| n.id.as_str())
+        .collect();
+    if !moved_nodes.is_empty() {
+        for &(eidx, ref u_id, ref v_id) in &resolved_edges {
+            if moved_nodes.contains(u_id.as_str()) || moved_nodes.contains(v_id.as_str()) {
+                edge_waypoints.remove(&eidx);
+            }
+        }
     }
 
     let node_rank: HashMap<String, usize> = diag
@@ -775,51 +796,50 @@ fn sort_layer_cluster_aware(
         bc.insert(v, val);
     }
 
-    // Compute average barycenter per top-level group so groups stay contiguous yet ordered optimally!
-    let mut group_bc_sum: HashMap<Vec<String>, (f64, usize)> = HashMap::new();
+    // Compute hierarchical barycenter for EVERY group prefix so nested containers stay strictly contiguous!
+    let mut prefix_bc_sum: HashMap<Vec<String>, (f64, usize)> = HashMap::new();
     for &v in layer.iter() {
         let gk = &vnodes[v].group_key;
-        if !gk.is_empty() {
-            let entry = group_bc_sum.entry(gk.clone()).or_insert((0.0, 0));
+        for depth in 1..=gk.len() {
+            let prefix = gk[..depth].to_vec();
+            let entry = prefix_bc_sum.entry(prefix).or_insert((0.0, 0));
             entry.0 += bc[&v];
             entry.1 += 1;
         }
     }
-    let group_bc = |v: usize| -> f64 {
-        let gk = &vnodes[v].group_key;
-        if gk.is_empty() {
-            bc[&v]
-        } else if let Some(&(s, c)) = group_bc_sum.get(gk) {
-            s / (c as f64)
-        } else {
-            bc[&v]
-        }
+    let prefix_bc = |prefix: &[String], fallback: f64| -> f64 {
+        prefix_bc_sum
+            .get(prefix)
+            .map(|&(s, c)| s / (c as f64))
+            .unwrap_or(fallback)
     };
 
     layer.sort_by(|&a, &b| {
         let ga = &vnodes[a].group_key;
         let gb = &vnodes[b].group_key;
         if ga == gb {
-            bc[&a]
+            return bc[&a]
                 .partial_cmp(&bc[&b])
                 .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| old_pos[&a].cmp(&old_pos[&b]))
-        } else {
-            let root_a = ga.first();
-            let root_b = gb.first();
-            if root_a.is_some() && root_a == root_b {
-                // Same outermost container: sort inner sub-containers by their mean barycenter
-                group_bc(a)
-                    .partial_cmp(&group_bc(b))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| ga.cmp(gb))
-            } else {
-                group_bc(a)
-                    .partial_cmp(&group_bc(b))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| ga.cmp(gb))
-            }
+                .then_with(|| old_pos[&a].cmp(&old_pos[&b]));
         }
+        // Find first divergence depth in ancestor container hierarchy
+        let common = ga.iter().zip(gb.iter()).take_while(|(x, y)| x == y).count();
+        let key_a = if common < ga.len() {
+            prefix_bc(&ga[..=common], bc[&a])
+        } else {
+            bc[&a]
+        };
+        let key_b = if common < gb.len() {
+            prefix_bc(&gb[..=common], bc[&b])
+        } else {
+            bc[&b]
+        };
+        key_a
+            .partial_cmp(&key_b)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| ga.cmp(gb))
+            .then_with(|| old_pos[&a].cmp(&old_pos[&b]))
     });
 }
 
@@ -994,6 +1014,8 @@ fn assign_brandes_koepf(
 
     // Center single/narrow layers gently around their connected barycenter when safe
     center_sparse_layers(layers, vnodes, out_adj, in_adj, &mut result, cfg);
+    // Compact overly stretched voids inside nested containers
+    compact_cluster_gaps(layers, vnodes, &mut result, cfg);
 
     result
 }
@@ -1258,6 +1280,102 @@ fn center_sparse_layers(
                     coords[v] = desired;
                 }
             }
+        }
+    }
+}
+
+fn compact_cluster_gaps(
+    layers: &[Vec<usize>],
+    vnodes: &[VNode],
+    coords: &mut [f64],
+    cfg: SugiyamaConfig,
+) {
+    let max_nice_gap = cfg.node_sep * 1.9;
+    for layer in layers {
+        if layer.len() < 2 {
+            continue;
+        }
+        // Pull overly distant real siblings in the same container gently toward their median center
+        let mut i = 0;
+        while i < layer.len() {
+            let gk = &vnodes[layer[i]].group_key;
+            if gk.is_empty() || vnodes[layer[i]].real_idx.is_none() {
+                i += 1;
+                continue;
+            }
+            let mut j = i + 1;
+            while j < layer.len() && &vnodes[layer[j]].group_key == gk {
+                j += 1;
+            }
+            if j - i >= 2 {
+                // Check if any internal gap exceeds `max_nice_gap`
+                let mut stretched = false;
+                for k in (i + 1)..j {
+                    let prev = layer[k - 1];
+                    let cur = layer[k];
+                    let gap = (coords[cur] - vnodes[cur].cross_size * 0.5)
+                        - (coords[prev] + vnodes[prev].cross_size * 0.5);
+                    if gap > max_nice_gap {
+                        stretched = true;
+                        break;
+                    }
+                }
+                if stretched {
+                    let mean: f64 = (i..j).map(|k| coords[layer[k]]).sum::<f64>() / ((j - i) as f64);
+                    // Pack around `mean` with comfortable `cfg.node_sep * 1.35` spacing
+                    let target_gap = cfg.node_sep * 1.35;
+                    let total_w: f64 = (i..j).map(|k| vnodes[layer[k]].cross_size).sum::<f64>()
+                        + target_gap * ((j - i - 1) as f64);
+                    let mut start_x = mean - total_w * 0.5;
+                    // Clamp left against left neighbor outside this cluster
+                    if i > 0 {
+                        let left_nb = layer[i - 1];
+                        let min_left = coords[left_nb]
+                            + vnodes[left_nb].cross_size * 0.5
+                            + required_gap(&vnodes[left_nb], &vnodes[layer[i]], cfg);
+                        if start_x < min_left {
+                            start_x = min_left;
+                        }
+                    }
+                    // Clamp right against right neighbor outside this cluster
+                    if j < layer.len() {
+                        let right_nb = layer[j];
+                        let max_right = coords[right_nb]
+                            - vnodes[right_nb].cross_size * 0.5
+                            - required_gap(&vnodes[layer[j - 1]], &vnodes[right_nb], cfg);
+                        if start_x + total_w > max_right {
+                            start_x = (max_right - total_w).max(
+                                if i > 0 {
+                                    coords[layer[i - 1]]
+                                        + vnodes[layer[i - 1]].cross_size * 0.5
+                                        + required_gap(&vnodes[layer[i - 1]], &vnodes[layer[i]], cfg)
+                                } else {
+                                    start_x
+                                },
+                            );
+                        }
+                    }
+                    let mut cx = start_x;
+                    for &v in &layer[i..j] {
+                        let desired = cx + vnodes[v].cross_size * 0.5;
+                        // Blend 75% toward compact pack to preserve parent alignment while closing voids
+                        coords[v] = coords[v] * 0.25 + desired * 0.75;
+                        cx += vnodes[v].cross_size + target_gap;
+                    }
+                    // Final strict non-overlap monotonicity enforcement
+                    for k in (i + 1)..j {
+                        let prev = layer[k - 1];
+                        let cur = layer[k];
+                        let min_c = coords[prev]
+                            + (vnodes[prev].cross_size + vnodes[cur].cross_size) * 0.5
+                            + required_gap(&vnodes[prev], &vnodes[cur], cfg);
+                        if coords[cur] < min_c {
+                            coords[cur] = min_c;
+                        }
+                    }
+                }
+            }
+            i = j;
         }
     }
 }
