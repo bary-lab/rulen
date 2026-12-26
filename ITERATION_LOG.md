@@ -86,3 +86,9 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v1.2.0 — Visual Craft Sprint 2: Clean Skip-Tier Corridor Bus Router & Initial-State FAS Root Pinning
 - Added obstacle-aware Manhattan corridor-bus routing in `rulen-layout::routing::route_orthogonal_forward` for multi-rank / skip-tier edges: detects intermediate node bands upfront and routes along a single guaranteed-clear inter-card corridor between clean exit/entry rails.
 - Added Initial (`[*]`) entry-root pinning in `rulen-layout::sugiyama::remove_cycles` so cyclic state machines (like Raft consensus) flow naturally left-to-right from `[*] -> Follower -> PreVote -> Candidate -> Leader`.
+
+## v1.3.0 — Visual Craft Sprint 3: Foreground Frosted Headers, Sequence Fragment Pills, Cylinder Badges & 100/100 ER Routing
+- Split container rendering into background frame + foreground frosted header pill (drawn above edge wires in both SVG and PNG) so crossing arrows never cut across container titles.
+- Split sequence fragment rendering into background dashed frame + foreground corner tabs & frosted branch label pills (drawn above activation bars!), and fixed `PAR` fragment divider keyword (`and [...]` instead of `else [...]`).
+- Offset cylinder node micro-badges cleanly below the top ellipse rim (`01_cloud_microservices`).
+- Added obstacle-free 3-segment fast-path check in `route_orthogonal_forward` restoring `04_ecommerce_er` to **100.0/100 (0 crossings)** and increased ER table header breathing room (`50px`).

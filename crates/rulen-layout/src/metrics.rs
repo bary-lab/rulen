@@ -291,7 +291,7 @@ pub fn measure_node(node: &Node) -> NodeMeasure {
 }
 
 fn measure_table_node(node: &Node) -> NodeMeasure {
-    let header_h = if node.subtitle.is_some() { 46.0 } else { 38.0 };
+    let header_h = if node.subtitle.is_some() { 50.0 } else { 38.0 };
     let row_h = 25.0;
     let footer_pad = 8.0;
 

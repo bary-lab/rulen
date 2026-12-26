@@ -23,20 +23,20 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
     write_background(&mut s, w, h, theme);
     write_title_header(&mut s, scene, w, theme);
 
-    // Layer 1: Nested containers
+    // Layer 1: Nested container frames (background)
     if !scene.groups.is_empty() {
         let _ = writeln!(s, r#"  <g id="containers">"#);
         for g in &scene.groups {
-            write_group(&mut s, g, theme);
+            write_group_frame(&mut s, g, theme);
         }
         let _ = writeln!(s, "  </g>");
     }
 
-    // Layer 2: Sequence fragments & lifelines
+    // Layer 2: Sequence fragment frames & lifelines
     if !scene.seq_blocks.is_empty() {
         let _ = writeln!(s, r#"  <g id="sequence-blocks">"#);
         for b in &scene.seq_blocks {
-            write_seq_block(&mut s, b, theme);
+            write_seq_block_frame(&mut s, b, theme);
         }
         let _ = writeln!(s, "  </g>");
     }
@@ -60,7 +60,14 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
         let _ = writeln!(s, "  </g>");
     }
 
-    // Layer 4: Nodes & Sequence participant headers
+    // Layer 4: Nodes, foreground frosted container headers & Sequence participant headers
+    if !scene.groups.is_empty() {
+        let _ = writeln!(s, r#"  <g id="container-headers">"#);
+        for g in &scene.groups {
+            write_group_header(&mut s, g, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
     if !scene.nodes.is_empty() {
         let _ = writeln!(s, r#"  <g id="nodes">"#);
         for n in &scene.nodes {
@@ -77,7 +84,14 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
         let _ = writeln!(s, "  </g>");
     }
 
-    // Layer 5: Sequence notes & Edge label pills (topmost for 100% legibility)
+    // Layer 5: Sequence fragment tabs/labels, notes & Edge label pills (topmost for 100% legibility)
+    if !scene.seq_blocks.is_empty() {
+        let _ = writeln!(s, r#"  <g id="sequence-block-labels">"#);
+        for b in &scene.seq_blocks {
+            write_seq_block_labels(&mut s, b, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
     if !scene.notes.is_empty() {
         let _ = writeln!(s, r#"  <g id="notes">"#);
         for note in &scene.notes {
@@ -228,9 +242,8 @@ fn write_title_header(s: &mut String, scene: &LayoutScene, w: f64, theme: &Theme
     let _ = writeln!(s, "  </g>");
 }
 
-fn write_group(s: &mut String, g: &LayoutGroup, theme: &Theme) {
+fn write_group_frame(s: &mut String, g: &LayoutGroup, theme: &Theme) {
     let pal = theme.resolve_tone(g.tone);
-    // Subtly adjust surface contrast with nesting depth so multi-level clusters read cleanly
     let shift = ((g.depth as f64) * 0.055).min(0.22);
     let bg = if theme.is_dark {
         pal.group_bg.lerp(Color::hex(0xFFFFFF), shift * 0.45)
@@ -255,10 +268,30 @@ fn write_group(s: &mut String, g: &LayoutGroup, theme: &Theme) {
         if theme.is_dark { 0.72 } else { 0.68 },
         pal.group_border.to_hex()
     );
+}
 
-    // Header pill badge
-    let hx = g.rect.x + 14.0;
-    let hy = g.rect.y + 12.0;
+fn write_group_header(s: &mut String, g: &LayoutGroup, theme: &Theme) {
+    let pal = theme.resolve_tone(g.tone);
+    let shift = ((g.depth as f64) * 0.055).min(0.22);
+    let bg = if theme.is_dark {
+        pal.group_bg.lerp(Color::hex(0xFFFFFF), shift * 0.45)
+    } else {
+        pal.group_bg.lerp(Color::hex(0x0F172A), shift * 0.25)
+    };
+
+    // Opaque frosted pill behind header title so crossing wires cleanly pass underneath!
+    let pill_w = g.header_rect.w.min(g.rect.w - 28.0);
+    let pill_h = if g.subtitle.is_some() { 34.0 } else { 24.0 };
+    let px = g.rect.x + 10.0;
+    let py = g.rect.y + 8.0;
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{px:.1}" y="{py:.1}" width="{pill_w:.1}" height="{pill_h:.1}" rx="7" fill="{}" fill-opacity="0.94"/>"#,
+        bg.to_hex()
+    );
+
+    let hx = g.rect.x + 15.0;
+    let hy = g.rect.y + 11.0;
     let mut tx = hx;
     if let Some(ref ic) = g.icon
         && let Some(ops) = resolve_icon(ic)
@@ -662,7 +695,8 @@ fn write_node_content(s: &mut String, n: &LayoutNode, theme: &Theme) {
     {
         let bw = (badge.chars().count() as f64 * 6.0 + 14.0).max(32.0);
         let bx = r.right() - bw - 10.0;
-        let by = r.y + 9.0 + cy_offset;
+        let extra_y = if n.shape == NodeShape::Cylinder { 14.0 } else { 0.0 };
+        let by = r.y + 9.0 + cy_offset + extra_y;
         let _ = writeln!(
             s,
             r#"    <rect x="{bx:.1}" y="{by:.1}" width="{bw:.1}" height="17" rx="8.5" fill="{}"/>"#,
@@ -684,7 +718,7 @@ fn write_table_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
     let pal = theme.resolve_tone(n.tone);
     let r = n.rect;
     let rad = theme.card_radius;
-    let header_h = if n.subtitle.is_some() { 46.0 } else { 38.0 };
+    let header_h = if n.subtitle.is_some() { 50.0 } else { 38.0 };
     let clip_id = format!("clip-tbl-{}", sanitize_id(&n.id));
 
     let _ = writeln!(
@@ -741,7 +775,7 @@ fn write_table_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
         let _ = writeln!(
             s,
             r#"      <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="10" fill="{}">{}</text>"#,
-            r.y + 39.0,
+            r.y + 41.5,
             theme.font_mono,
             theme.text_muted.to_hex(),
             xml_esc(sub)
@@ -1226,16 +1260,8 @@ fn write_activation(s: &mut String, a: &LayoutActivation, theme: &Theme) {
     );
 }
 
-fn write_seq_block(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
-    let tone = match b.kind {
-        rulen_ast::SeqBlockKind::Alt => Tone::Primary,
-        rulen_ast::SeqBlockKind::Loop => Tone::Accent,
-        rulen_ast::SeqBlockKind::Par => Tone::Success,
-        rulen_ast::SeqBlockKind::Opt => Tone::Info,
-        rulen_ast::SeqBlockKind::Critical => Tone::Danger,
-        rulen_ast::SeqBlockKind::Break => Tone::Warning,
-    };
-    let pal = theme.resolve_tone(tone);
+fn write_seq_block_frame(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
+    let pal = theme.resolve_tone(seq_block_tone(b.kind));
     let _ = writeln!(
         s,
         r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="10" fill="{}" fill-opacity="0.45" stroke="{}" stroke-width="1.3" stroke-dasharray="5 3"/>"#,
@@ -1246,7 +1272,19 @@ fn write_seq_block(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
         pal.group_bg.to_hex(),
         pal.group_border.to_hex()
     );
-    // Crisp corner tag pill
+    for (dy, _) in &b.dividers {
+        let _ = writeln!(
+            s,
+            r#"    <line x1="{:.1}" y1="{dy:.1}" x2="{:.1}" y2="{dy:.1}" stroke="{}" stroke-width="1.2" stroke-dasharray="4 4"/>"#,
+            b.rect.x,
+            b.rect.right(),
+            pal.group_border.to_hex()
+        );
+    }
+}
+
+fn write_seq_block_labels(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
+    let pal = theme.resolve_tone(seq_block_tone(b.kind));
     let t = b.tab_rect;
     let _ = writeln!(
         s,
@@ -1271,35 +1309,63 @@ fn write_seq_block(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
         b.kind.tag()
     );
     if !b.label.is_empty() {
+        let lbl = format!("[{}]", b.label);
+        let lw = (lbl.chars().count() as f64 * 6.8 + 16.0).max(48.0);
+        let lx = t.right() + 6.0;
+        let ly = t.y + 2.0;
         let _ = writeln!(
             s,
-            r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="11.5" font-weight="600" fill="{}">[{}]</text>"#,
-            t.right() + 10.0,
-            t.y + 15.0,
+            r#"    <rect x="{lx:.1}" y="{ly:.1}" width="{lw:.1}" height="19" rx="5" fill="{}" stroke="{}" stroke-width="0.8"/>"#,
+            theme.edge_label_bg.to_hex(),
+            pal.group_border.with_alpha(150).to_css()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="11" font-weight="600" fill="{}">{}</text>"#,
+            lx + 8.0,
+            ly + 13.0,
             theme.font_sans,
-            theme.text_secondary.to_hex(),
-            xml_esc(&b.label)
+            theme.text_primary.to_hex(),
+            xml_esc(&lbl)
         );
     }
+    let div_kw = match b.kind {
+        rulen_ast::SeqBlockKind::Par => "and",
+        _ => "else",
+    };
     for (dy, dlbl) in &b.dividers {
-        let _ = writeln!(
-            s,
-            r#"    <line x1="{:.1}" y1="{dy:.1}" x2="{:.1}" y2="{dy:.1}" stroke="{}" stroke-width="1.2" stroke-dasharray="4 4"/>"#,
-            b.rect.x,
-            b.rect.right(),
-            pal.group_border.to_hex()
-        );
         if !dlbl.is_empty() {
+            let lbl = format!("{div_kw} [{dlbl}]");
+            let lw = (lbl.chars().count() as f64 * 6.5 + 16.0).max(48.0);
+            let lx = b.rect.x + 10.0;
+            let ly = dy + 4.0;
             let _ = writeln!(
                 s,
-                r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="11" font-weight="600" fill="{}">else [{}]</text>"#,
-                b.rect.x + 12.0,
-                dy + 15.5,
+                r#"    <rect x="{lx:.1}" y="{ly:.1}" width="{lw:.1}" height="18" rx="5" fill="{}" stroke="{}" stroke-width="0.8"/>"#,
+                theme.edge_label_bg.to_hex(),
+                pal.group_border.with_alpha(150).to_css()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="10.8" font-weight="600" fill="{}">{}</text>"#,
+                lx + 8.0,
+                ly + 12.5,
                 theme.font_sans,
                 pal.badge_text.to_hex(),
-                xml_esc(dlbl)
+                xml_esc(&lbl)
             );
         }
+    }
+}
+
+fn seq_block_tone(kind: rulen_ast::SeqBlockKind) -> Tone {
+    match kind {
+        rulen_ast::SeqBlockKind::Alt => Tone::Primary,
+        rulen_ast::SeqBlockKind::Loop => Tone::Accent,
+        rulen_ast::SeqBlockKind::Par => Tone::Success,
+        rulen_ast::SeqBlockKind::Opt => Tone::Info,
+        rulen_ast::SeqBlockKind::Critical => Tone::Danger,
+        rulen_ast::SeqBlockKind::Break => Tone::Warning,
     }
 }
 

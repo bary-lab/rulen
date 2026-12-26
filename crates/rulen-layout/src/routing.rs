@@ -509,14 +509,15 @@ fn route_orthogonal_forward(
             .collect();
 
         if !between_obs.is_empty() {
-            // Check if a straight aligned drop at p0.x is completely unobstructed
-            let aligned_clear = (p0.x - p1.x).abs() < 2.0
-                && pair_count == 1
-                && !between_obs
-                    .iter()
-                    .any(|o| p0.x > o.x - margin && p0.x < o.right() + margin);
-            if aligned_clear {
-                return vec![p0, Point::new(p0.x, p1.y)];
+            // If the simple 3-segment vertical-horizontal-vertical path is already clear of all obstacles, prefer it!
+            let simple_mid_y = 0.5 * (p0.y + p1.y) + pair_bias;
+            let simple_pts = if (p0.x - p1.x).abs() < 2.0 && pair_count == 1 {
+                vec![p0, Point::new(p0.x, p1.y)]
+            } else {
+                vec![p0, Point::new(p0.x, simple_mid_y), Point::new(p1.x, simple_mid_y), p1]
+            };
+            if polyline_is_clear(&simple_pts, &between_obs, margin) {
+                return simple_pts;
             }
 
             // Pick a guaranteed-clear vertical corridor X spanning ALL intermediate tiers!
@@ -572,13 +573,14 @@ fn route_orthogonal_forward(
             .collect();
 
         if !between_obs.is_empty() {
-            let aligned_clear = (p0.y - p1.y).abs() < 2.0
-                && pair_count == 1
-                && !between_obs
-                    .iter()
-                    .any(|o| p0.y > o.y - margin && p0.y < o.bottom() + margin);
-            if aligned_clear {
-                return vec![p0, Point::new(p1.x, p0.y)];
+            let simple_mid_x = 0.5 * (p0.x + p1.x) + pair_bias;
+            let simple_pts = if (p0.y - p1.y).abs() < 2.0 && pair_count == 1 {
+                vec![p0, Point::new(p1.x, p0.y)]
+            } else {
+                vec![p0, Point::new(simple_mid_x, p0.y), Point::new(simple_mid_x, p1.y), p1]
+            };
+            if polyline_is_clear(&simple_pts, &between_obs, margin) {
+                return simple_pts;
             }
 
             let blocked_y = merge_intervals(
@@ -861,6 +863,33 @@ fn avoid_obstacles(
     }
 
     pts
+}
+
+fn polyline_is_clear(pts: &[Point], obstacles: &[&Rect], margin: f64) -> bool {
+    for w in pts.windows(2) {
+        let a = w[0];
+        let b = w[1];
+        let is_vert = (a.x - b.x).abs() < 0.5;
+        let is_horiz = (a.y - b.y).abs() < 0.5;
+        for o in obstacles {
+            if is_vert {
+                let x = a.x;
+                let y_lo = a.y.min(b.y) + 1.0;
+                let y_hi = a.y.max(b.y) - 1.0;
+                if x > o.x - margin && x < o.right() + margin && y_hi > o.y - margin && y_lo < o.bottom() + margin {
+                    return false;
+                }
+            } else if is_horiz {
+                let y = a.y;
+                let x_lo = a.x.min(b.x) + 1.0;
+                let x_hi = a.x.max(b.x) - 1.0;
+                if y > o.y - margin && y < o.bottom() + margin && x_hi > o.x - margin && x_lo < o.right() + margin {
+                    return false;
+                }
+            }
+        }
+    }
+    true
 }
 
 fn safe_clamp(val: f64, lo: f64, hi: f64) -> f64 {

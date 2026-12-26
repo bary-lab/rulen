@@ -33,10 +33,10 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
     draw_title_header(&mut c, scene, logical_w, theme);
 
     for g in &scene.groups {
-        draw_group(&mut c, g, theme);
+        draw_group_frame(&mut c, g, theme);
     }
     for b in &scene.seq_blocks {
-        draw_seq_block(&mut c, b, theme);
+        draw_seq_block_frame(&mut c, b, theme);
     }
     for l in &scene.lifelines {
         c.draw_dashed_line(
@@ -56,12 +56,18 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
     for e in &scene.edges {
         draw_edge(&mut c, e, theme);
     }
+    for g in &scene.groups {
+        draw_group_header(&mut c, g, theme);
+    }
     for n in &scene.nodes {
         draw_node(&mut c, n, theme);
     }
     for l in &scene.lifelines {
         draw_participant_box(&mut c, l, l.top_rect, false, theme);
         draw_participant_box(&mut c, l, l.bottom_rect, true, theme);
+    }
+    for b in &scene.seq_blocks {
+        draw_seq_block_labels(&mut c, b, theme);
     }
     for note in &scene.notes {
         draw_seq_note(&mut c, note, theme);
@@ -653,7 +659,7 @@ fn draw_title_header(c: &mut Canvas, scene: &LayoutScene, w: f32, theme: &Theme)
     );
 }
 
-fn draw_group(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
+fn draw_group_frame(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
     let pal = theme.resolve_tone(g.tone);
     let shift = ((g.depth as f64) * 0.055).min(0.22);
     let bg = if theme.is_dark {
@@ -670,9 +676,25 @@ fn draw_group(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
     } else {
         c.draw_rrect_grad(g.rect, rad, bg, bg, Some((pal.group_border, 1.3)), None);
     }
+}
 
-    let hx = g.rect.x as f32 + 14.0;
-    let hy = g.rect.y as f32 + 12.0;
+fn draw_group_header(c: &mut Canvas, g: &LayoutGroup, theme: &Theme) {
+    let pal = theme.resolve_tone(g.tone);
+    let shift = ((g.depth as f64) * 0.055).min(0.22);
+    let bg = if theme.is_dark {
+        pal.group_bg.lerp(Color::hex(0xFFFFFF), shift * 0.45)
+    } else {
+        pal.group_bg.lerp(Color::hex(0x0F172A), shift * 0.25)
+    }
+    .with_alpha(242);
+
+    // Opaque frosted pill behind container title so wires pass cleanly behind it!
+    let pill_w = g.header_rect.w.min(g.rect.w - 28.0);
+    let pill_h = if g.subtitle.is_some() { 34.0 } else { 24.0 };
+    c.draw_rrect_fill(Rect::new(g.rect.x + 10.0, g.rect.y + 8.0, pill_w, pill_h), 7.0, bg);
+
+    let hx = g.rect.x as f32 + 15.0;
+    let hy = g.rect.y as f32 + 11.0;
     let mut tx = hx;
     if let Some(ref ic) = g.icon
         && let Some(ops) = resolve_icon(ic)
@@ -974,7 +996,8 @@ fn draw_node_content(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
     {
         let bw = (badge.chars().count() as f64 * 6.0 + 14.0).max(32.0);
         let bx = r.right() - bw - 10.0;
-        let by = r.y + 9.0 + cy_off;
+        let extra_y = if n.shape == NodeShape::Cylinder { 14.0 } else { 0.0 };
+        let by = r.y + 9.0 + cy_off + extra_y;
         c.draw_rrect_fill(Rect::new(bx, by, bw, 17.0), 8.5, pal.badge_bg);
         c.draw_text(
             badge,
@@ -992,7 +1015,7 @@ fn draw_table_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
     let pal = theme.resolve_tone(n.tone);
     let r = n.rect;
     let rad = theme.card_radius as f32;
-    let header_h = if n.subtitle.is_some() { 46.0 } else { 38.0 };
+    let header_h = if n.subtitle.is_some() { 50.0 } else { 38.0 };
 
     c.draw_rrect_shadow(r, rad, theme.card_shadow, 7.0, 4.0);
     c.draw_rrect_grad(r, rad, theme.card_bottom, theme.card_bottom, None, None);
@@ -1033,7 +1056,7 @@ fn draw_table_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
         c.draw_text(
             sub,
             tx,
-            r.y as f32 + 39.0,
+            r.y as f32 + 41.5,
             10.0,
             FontStyle::Mono,
             TextAlign::Left,
@@ -1420,19 +1443,26 @@ fn draw_activation(c: &mut Canvas, a: &LayoutActivation, theme: &Theme) {
     );
 }
 
-fn draw_seq_block(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
-    let tone = match b.kind {
-        rulen_ast::SeqBlockKind::Alt => Tone::Primary,
-        rulen_ast::SeqBlockKind::Loop => Tone::Accent,
-        rulen_ast::SeqBlockKind::Par => Tone::Success,
-        rulen_ast::SeqBlockKind::Opt => Tone::Info,
-        rulen_ast::SeqBlockKind::Critical => Tone::Danger,
-        rulen_ast::SeqBlockKind::Break => Tone::Warning,
-    };
-    let pal = theme.resolve_tone(tone);
+fn draw_seq_block_frame(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
+    let pal = theme.resolve_tone(png_seq_block_tone(b.kind));
     c.draw_rrect_fill(b.rect, 10.0, pal.group_bg.with_alpha(120));
     c.draw_rrect_dashed_stroke(b.rect, 10.0, pal.group_border, 1.3, 5.0, 3.0);
+    for (dy, _) in &b.dividers {
+        c.draw_dashed_line(
+            b.rect.x as f32,
+            *dy as f32,
+            b.rect.right() as f32,
+            *dy as f32,
+            1.2,
+            pal.group_border,
+            4.0,
+            4.0,
+        );
+    }
+}
 
+fn draw_seq_block_labels(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
+    let pal = theme.resolve_tone(png_seq_block_tone(b.kind));
     let t = b.tab_rect;
     let tab_poly = [
         Point::new(t.x, t.y),
@@ -1456,38 +1486,69 @@ fn draw_seq_block(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
         },
     );
     if !b.label.is_empty() {
+        let lbl = format!("[{}]", b.label);
+        let tw = global_fonts().measure_width(&lbl, 11.0, FontStyle::Bold) as f64;
+        let lw = (tw + 16.0).max(48.0);
+        let lx = t.right() + 6.0;
+        let ly = t.y + 2.0;
+        c.draw_rrect_grad(
+            Rect::new(lx, ly, lw, 19.0),
+            5.0,
+            theme.edge_label_bg,
+            theme.edge_label_bg,
+            Some((pal.group_border.with_alpha(150), 0.9)),
+            None,
+        );
         c.draw_text(
-            &format!("[{}]", b.label),
-            (t.right() + 10.0) as f32,
-            (t.y + 15.0) as f32,
-            11.5,
+            &lbl,
+            (lx + 8.0) as f32,
+            (ly + 13.0) as f32,
+            11.0,
             FontStyle::Bold,
             TextAlign::Left,
-            theme.text_secondary,
+            theme.text_primary,
         );
     }
+    let div_kw = match b.kind {
+        rulen_ast::SeqBlockKind::Par => "and",
+        _ => "else",
+    };
     for (dy, dlbl) in &b.dividers {
-        c.draw_dashed_line(
-            b.rect.x as f32,
-            *dy as f32,
-            b.rect.right() as f32,
-            *dy as f32,
-            1.2,
-            pal.group_border,
-            4.0,
-            4.0,
-        );
         if !dlbl.is_empty() {
+            let lbl = format!("{div_kw} [{dlbl}]");
+            let tw = global_fonts().measure_width(&lbl, 10.8, FontStyle::Bold) as f64;
+            let lw = (tw + 16.0).max(48.0);
+            let lx = b.rect.x + 10.0;
+            let ly = *dy + 4.0;
+            c.draw_rrect_grad(
+                Rect::new(lx, ly, lw, 18.0),
+                5.0,
+                theme.edge_label_bg,
+                theme.edge_label_bg,
+                Some((pal.group_border.with_alpha(150), 0.9)),
+                None,
+            );
             c.draw_text(
-                &format!("else [{dlbl}]"),
-                (b.rect.x + 12.0) as f32,
-                (*dy + 15.5) as f32,
-                11.0,
+                &lbl,
+                (lx + 8.0) as f32,
+                (ly + 12.5) as f32,
+                10.8,
                 FontStyle::Bold,
                 TextAlign::Left,
                 pal.badge_text,
             );
         }
+    }
+}
+
+fn png_seq_block_tone(kind: rulen_ast::SeqBlockKind) -> Tone {
+    match kind {
+        rulen_ast::SeqBlockKind::Alt => Tone::Primary,
+        rulen_ast::SeqBlockKind::Loop => Tone::Accent,
+        rulen_ast::SeqBlockKind::Par => Tone::Success,
+        rulen_ast::SeqBlockKind::Opt => Tone::Info,
+        rulen_ast::SeqBlockKind::Critical => Tone::Danger,
+        rulen_ast::SeqBlockKind::Break => Tone::Warning,
     }
 }
 
