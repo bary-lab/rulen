@@ -199,13 +199,71 @@ pub fn route_edges(
         });
         let node = node_map[nid.as_str()];
         let count = list.len();
-        for (slot, &(pi, is_src, _)) in list.iter().enumerate() {
-            let t = if count <= 1 {
-                0.5
+        // Check if exact ER column-level PK/FK row ports apply cleanly without introducing crossings!
+        let er_row_ys: Option<Vec<f64>> = if node.shape == NodeShape::Table
+            && !node.fields.is_empty()
+            && !side.is_vertical()
+        {
+            let header_h = if node.subtitle.is_some() { 50.0 } else { 38.0 };
+            let row_h = 25.0;
+            let raw_ys: Vec<Option<f64>> = list
+                .iter()
+                .map(|&(pi, is_src, _)| {
+                    let other_id = if is_src {
+                        plans[pi].to.as_str()
+                    } else {
+                        plans[pi].from.as_str()
+                    };
+                    let other = node_map[other_id];
+                    match_er_field_row(node, other, is_src).map(|row_idx| {
+                        node.rect.y + header_h + (row_idx as f64 + 0.5) * row_h
+                    })
+                })
+                .collect();
+            if raw_ys.iter().all(|y| y.is_some()) {
+                let mut ys: Vec<f64> = raw_ys.into_iter().map(|y| y.unwrap()).collect();
+                // Gently fan duplicate ports pointing to the exact same PK row (e.g. orders.id -> 3 tables)
+                let mut i = 0;
+                while i < ys.len() {
+                    let mut j = i + 1;
+                    while j < ys.len() && (ys[j] - ys[i]).abs() < 0.5 {
+                        j += 1;
+                    }
+                    if j - i > 1 {
+                        let base = ys[i];
+                        let span = (j - i - 1) as f64;
+                        for (k, y) in ys[i..j].iter_mut().enumerate() {
+                            *y = base + (k as f64 - span * 0.5) * 4.5;
+                        }
+                    }
+                    i = j;
+                }
+                // Only use column-level Y when strictly non-decreasing (preserves zero-crossing port order!)
+                let monotonic = ys.windows(2).all(|w| w[0] <= w[1] + 0.5);
+                if monotonic { Some(ys) } else { None }
             } else {
-                0.20 + 0.60 * (slot as f64 / (count - 1) as f64)
+                None
+            }
+        } else {
+            None
+        };
+
+        for (slot, &(pi, is_src, _)) in list.iter().enumerate() {
+            let pt = if let Some(ref ys) = er_row_ys {
+                let px = if side == Side::Left {
+                    node.rect.x
+                } else {
+                    node.rect.right()
+                };
+                Point::new(px, ys[slot].clamp(node.rect.y + 12.0, node.rect.bottom() - 10.0))
+            } else {
+                let t = if count <= 1 {
+                    0.5
+                } else {
+                    0.20 + 0.60 * (slot as f64 / (count - 1) as f64)
+                };
+                shape_port_point(node, side, t)
             };
-            let pt = shape_port_point(node, side, t);
             if is_src {
                 src_ports[pi] = pt;
             } else {
@@ -408,6 +466,53 @@ fn choose_back_edge_sides(
         } else {
             (Side::Left, Side::Left)
         }
+    }
+}
+
+/// Match an ER relationship endpoint to the exact PK or FK field row index inside `table`.
+fn match_er_field_row(table: &LayoutNode, other: &LayoutNode, is_src: bool) -> Option<usize> {
+    if table.fields.is_empty() {
+        return None;
+    }
+    let other_stem = singular_stem(&other.id);
+    if !is_src {
+        // Target table: prefer FK column referencing `other` (e.g. `user_id`, `order_id`, `sku_id`, `shipping_addr_id`)
+        for (idx, f) in table.fields.iter().enumerate() {
+            if f.fk {
+                let fname = f.name.to_ascii_lowercase();
+                if fname == format!("{other_stem}_id")
+                    || fname.contains(&other_stem)
+                    || (other_stem.len() >= 4 && fname.contains(&other_stem[..4]))
+                {
+                    return Some(idx);
+                }
+            }
+        }
+        // Fallback: first FK row on target table
+        if let Some((idx, _)) = table.fields.iter().enumerate().find(|(_, f)| f.fk) {
+            return Some(idx);
+        }
+    }
+    // Source table (or parent entity): attach to primary key row
+    table
+        .fields
+        .iter()
+        .enumerate()
+        .find(|(_, f)| f.pk)
+        .map(|(i, _)| i)
+        .or(Some(0))
+}
+
+fn singular_stem(id: &str) -> String {
+    let s = id.trim().to_ascii_lowercase();
+    if let Some(stem) = s.strip_suffix("sses") {
+        format!("{stem}ss")
+    } else if let Some(stem) = s.strip_suffix("ies") {
+        format!("{stem}y")
+    } else if let Some(stem) = s.strip_suffix('s') && stem.len() >= 2 {
+        stem.to_string()
+    } else {
+        s
     }
 }
 
@@ -1332,9 +1437,18 @@ pub fn place_edge_labels(
         })
         .collect();
 
+    // Collect all routed wire segments so each edge's label avoids crossing OTHER edges' wires!
+    let all_edge_segs: Vec<(usize, Point, Point)> = edges
+        .iter()
+        .enumerate()
+        .flat_map(|(ei, e)| {
+            (0..e.points.len().saturating_sub(1)).map(move |si| (ei, e.points[si], e.points[si + 1]))
+        })
+        .collect();
+
     let mut placed_labels: Vec<Rect> = Vec::new();
 
-    for edge in edges.iter_mut() {
+    for (edge_idx, edge) in edges.iter_mut().enumerate() {
         let Some(ref raw_label) = edge.label else {
             continue;
         };
@@ -1345,28 +1459,42 @@ pub fn place_edge_labels(
         edge.label_lines = lines;
 
         // Gather segments sorted by length descending (prefer placing on the longest clear trunk!)
-        let mut segs: Vec<(usize, Point, Point, f64)> = (0..edge.points.len() - 1)
+        // For multi-segment edges, prefer interior/approach segments over tiny exit stubs right next to the source.
+        let n_segs = edge.points.len() - 1;
+        let mut segs: Vec<(usize, Point, Point, f64)> = (0..n_segs)
             .map(|i| {
                 let a = edge.points[i];
                 let b = edge.points[i + 1];
-                (i, a, b, a.dist(b))
+                let len = a.dist(b);
+                let is_horiz = (a.y - b.y).abs() < (a.x - b.x).abs();
+                // Back-edges strongly prefer their long horizontal top/bottom return span
+                let score_len = if edge.is_back_edge && is_horiz && n_segs >= 3 && i == 1 {
+                    len * 3.0
+                } else if edge.is_self_loop && i == 2 {
+                    len * 2.5
+                } else {
+                    len
+                };
+                (i, a, b, score_len)
             })
             .collect();
         segs.sort_by(|a, b| b.3.partial_cmp(&a.3).unwrap_or(std::cmp::Ordering::Equal));
 
         let mut candidates: Vec<(Rect, f64)> = Vec::new();
-        for &(seg_rank, a, b, len) in segs.iter().take(3) {
-            if len < 4.0 {
+        for (sorted_rank, &(_orig_seg_idx, a, b, _score_len)) in segs.iter().take(4).enumerate() {
+            let len = a.dist(b);
+            if len < 6.0 {
                 continue;
             }
             let is_horiz = (a.y - b.y).abs() < (a.x - b.x).abs();
-            let base_bias = if seg_rank == 0 { 0.0 } else { 6.0 };
+            // Actual sorted rank bias: longest/best segment gets 0.0, secondary segments get +8.0
+            let base_bias = (sorted_rank as f64) * 8.0;
             for &frac in &[0.5, 0.36, 0.64, 0.25, 0.75] {
                 let cx = a.x + (b.x - a.x) * frac;
                 let cy = a.y + (b.y - a.y) * frac;
                 let frac_pen = (frac - 0.5).abs() * 14.0;
-                // Directly centered on segment + perpendicular offsets
-                let offsets: &[f64] = &[0.0, -14.0, 14.0, -26.0, 26.0, -40.0, 40.0];
+                // Directly centered on own segment (preferred!), plus gentle perpendicular offsets if blocked
+                let offsets: &[f64] = &[0.0, -14.0, 14.0, -24.0, 24.0, -36.0, 36.0];
                 for &off in offsets {
                     let (rx, ry) = if is_horiz {
                         (cx - lw * 0.5, cy - lh * 0.5 + off)
@@ -1374,7 +1502,7 @@ pub fn place_edge_labels(
                         (cx - lw * 0.5 + off, cy - lh * 0.5)
                     };
                     let cand = Rect::new(rx, ry, lw, lh);
-                    let dist_pen = base_bias + frac_pen + off.abs() * 0.35;
+                    let dist_pen = base_bias + frac_pen + off.abs() * 0.75;
                     candidates.push((cand, dist_pen));
                 }
             }
@@ -1411,6 +1539,19 @@ pub fn place_edge_labels(
                     cost += 1_500.0;
                 }
             }
+            // Strongly penalize crossing ANOTHER edge's wire (eliminates branch-label ambiguity!)
+            let cand_exp = cand.expand(2.0);
+            for &(other_ei, sa, sb) in &all_edge_segs {
+                if other_ei != edge_idx && seg_hits_rect(sa, sb, cand_exp) {
+                    cost += 2_200.0;
+                }
+            }
+            // Gently penalize straddling a container's dashed outline
+            for g in groups {
+                if rect_straddles_border(cand, g.rect) {
+                    cost += 380.0;
+                }
+            }
             if cost < best_cost {
                 best_cost = cost;
                 best_rect = cand;
@@ -1444,4 +1585,55 @@ pub fn place_edge_labels(
         placed_labels.push(best_rect);
         edge.label_rect = Some(best_rect);
     }
+}
+
+fn seg_hits_rect(a: Point, b: Point, r: Rect) -> bool {
+    if a.x.max(b.x) < r.x || a.x.min(b.x) > r.right() || a.y.max(b.y) < r.y || a.y.min(b.y) > r.bottom() {
+        return false;
+    }
+    if r.contains_point(a) || r.contains_point(b) {
+        return true;
+    }
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let mut t0 = 0.0_f64;
+    let mut t1 = 1.0_f64;
+    for &(p, q) in &[
+        (-dx, a.x - r.x),
+        (dx, r.right() - a.x),
+        (-dy, a.y - r.y),
+        (dy, r.bottom() - a.y),
+    ] {
+        if p.abs() < 1e-9 {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                if t > t1 {
+                    return false;
+                }
+                if t > t0 {
+                    t0 = t;
+                }
+            } else {
+                if t < t0 {
+                    return false;
+                }
+                if t < t1 {
+                    t1 = t;
+                }
+            }
+        }
+    }
+    t0 <= t1
+}
+
+fn rect_straddles_border(cand: Rect, g: Rect) -> bool {
+    let hits_left = cand.x < g.x && cand.right() > g.x && cand.bottom() > g.y && cand.y < g.bottom();
+    let hits_right = cand.x < g.right() && cand.right() > g.right() && cand.bottom() > g.y && cand.y < g.bottom();
+    let hits_top = cand.y < g.y && cand.bottom() > g.y && cand.right() > g.x && cand.x < g.right();
+    let hits_bot = cand.y < g.bottom() && cand.bottom() > g.bottom() && cand.right() > g.x && cand.x < g.right();
+    hits_left || hits_right || hits_top || hits_bot
 }

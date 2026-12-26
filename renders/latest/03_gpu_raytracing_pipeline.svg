@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2836" height="562" viewBox="0 0 2836.0 562.0" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="2836" height="580" viewBox="0 0 2836.0 580.0" fill="none">
   <defs>
     <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="145%">
       <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#000000" flood-opacity="0.42"/>
@@ -40,13 +40,13 @@
       <stop offset="100%" stop-color="#182F4E"/>
     </linearGradient>
   </defs>
-  <rect width="2836.0" height="562.0" fill="#0B1E38"/>
-  <rect width="2836.0" height="562.0" fill="url(#bg-grid)"/>
-  <rect x="10" y="10" width="2816.0" height="542.0" rx="3" stroke="rgba(56,189,248,0.353)" stroke-width="1" stroke-dasharray="6 4"/>
+  <rect width="2836.0" height="580.0" fill="#0B1E38"/>
+  <rect width="2836.0" height="580.0" fill="url(#bg-grid)"/>
+  <rect x="10" y="10" width="2816.0" height="560.0" rx="3" stroke="rgba(56,189,248,0.353)" stroke-width="1" stroke-dasharray="6 4"/>
   <path d="M 30.0 18.0 H 18.0 V 30.0" stroke="rgba(100,255,218,0.588)" stroke-width="1.3"/>
   <path d="M 2806.0 18.0 H 2818.0 V 30.0" stroke="rgba(100,255,218,0.588)" stroke-width="1.3"/>
-  <path d="M 30.0 544.0 H 18.0 V 532.0" stroke="rgba(100,255,218,0.588)" stroke-width="1.3"/>
-  <path d="M 2806.0 544.0 H 2818.0 V 532.0" stroke="rgba(100,255,218,0.588)" stroke-width="1.3"/>
+  <path d="M 30.0 562.0 H 18.0 V 550.0" stroke="rgba(100,255,218,0.588)" stroke-width="1.3"/>
+  <path d="M 2806.0 562.0 H 2818.0 V 550.0" stroke="rgba(100,255,218,0.588)" stroke-width="1.3"/>
   <g id="header">
     <rect x="34" y="24" width="4" height="38.0" rx="2" fill="#38BDF8"/>
     <text x="48" y="42" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.02em" fill="#E6F4FF">GPU 实时光追渲染管线 · Real-Time Ray Tracing Pipeline</text>
@@ -54,51 +54,51 @@
     <line x1="34" y1="76.0" x2="2802.0" y2="76.0" stroke="#1E4B7A" stroke-width="1" opacity="0.6"/>
   </g>
   <g id="containers">
-    <rect x="1503.6" y="104.0" width="265.9" height="272.0" rx="8.0" fill="#0F2B47" fill-opacity="0.72" stroke="#38BDF8" stroke-width="1.3"/>
-    <rect x="1880.0" y="201.0" width="912.0" height="141.0" rx="8.0" fill="#102D3E" fill-opacity="0.72" stroke="#40CCC2" stroke-width="1.3"/>
-    <rect x="810.0" y="122.0" width="583.0" height="372.0" rx="8.0" fill="#123045" fill-opacity="0.72" stroke="#4CDBEB" stroke-width="1.3"/>
+    <rect x="1499.6" y="104.0" width="273.9" height="276.0" rx="8.0" fill="#0F2B47" fill-opacity="0.72" stroke="#38BDF8" stroke-width="1.3"/>
+    <rect x="1880.0" y="201.0" width="912.0" height="145.0" rx="8.0" fill="#102D3E" fill-opacity="0.72" stroke="#40CCC2" stroke-width="1.3"/>
+    <rect x="810.0" y="122.0" width="583.0" height="376.0" rx="8.0" fill="#123045" fill-opacity="0.72" stroke="#4CDBEB" stroke-width="1.3"/>
   </g>
   <g id="edges">
-    <path d="M 340.0 367.3 L 395.5 367.3 Q 398.5 367.3 398.5 364.3 L 398.5 363.6 Q 398.5 360.6 401.5 360.6 L 457.0 360.6" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="457.0,360.6 447.5,365.1 449.6,360.6 447.5,356.1" fill="#67E8F9"/>
-    <path d="M 685.0 360.6 L 755.9 360.6 Q 759.5 360.6 759.5 357.0 L 759.5 356.1 Q 759.5 352.5 763.1 352.5 L 834.0 352.5" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="834.0,352.5 824.5,357.0 826.6,352.5 824.5,348.0" fill="#67E8F9"/>
-    <path d="M 1040.0 352.5 L 1087.5 352.5 Q 1097.5 352.5 1097.5 362.5 L 1097.5 429.0 Q 1097.5 439.0 1107.5 439.0 L 1169.0 439.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="1169.0,439.0 1159.5,443.5 1161.6,439.0 1159.5,434.5" fill="#67E8F9"/>
-    <path d="M 1269.0 472.0 L 1269.0 500.0 Q 1269.0 510.0 1259.0 510.0 L 947.0 510.0 Q 937.0 510.0 937.0 500.0 L 937.0 401.5" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="937.0,401.5 941.5,411.0 937.0,408.9 932.5,411.0" fill="#67E8F9"/>
-    <path d="M 1040.0 352.5 L 1094.5 352.5 Q 1104.5 352.5 1104.5 342.5 L 1104.5 213.0 Q 1104.5 203.0 1114.5 203.0 L 1169.0 203.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1169.0,203.0 1159.5,207.5 1161.6,203.0 1159.5,198.5" fill="#67E8F9"/>
-    <path d="M 1040.0 352.5 L 1106.2 352.5 Q 1116.2 352.5 1116.2 342.5 L 1116.2 331.0 Q 1116.2 321.0 1126.2 321.0 L 1172.5 321.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1172.5,321.0 1163.0,325.5 1165.1,321.0 1163.0,316.5" fill="#67E8F9"/>
-    <path d="M 1369.0 183.2 L 1448.9 183.2 Q 1453.8 183.2 1453.8 188.1 L 1453.8 189.1 Q 1453.8 194.0 1458.6 194.0 L 1538.5 194.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1538.5,194.0 1529.0,198.5 1531.1,194.0 1529.0,189.5" fill="#67E8F9"/>
-    <path d="M 1369.0 222.8 L 1451.0 222.8 Q 1461.0 222.8 1461.0 232.8 L 1461.0 291.2 Q 1461.0 301.2 1471.0 301.2 L 1533.0 301.2" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1533.0,301.2 1523.5,305.7 1525.6,301.2 1523.5,296.7" fill="#67E8F9"/>
-    <path d="M 1365.5 321.0 L 1440.3 321.0 Q 1449.2 321.0 1449.2 329.9 L 1449.2 331.9 Q 1449.2 340.8 1458.2 340.8 L 1533.0 340.8" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1533.0,340.8 1523.5,345.3 1525.6,340.8 1523.5,336.3" fill="#67E8F9"/>
-    <path d="M 1734.5 194.0 L 1809.2 194.0 Q 1819.2 194.0 1819.2 204.0 L 1819.2 252.2 Q 1819.2 262.2 1829.2 262.2 L 1904.0 262.2" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1904.0,262.2 1894.5,266.7 1896.6,262.2 1894.5,257.7" fill="#67E8F9"/>
-    <path d="M 1740.0 321.0 L 1816.4 321.0 Q 1825.0 321.0 1825.0 312.4 L 1825.0 310.5 Q 1825.0 301.8 1833.6 301.8 L 1904.0 301.8" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="1904.0,301.8 1894.5,306.3 1896.6,301.8 1894.5,297.3" fill="#67E8F9"/>
-    <path d="M 1996.0 315.0 L 1996.0 396.0 Q 1996.0 406.0 1986.0 406.0 L 1646.5 406.0 Q 1636.5 406.0 1636.5 396.0 L 1636.5 354.0" stroke="#FACC15" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="1636.5,354.0 1641.0,363.5 1636.5,361.4 1632.0,363.5" fill="#FACC15"/>
-    <path d="M 2088.0 282.0 L 2147.7 282.0 Q 2150.0 282.0 2150.0 284.3 L 2150.0 284.8 Q 2150.0 287.0 2152.3 287.0 L 2212.0 287.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="2212.0,287.0 2202.5,291.5 2204.6,287.0 2202.5,282.5" fill="#67E8F9"/>
-    <path d="M 2436.0 287.0 L 2549.0 287.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="2549.0,287.0 2539.5,291.5 2541.6,287.0 2539.5,282.5" fill="#67E8F9"/>
+    <path d="M 340.0 371.3 L 395.5 371.3 Q 398.5 371.3 398.5 368.3 L 398.5 367.6 Q 398.5 364.6 401.5 364.6 L 457.0 364.6" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="457.0,364.6 447.5,369.1 449.6,364.6 447.5,360.1" fill="#67E8F9"/>
+    <path d="M 685.0 364.6 L 755.9 364.6 Q 759.5 364.6 759.5 361.0 L 759.5 360.1 Q 759.5 356.5 763.1 356.5 L 834.0 356.5" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="834.0,356.5 824.5,361.0 826.6,356.5 824.5,352.0" fill="#67E8F9"/>
+    <path d="M 1040.0 356.5 L 1087.5 356.5 Q 1097.5 356.5 1097.5 366.5 L 1097.5 433.0 Q 1097.5 443.0 1107.5 443.0 L 1169.0 443.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="1169.0,443.0 1159.5,447.5 1161.6,443.0 1159.5,438.5" fill="#67E8F9"/>
+    <path d="M 1269.0 476.0 L 1269.0 516.0 Q 1269.0 526.0 1259.0 526.0 L 947.0 526.0 Q 937.0 526.0 937.0 516.0 L 937.0 405.5" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="937.0,405.5 941.5,415.0 937.0,412.9 932.5,415.0" fill="#67E8F9"/>
+    <path d="M 1040.0 356.5 L 1094.5 356.5 Q 1104.5 356.5 1104.5 346.5 L 1104.5 217.0 Q 1104.5 207.0 1114.5 207.0 L 1169.0 207.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1169.0,207.0 1159.5,211.5 1161.6,207.0 1159.5,202.5" fill="#67E8F9"/>
+    <path d="M 1040.0 356.5 L 1106.2 356.5 Q 1116.2 356.5 1116.2 346.5 L 1116.2 335.0 Q 1116.2 325.0 1126.2 325.0 L 1172.5 325.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1172.5,325.0 1163.0,329.5 1165.1,325.0 1163.0,320.5" fill="#67E8F9"/>
+    <path d="M 1369.0 187.2 L 1448.9 187.2 Q 1453.8 187.2 1453.8 192.1 L 1453.8 193.1 Q 1453.8 198.0 1458.6 198.0 L 1538.5 198.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1538.5,198.0 1529.0,202.5 1531.1,198.0 1529.0,193.5" fill="#67E8F9"/>
+    <path d="M 1369.0 226.8 L 1451.0 226.8 Q 1461.0 226.8 1461.0 236.8 L 1461.0 295.2 Q 1461.0 305.2 1471.0 305.2 L 1533.0 305.2" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1533.0,305.2 1523.5,309.7 1525.6,305.2 1523.5,300.7" fill="#67E8F9"/>
+    <path d="M 1365.5 325.0 L 1440.3 325.0 Q 1449.2 325.0 1449.2 333.9 L 1449.2 335.9 Q 1449.2 344.8 1458.2 344.8 L 1533.0 344.8" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1533.0,344.8 1523.5,349.3 1525.6,344.8 1523.5,340.3" fill="#67E8F9"/>
+    <path d="M 1734.5 198.0 L 1809.2 198.0 Q 1819.2 198.0 1819.2 208.0 L 1819.2 256.2 Q 1819.2 266.2 1829.2 266.2 L 1904.0 266.2" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1904.0,266.2 1894.5,270.7 1896.6,266.2 1894.5,261.7" fill="#67E8F9"/>
+    <path d="M 1740.0 325.0 L 1816.4 325.0 Q 1825.0 325.0 1825.0 316.4 L 1825.0 314.5 Q 1825.0 305.8 1833.6 305.8 L 1904.0 305.8" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="1904.0,305.8 1894.5,310.3 1896.6,305.8 1894.5,301.3" fill="#67E8F9"/>
+    <path d="M 1996.0 319.0 L 1996.0 424.0 Q 1996.0 434.0 1986.0 434.0 L 1646.5 434.0 Q 1636.5 434.0 1636.5 424.0 L 1636.5 358.0" stroke="#FACC15" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="1636.5,358.0 1641.0,367.5 1636.5,365.4 1632.0,367.5" fill="#FACC15"/>
+    <path d="M 2088.0 286.0 L 2147.7 286.0 Q 2150.0 286.0 2150.0 288.3 L 2150.0 288.8 Q 2150.0 291.0 2152.3 291.0 L 2212.0 291.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="2212.0,291.0 2202.5,295.5 2204.6,291.0 2202.5,286.5" fill="#67E8F9"/>
+    <path d="M 2436.0 291.0 L 2549.0 291.0" stroke="#67E8F9" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="2549.0,291.0 2539.5,295.5 2541.6,291.0 2539.5,286.5" fill="#67E8F9"/>
   </g>
   <g id="container-headers">
-    <rect x="1513.6" y="112.0" width="237.9" height="24.0" rx="7" fill="#0F2B47" fill-opacity="0.94"/>
-    <g transform="translate(1518.6,116.0) scale(0.6667)" stroke="#38BDF8" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="1509.6" y="112.0" width="194.9" height="24.0" rx="7" fill="#0F2B47" fill-opacity="0.94"/>
+    <g transform="translate(1514.6,116.0) scale(0.6667)" stroke="#38BDF8" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="12.0,3.0 14.0,9.5 20.5,11.5 14.0,13.5 12.0,20.0 10.0,13.5 3.5,11.5 10.0,9.5" fill="none"/>
       <circle cx="18.5" cy="5.5" r="1.2" fill="#38BDF8" stroke="none"/>
       <circle cx="5.5" cy="18.5" r="1.0" fill="#38BDF8" stroke="none"/>
     </g>
-    <text x="1540.6" y="128.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#E6F4FF">Direct + ReSTIR Indirect</text>
-    <rect x="1706.9" y="114.0" width="48.5" height="19" rx="9.5" fill="#1A4D75"/>
-    <text x="1731.2" y="127.0" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" fill="#74D1FA">SPP=1</text>
-    <rect x="1890.0" y="209.0" width="170.2" height="24.0" rx="7" fill="#102D3E" fill-opacity="0.94"/>
+    <text x="1536.6" y="128.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#E6F4FF">Direct + ReSTIR Indirect</text>
+    <rect x="1710.9" y="114.0" width="48.5" height="19" rx="9.5" fill="#1A4D75"/>
+    <text x="1735.2" y="127.0" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" fill="#74D1FA">SPP=1</text>
+    <rect x="1890.0" y="209.0" width="154.2" height="24.0" rx="7" fill="#102D3E" fill-opacity="0.94"/>
     <g transform="translate(1895.0,213.0) scale(0.6667)" stroke="#4ADE80" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
       <line x1="4.0" y1="19.5" x2="20.0" y2="19.5"/>
       <line x1="4.0" y1="4.5" x2="4.0" y2="19.5"/>
@@ -106,7 +106,7 @@
       <circle cx="19.0" cy="6.5" r="1.2" fill="#4ADE80" stroke="none"/>
     </g>
     <text x="1917.0" y="225.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="12.5" font-weight="650" fill="#E6F4FF">Denoise &amp; Display</text>
-    <rect x="820.0" y="130.0" width="290.0" height="24.0" rx="7" fill="#123045" fill-opacity="0.94"/>
+    <rect x="820.0" y="130.0" width="219.1" height="24.0" rx="7" fill="#123045" fill-opacity="0.94"/>
     <g transform="translate(825.0,134.0) scale(0.6667)" stroke="#64FFDA" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round">
       <rect x="6.5" y="6.5" width="11.0" height="11.0" rx="2.0" fill="none"/>
       <rect x="9.5" y="9.5" width="5.0" height="5.0" rx="0.8" fill="none"/>
@@ -124,24 +124,24 @@
     <text x="1354.8" y="145.0" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9.5" font-weight="600" fill="#93FFE5">BVH-8</text>
   </g>
   <g id="nodes">
-    <rect x="44.0" y="334.3" width="296.0" height="66.0" rx="6.0" fill="url(#grad-info)" stroke="#63CBFA" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="50.0" y1="335.3" x2="334.0" y2="335.3" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="45.5" y="342.3" width="3.5" height="50.0" rx="1.75" fill="#7DD3FC"/>
-    <rect x="58.0" y="353.3" width="28.0" height="28.0" rx="7.5" fill="#2A5376"/>
-    <g transform="translate(63.0,358.3) scale(0.7500)" stroke="#7DD3FC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="44.0" y="338.3" width="296.0" height="66.0" rx="6.0" fill="url(#grad-info)" stroke="#63CBFA" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="50.0" y1="339.3" x2="334.0" y2="339.3" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="45.5" y="346.3" width="3.5" height="50.0" rx="1.75" fill="#7DD3FC"/>
+    <rect x="58.0" y="357.3" width="28.0" height="28.0" rx="7.5" fill="#2A5376"/>
+    <g transform="translate(63.0,362.3) scale(0.7500)" stroke="#7DD3FC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3.5" y="4.5" width="17.0" height="15.0" rx="2.5" fill="none"/>
       <polyline points="7.5,9.5 10.5,12.0 7.5,14.5" fill="none"/>
       <line x1="12.5" y1="14.5" x2="16.5" y2="14.5"/>
     </g>
-    <text x="97.0" y="362.3" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Scene &amp; Instance Prep</text>
-    <text x="97.0" y="379.8" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">TLAS / BLAS Rebuild</text>
-    <rect x="274.0" y="343.3" width="56.0" height="17" rx="8.5" fill="#2A5376"/>
-    <text x="302.0" y="355.1" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="600" fill="#A4E0FD">CPU/GPU</text>
-    <rect x="457.0" y="327.6" width="228.0" height="66.0" rx="6.0" fill="url(#grad-primary)" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="463.0" y1="328.6" x2="679.0" y2="328.6" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="458.5" y="335.6" width="3.5" height="50.0" rx="1.75" fill="#38BDF8"/>
-    <rect x="471.0" y="346.6" width="28.0" height="28.0" rx="7.5" fill="#1A4D75"/>
-    <g transform="translate(476.0,351.6) scale(0.7500)" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="97.0" y="366.3" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Scene &amp; Instance Prep</text>
+    <text x="97.0" y="383.8" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">TLAS / BLAS Rebuild</text>
+    <rect x="274.0" y="347.3" width="56.0" height="17" rx="8.5" fill="#2A5376"/>
+    <text x="302.0" y="359.1" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="600" fill="#A4E0FD">CPU/GPU</text>
+    <rect x="457.0" y="331.6" width="228.0" height="66.0" rx="6.0" fill="url(#grad-primary)" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="463.0" y1="332.6" x2="679.0" y2="332.6" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="458.5" y="339.6" width="3.5" height="50.0" rx="1.75" fill="#38BDF8"/>
+    <rect x="471.0" y="350.6" width="28.0" height="28.0" rx="7.5" fill="#1A4D75"/>
+    <g transform="translate(476.0,355.6) scale(0.7500)" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="6.5" y="6.5" width="11.0" height="11.0" rx="2.0" fill="none"/>
       <rect x="9.5" y="9.5" width="5.0" height="5.0" rx="0.8" fill="none"/>
       <line x1="9.0" y1="3.0" x2="9.0" y2="6.5"/>
@@ -153,18 +153,18 @@
       <line x1="17.5" y1="9.0" x2="21.0" y2="9.0"/>
       <line x1="17.5" y1="15.0" x2="21.0" y2="15.0"/>
     </g>
-    <text x="510.0" y="355.6" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Ray Generation</text>
-    <text x="510.0" y="373.1" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Camera + Motion Jitter</text>
-    <rect x="637.0" y="336.6" width="38.0" height="17" rx="8.5" fill="#1A4D75"/>
-    <text x="656.0" y="348.4" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="600" fill="#74D1FA">RGEN</text>
-    <polygon points="937.0,303.5 1040.0,352.5 937.0,401.5 834.0,352.5" fill="url(#grad-accent)" stroke="#53E6E5" stroke-width="1.5" stroke-linejoin="round" filter="url(#card-shadow)"/>
-    <text x="937.0" y="347.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">BVH Intersection</text>
-    <text x="937.0" y="365.0" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Ray-Box / Tri</text>
-    <rect x="1169.0" y="170.0" width="200.0" height="66.0" rx="6.0" fill="url(#grad-primary)" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="1175.0" y1="171.0" x2="1363.0" y2="171.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="1170.5" y="178.0" width="3.5" height="50.0" rx="1.75" fill="#38BDF8"/>
-    <rect x="1183.0" y="189.0" width="28.0" height="28.0" rx="7.5" fill="#1A4D75"/>
-    <g transform="translate(1188.0,194.0) scale(0.7500)" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="510.0" y="359.6" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Ray Generation</text>
+    <text x="510.0" y="377.1" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Camera + Motion Jitter</text>
+    <rect x="637.0" y="340.6" width="38.0" height="17" rx="8.5" fill="#1A4D75"/>
+    <text x="656.0" y="352.4" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="9" font-weight="600" fill="#74D1FA">RGEN</text>
+    <polygon points="937.0,307.5 1040.0,356.5 937.0,405.5 834.0,356.5" fill="url(#grad-accent)" stroke="#53E6E5" stroke-width="1.5" stroke-linejoin="round" filter="url(#card-shadow)"/>
+    <text x="937.0" y="351.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">BVH Intersection</text>
+    <text x="937.0" y="369.0" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Ray-Box / Tri</text>
+    <rect x="1169.0" y="174.0" width="200.0" height="66.0" rx="6.0" fill="url(#grad-primary)" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1175.0" y1="175.0" x2="1363.0" y2="175.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="1170.5" y="182.0" width="3.5" height="50.0" rx="1.75" fill="#38BDF8"/>
+    <rect x="1183.0" y="193.0" width="28.0" height="28.0" rx="7.5" fill="#1A4D75"/>
+    <g transform="translate(1188.0,198.0) scale(0.7500)" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="6.5" y="6.5" width="11.0" height="11.0" rx="2.0" fill="none"/>
       <rect x="9.5" y="9.5" width="5.0" height="5.0" rx="0.8" fill="none"/>
       <line x1="9.0" y1="3.0" x2="9.0" y2="6.5"/>
@@ -176,13 +176,13 @@
       <line x1="17.5" y1="9.0" x2="21.0" y2="9.0"/>
       <line x1="17.5" y1="15.0" x2="21.0" y2="15.0"/>
     </g>
-    <text x="1222.0" y="198.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Closest-Hit Shader</text>
-    <text x="1222.0" y="215.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">PBR Material BSDF</text>
-    <rect x="1169.0" y="406.0" width="200.0" height="66.0" rx="6.0" fill="url(#grad-warning)" stroke="#B0C66B" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="1175.0" y1="407.0" x2="1363.0" y2="407.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="1170.5" y="414.0" width="3.5" height="50.0" rx="1.75" fill="#FACC15"/>
-    <rect x="1183.0" y="425.0" width="28.0" height="28.0" rx="7.5" fill="#48513F"/>
-    <g transform="translate(1188.0,430.0) scale(0.7500)" stroke="#FACC15" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="1222.0" y="202.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Closest-Hit Shader</text>
+    <text x="1222.0" y="219.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">PBR Material BSDF</text>
+    <rect x="1169.0" y="410.0" width="200.0" height="66.0" rx="6.0" fill="url(#grad-warning)" stroke="#B0C66B" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1175.0" y1="411.0" x2="1363.0" y2="411.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="1170.5" y="418.0" width="3.5" height="50.0" rx="1.75" fill="#FACC15"/>
+    <rect x="1183.0" y="429.0" width="28.0" height="28.0" rx="7.5" fill="#48513F"/>
+    <g transform="translate(1188.0,434.0) scale(0.7500)" stroke="#FACC15" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="6.5" y="6.5" width="11.0" height="11.0" rx="2.0" fill="none"/>
       <rect x="9.5" y="9.5" width="5.0" height="5.0" rx="0.8" fill="none"/>
       <line x1="9.0" y1="3.0" x2="9.0" y2="6.5"/>
@@ -194,42 +194,42 @@
       <line x1="17.5" y1="9.0" x2="21.0" y2="9.0"/>
       <line x1="17.5" y1="15.0" x2="21.0" y2="15.0"/>
     </g>
-    <text x="1222.0" y="434.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Any-Hit Alpha Test</text>
-    <text x="1222.0" y="451.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Foliage / Cutout</text>
-    <rect x="1172.5" y="288.0" width="193.0" height="66.0" rx="6.0" fill="url(#grad-info)" stroke="#63CBFA" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="1178.5" y1="289.0" x2="1359.5" y2="289.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="1174.0" y="296.0" width="3.5" height="50.0" rx="1.75" fill="#7DD3FC"/>
-    <rect x="1186.5" y="307.0" width="28.0" height="28.0" rx="7.5" fill="#2A5376"/>
-    <g transform="translate(1191.5,312.0) scale(0.7500)" stroke="#7DD3FC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="1222.0" y="438.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Any-Hit Alpha Test</text>
+    <text x="1222.0" y="455.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Foliage / Cutout</text>
+    <rect x="1172.5" y="292.0" width="193.0" height="66.0" rx="6.0" fill="url(#grad-info)" stroke="#63CBFA" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1178.5" y1="293.0" x2="1359.5" y2="293.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="1174.0" y="300.0" width="3.5" height="50.0" rx="1.75" fill="#7DD3FC"/>
+    <rect x="1186.5" y="311.0" width="28.0" height="28.0" rx="7.5" fill="#2A5376"/>
+    <g transform="translate(1191.5,316.0) scale(0.7500)" stroke="#7DD3FC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="7.0,18.5 17.5,18.5 19.8,17.5 20.6,15.2 19.6,12.8 17.4,11.8 16.5,8.2 13.5,6.2 9.8,6.8 7.8,9.8 5.2,10.6 3.6,13.0 4.2,16.5" fill="none"/>
     </g>
-    <text x="1225.5" y="316.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Sky &amp; Env Miss</text>
-    <text x="1225.5" y="333.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">HDRI Atmospheric LUT</text>
-    <rect x="1533.0" y="288.0" width="207.0" height="66.0" rx="6.0" fill="url(#grad-primary)" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="1539.0" y1="289.0" x2="1734.0" y2="289.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="1534.5" y="296.0" width="3.5" height="50.0" rx="1.75" fill="#38BDF8"/>
-    <rect x="1547.0" y="307.0" width="28.0" height="28.0" rx="7.5" fill="#1A4D75"/>
-    <g transform="translate(1552.0,312.0) scale(0.7500)" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="1225.5" y="320.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Sky &amp; Env Miss</text>
+    <text x="1225.5" y="337.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">HDRI Atmospheric LUT</text>
+    <rect x="1533.0" y="292.0" width="207.0" height="66.0" rx="6.0" fill="url(#grad-primary)" stroke="#38BDF8" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1539.0" y1="293.0" x2="1734.0" y2="293.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="1534.5" y="300.0" width="3.5" height="50.0" rx="1.75" fill="#38BDF8"/>
+    <rect x="1547.0" y="311.0" width="28.0" height="28.0" rx="7.5" fill="#1A4D75"/>
+    <g transform="translate(1552.0,316.0) scale(0.7500)" stroke="#38BDF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="13.5,3.0 5.5,13.0 11.5,13.0 10.5,21.0 18.5,11.0 12.5,11.0" fill="none"/>
     </g>
-    <text x="1586.0" y="316.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">ReSTIR Reservoir</text>
-    <text x="1586.0" y="333.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Spatial + Temporal Reuse</text>
-    <path d="M 1538.5 162.0 L 1538.5 226.0 A 98.0 10.0 0 0 0 1734.5 226.0 L 1734.5 162.0 Z" fill="url(#grad-info)" stroke="#63CBFA" stroke-width="1.5" filter="url(#card-shadow)"/>
-    <ellipse cx="1636.5" cy="162.0" rx="98.0" ry="10.0" fill="#2A5377" stroke="#63CBFA" stroke-width="1.5"/>
-    <rect x="1552.5" y="186.0" width="28.0" height="28.0" rx="7.5" fill="#2A5376"/>
-    <g transform="translate(1557.5,191.0) scale(0.7500)" stroke="#7DD3FC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="1586.0" y="320.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">ReSTIR Reservoir</text>
+    <text x="1586.0" y="337.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Spatial + Temporal Reuse</text>
+    <path d="M 1538.5 166.0 L 1538.5 230.0 A 98.0 10.0 0 0 0 1734.5 230.0 L 1734.5 166.0 Z" fill="url(#grad-info)" stroke="#63CBFA" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <ellipse cx="1636.5" cy="166.0" rx="98.0" ry="10.0" fill="#2A5377" stroke="#63CBFA" stroke-width="1.5"/>
+    <rect x="1552.5" y="190.0" width="28.0" height="28.0" rx="7.5" fill="#2A5376"/>
+    <g transform="translate(1557.5,195.0) scale(0.7500)" stroke="#7DD3FC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="4.0" y="5.0" width="16.0" height="14.0" rx="2.5" fill="none"/>
       <line x1="4.0" y1="14.0" x2="20.0" y2="14.0"/>
       <circle cx="16.5" cy="16.5" r="1.0" fill="#7DD3FC" stroke="none"/>
       <line x1="7.5" y1="16.5" x2="12.0" y2="16.5"/>
     </g>
-    <text x="1591.5" y="195.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">G-Buffer &amp; Motion</text>
-    <text x="1591.5" y="212.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Depth · Normal · Albedo</text>
-    <rect x="1904.0" y="249.0" width="184.0" height="66.0" rx="6.0" fill="url(#grad-success)" stroke="#43D1AE" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="1910.0" y1="250.0" x2="2082.0" y2="250.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="1905.5" y="257.0" width="3.5" height="50.0" rx="1.75" fill="#4ADE80"/>
-    <rect x="1918.0" y="268.0" width="28.0" height="28.0" rx="7.5" fill="#1E5558"/>
-    <g transform="translate(1923.0,273.0) scale(0.7500)" stroke="#4ADE80" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="1591.5" y="199.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">G-Buffer &amp; Motion</text>
+    <text x="1591.5" y="216.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">Depth · Normal · Albedo</text>
+    <rect x="1904.0" y="253.0" width="184.0" height="66.0" rx="6.0" fill="url(#grad-success)" stroke="#43D1AE" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1910.0" y1="254.0" x2="2082.0" y2="254.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="1905.5" y="261.0" width="3.5" height="50.0" rx="1.75" fill="#4ADE80"/>
+    <rect x="1918.0" y="272.0" width="28.0" height="28.0" rx="7.5" fill="#1E5558"/>
+    <g transform="translate(1923.0,277.0) scale(0.7500)" stroke="#4ADE80" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="6.5" y="6.5" width="11.0" height="11.0" rx="2.0" fill="none"/>
       <rect x="9.5" y="9.5" width="5.0" height="5.0" rx="0.8" fill="none"/>
       <line x1="9.0" y1="3.0" x2="9.0" y2="6.5"/>
@@ -241,53 +241,53 @@
       <line x1="17.5" y1="9.0" x2="21.0" y2="9.0"/>
       <line x1="17.5" y1="15.0" x2="21.0" y2="15.0"/>
     </g>
-    <text x="1957.0" y="277.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">SVGF Denoiser</text>
-    <text x="1957.0" y="294.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">A-Trous Wavelet 5×5</text>
-    <rect x="2212.0" y="254.0" width="224.0" height="66.0" rx="6.0" fill="url(#grad-success)" stroke="#43D1AE" stroke-width="1.4" filter="url(#card-shadow)"/>
-    <line x1="2218.0" y1="255.0" x2="2430.0" y2="255.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-    <rect x="2213.5" y="262.0" width="3.5" height="50.0" rx="1.75" fill="#4ADE80"/>
-    <rect x="2226.0" y="273.0" width="28.0" height="28.0" rx="7.5" fill="#1E5558"/>
-    <g transform="translate(2231.0,278.0) scale(0.7500)" stroke="#4ADE80" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <text x="1957.0" y="281.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">SVGF Denoiser</text>
+    <text x="1957.0" y="298.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">A-Trous Wavelet 5×5</text>
+    <rect x="2212.0" y="258.0" width="224.0" height="66.0" rx="6.0" fill="url(#grad-success)" stroke="#43D1AE" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="2218.0" y1="259.0" x2="2430.0" y2="259.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <rect x="2213.5" y="266.0" width="3.5" height="50.0" rx="1.75" fill="#4ADE80"/>
+    <rect x="2226.0" y="277.0" width="28.0" height="28.0" rx="7.5" fill="#1E5558"/>
+    <g transform="translate(2231.0,282.0) scale(0.7500)" stroke="#4ADE80" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3.0" y="4.5" width="18.0" height="15.0" rx="2.5" fill="none"/>
       <line x1="3.0" y1="9.0" x2="21.0" y2="9.0"/>
       <circle cx="6.0" cy="6.8" r="0.8" fill="#4ADE80" stroke="none"/>
       <circle cx="8.8" cy="6.8" r="0.8" fill="#4ADE80" stroke="none"/>
       <circle cx="11.6" cy="6.8" r="0.8" fill="#4ADE80" stroke="none"/>
     </g>
-    <text x="2265.0" y="282.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">TAA + ACES ToneMap</text>
-    <text x="2265.0" y="299.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">HDR10 -&gt; sRGB</text>
-    <rect x="2549.0" y="255.0" width="219.0" height="64.0" rx="32.0" fill="url(#grad-accent)" stroke="#53E6E5" stroke-width="1.5" filter="url(#card-shadow)"/>
-    <text x="2658.5" y="282.0" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Swapchain Present</text>
-    <text x="2658.5" y="299.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">4K @ 120Hz VRR</text>
+    <text x="2265.0" y="286.0" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">TAA + ACES ToneMap</text>
+    <text x="2265.0" y="303.5" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">HDR10 -&gt; sRGB</text>
+    <rect x="2549.0" y="259.0" width="219.0" height="64.0" rx="32.0" fill="url(#grad-accent)" stroke="#53E6E5" stroke-width="1.5" filter="url(#card-shadow)"/>
+    <text x="2658.5" y="286.0" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#E6F4FF">Swapchain Present</text>
+    <text x="2658.5" y="303.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#93C5FD">4K @ 120Hz VRR</text>
   </g>
   <g id="edge-labels">
-    <rect x="356.0" y="352.4" width="85.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="398.5" y="367.7" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">TLAS Handle</text>
-    <rect x="695.4" y="349.1" width="91.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="740.9" y="364.3" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">TraceRayEXT</text>
-    <rect x="1051.5" y="384.3" width="92.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1097.5" y="399.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Alpha Masked</text>
-    <rect x="1220.5" y="484.8" width="97.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1269.0" y="500.1" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Ignore / Accept</text>
-    <rect x="1050.4" y="341.0" width="76.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1088.4" y="356.3" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Nearest Hit</text>
-    <rect x="1053.1" y="315.0" width="50.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1078.1" y="330.3" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">No Hit</text>
-    <rect x="1385.2" y="171.7" width="76.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1423.2" y="186.9" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Surface Hit</text>
-    <rect x="1391.0" y="250.5" width="140.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1461.0" y="265.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Shadow + Bounce Rays</text>
-    <rect x="1383.8" y="309.5" width="89.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1428.3" y="324.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Env Radiance</text>
-    <rect x="1755.8" y="216.6" width="127.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1819.2" y="231.9" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Normal / Depth Guide</text>
-    <rect x="1754.8" y="309.5" width="98.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1803.8" y="324.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Noisy Radiance</text>
-    <rect x="1938.0" y="349.0" width="116.0" height="23.0" rx="6" fill="#0D2442" stroke="rgba(250,204,21,0.686)" stroke-width="1"/>
-    <text x="1996.0" y="364.3" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">History Buffer (t-1)</text>
-    <rect x="2104.0" y="273.0" width="92.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="2150.0" y="288.3" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Clean Lighting</text>
-    <rect x="2452.0" y="275.5" width="81.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
-    <text x="2492.5" y="290.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Final Frame</text>
+    <rect x="356.0" y="356.4" width="85.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="398.5" y="371.7" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">TLAS Handle</text>
+    <rect x="695.4" y="353.1" width="91.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="740.9" y="368.3" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">TraceRayEXT</text>
+    <rect x="1051.5" y="388.3" width="92.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1097.5" y="403.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Alpha Masked</text>
+    <rect x="1054.5" y="514.5" width="97.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1103.0" y="529.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Ignore / Accept</text>
+    <rect x="1066.5" y="270.3" width="76.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1104.5" y="285.5" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Nearest Hit</text>
+    <rect x="1111.5" y="337.5" width="50.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1136.5" y="352.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">No Hit</text>
+    <rect x="1394.6" y="175.7" width="76.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1432.6" y="190.9" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Surface Hit</text>
+    <rect x="1405.0" y="254.5" width="140.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1475.0" y="269.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Shadow + Bounce Rays</text>
+    <rect x="1404.8" y="323.4" width="89.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1449.2" y="338.6" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Env Radiance</text>
+    <rect x="1741.8" y="220.6" width="127.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1805.2" y="235.9" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Normal / Depth Guide</text>
+    <rect x="1776.0" y="303.9" width="98.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="1825.0" y="319.2" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Noisy Radiance</text>
+    <rect x="1758.2" y="422.5" width="116.0" height="23.0" rx="6" fill="#0D2442" stroke="rgba(250,204,21,0.686)" stroke-width="1"/>
+    <text x="1816.2" y="437.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">History Buffer (t-1)</text>
+    <rect x="2110.5" y="238.5" width="92.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="2156.5" y="253.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Clean Lighting</text>
+    <rect x="2452.0" y="279.5" width="81.0" height="23.0" rx="6" fill="#0D2442" stroke="#38BDF8" stroke-width="1"/>
+    <text x="2492.5" y="294.8" text-anchor="middle" font-family="'SF Pro Text', Inter, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CFFAFE">Final Frame</text>
   </g>
 </svg>

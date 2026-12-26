@@ -138,3 +138,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Assigned corner-extreme port ordering for self-loops (`Right` topmost -> `Top` rightmost) and expanded rainbow back-edge lane separation (`26px` per concentric tier), bringing `05_raft_consensus_fsm` to **0 crossings (`93.8/100`)**!
 - Implemented `repel_from_group_borders` and shortest-Manhattan container-aware corridor selection (`pick_best_corridor`), slashing `01_cloud_microservices` from **4 crossings (`79.6`) down to 2 crossings (`89.5/100`)** while eliminating wires riding on dashed container borders.
 - Added exact surface-matched **circuit-schematic overpass halos** at any remaining genuine wire intersections in both SVG (`svg.rs`) and pure-Rust PNG (`png.rs`).
+
+## v2.5.0 — Column-Level ER PK/FK Precision Ports & Branch-Smart Zero-Ambiguity Labels
+- Added automatic monotonic **column-level ER port attachment** (`match_er_field_row`) snapping crow's-foot connectors directly onto matching `PK` and `FK` table rows (e.g. `orders.id` -> `payments.order_id`, `shipments.order_id`, `order_items.order_id`, `skus.id` -> `order_items.sku_id`) while preserving zero crossings!
+- Fixed `place_edge_labels` segment ranking (`sorted_rank` vs raw index) and added cross-edge wire collision + container-border straddle penalties, centering Raft rainbow back-edge labels along their top arches (`05`) and eliminating `BVH Intersection` branch label ambiguity (`03`).
+- Pixel-verified all 5 updated flagship HD PNGs (`01`, `03`, `04`, `05`, `06`) via `read_file`.
