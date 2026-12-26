@@ -125,3 +125,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 
 ## v2.1.0 — Bilingual Documentation (`README.md` & `README_ZH.md`)
 - Authored polished English (`README.md`) and Chinese (`README_ZH.md`) documentation featuring the head-to-head comparison board, 6-diagram flagship gallery, real-hardware benchmark tables, CLI quickstart, native DSL guide, Mermaid compatibility, MCP integration snippet, and zero-dependency workspace architecture.
+
+## v2.2.0 — Final E2E Live CLI/MCP Verification, Strict Sub-950KB Audit & Release Lock
+- Added `crates/rulen-cli/tests/e2e_cli_mcp.rs` verifying live binary execution across all 7 example diagrams (`0` node overlaps, `0` label overlaps, `0` edge-through-node hits), real stdin/stdout JSON-RPC pipe against `rulen mcp` (`< 1,000` schema tokens), and streaming stdin renders across SVG/Unicode/ASCII.
+- Final audit passed: 0 compiler warnings, 0 clippy warnings, all 20 workspace/chaos/E2E tests passing, `release-lite` binary **653 KB (`669,136 bytes`, `<= 950 KB`)**, 0 external dynamic libraries (`otool -L` links only `/usr/lib/libSystem.B.dylib`), 27 local version tags (`v0.1.0`..`v2.2.0`), strictly local repository (0 remotes).
