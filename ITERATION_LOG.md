@@ -113,3 +113,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v1.8.0 — Pure-Rust PNG Rasterizer & DEFLATE Hot-Loop Acceleration
 - Added zero-sqrt interior scanline fast paths for rounded rectangles & containers and card-occluded shadow interior skipping in `rulen-render::png`.
 - Replaced bit-by-bit CRC32 with compact 16-entry nibble LUT and skipped redundant hash updates on flat Sub-filtered RLE spans in `rulen-render::png_codec`.
+
+## v1.9.0 — Fast Zero-Run DEFLATE Shortcut & Fast Dot-Grid Rasterizer
+- Added direct distance-1 and distance-4 RLE fast path before hash-table lookups in `rulen-render::png_codec`, slashing PNG compression time on flat canvases.
+- Added integer-grid `draw_dot_grid_fast` in `rulen-render::png` eliminating thousands of per-dot `sqrt` calls on large diagrams.

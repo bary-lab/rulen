@@ -657,19 +657,35 @@ impl Canvas {
     }
 }
 
+fn draw_dot_grid_fast(c: &mut Canvas, w: f32, h: f32, step: f32, color: Color) {
+    let s = c.scale;
+    let r = (1.0 * s).max(1.0);
+    let ri = r.ceil() as i32;
+    let mut y = step * 0.5;
+    while y < h {
+        let cy = (y * s).round() as i32;
+        let mut x = step * 0.5;
+        while x < w {
+            let cx = (x * s).round() as i32;
+            for dy in -ri..=ri {
+                for dx in -ri..=ri {
+                    let d2 = (dx * dx + dy * dy) as f32;
+                    if d2 <= r * r {
+                        let cov = (1.0 - d2 / (r * r + 0.5)).clamp(0.25, 1.0);
+                        c.blend_px(cx + dx, cy + dy, color, cov);
+                    }
+                }
+            }
+            x += step;
+        }
+        y += step;
+    }
+}
+
 fn draw_background(c: &mut Canvas, w: f32, h: f32, theme: &Theme) {
     match theme.grid_pattern {
         GridPattern::Dots => {
-            let step = 22.0;
-            let mut y = 11.0;
-            while y < h {
-                let mut x = 11.0;
-                while x < w {
-                    c.draw_circle(x, y, 1.0, Some(theme.grid_color), None);
-                    x += step;
-                }
-                y += step;
-            }
+            draw_dot_grid_fast(c, w, h, 22.0, theme.grid_color);
         }
         GridPattern::BlueprintLines => {
             let minor = 20.0;
@@ -710,16 +726,7 @@ fn draw_background(c: &mut Canvas, w: f32, h: f32, theme: &Theme) {
             }
         }
         GridPattern::SubtlePaper => {
-            let step = 28.0;
-            let mut y = 14.0;
-            while y < h {
-                let mut x = 14.0;
-                while x < w {
-                    c.draw_circle(x, y, 0.85, Some(theme.grid_color), None);
-                    x += step;
-                }
-                y += step;
-            }
+            draw_dot_grid_fast(c, w, h, 28.0, theme.grid_color);
         }
     }
 }

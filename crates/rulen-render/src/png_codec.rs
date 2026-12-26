@@ -204,31 +204,43 @@ fn zlib_compress_fixed(data: &[u8]) -> Vec<u8> {
     };
 
     while pos < len {
-        // Fast RLE detection for repeated zero/constant spans (huge speedup & compression on flat canvases!)
-        if pos >= 4 && pos + 3 <= len {
+        // Ultra-fast RLE shortcut for flat Sub-filtered spans (distance-1 or distance-4 repeated bytes!)
+        if pos >= 4 {
+            let b = data[pos];
+            if b == data[pos - 1] {
+                let max_m = (len - pos).min(258);
+                let mut m = 1;
+                while m < max_m && data[pos + m] == b {
+                    m += 1;
+                }
+                if m >= 3 {
+                    encode_length(&mut bw, m);
+                    encode_distance(&mut bw, 1);
+                    pos += m;
+                    continue;
+                }
+            }
+            if b == data[pos - 4] && pos + 3 <= len {
+                let max_m = (len - pos).min(258);
+                let mut m = 1;
+                while m < max_m && data[pos + m] == data[pos - 4 + m] {
+                    m += 1;
+                }
+                if m >= 4 {
+                    encode_length(&mut bw, m);
+                    encode_distance(&mut bw, 4);
+                    pos += m;
+                    continue;
+                }
+            }
+        }
+
+        if pos + 3 <= len {
             let h = hash3(pos);
             let prev = head[h];
             head[h] = pos as u32;
 
-            let mut best_len = 0usize;
-            let mut best_dist = 0usize;
-
-            // Check distance-1 / distance-4 run first (common in RGBA Sub-filtered rows!)
-            for cand_dist in [1usize, 4usize] {
-                if pos >= cand_dist && data[pos] == data[pos - cand_dist] {
-                    let max_m = (len - pos).min(258);
-                    let mut m = 0;
-                    while m < max_m && data[pos + m] == data[pos - cand_dist + m] {
-                        m += 1;
-                    }
-                    if m >= 3 && m > best_len {
-                        best_len = m;
-                        best_dist = cand_dist;
-                    }
-                }
-            }
-
-            if best_len < 32 && prev != u32::MAX {
+            if prev != u32::MAX {
                 let dist = pos - prev as usize;
                 if dist > 0 && dist <= 32768 {
                     let p0 = prev as usize;
@@ -237,31 +249,14 @@ fn zlib_compress_fixed(data: &[u8]) -> Vec<u8> {
                     while m < max_m && data[p0 + m] == data[pos + m] {
                         m += 1;
                     }
-                    if m >= 3 && m > best_len {
-                        best_len = m;
-                        best_dist = dist;
+                    if m >= 4 {
+                        encode_length(&mut bw, m);
+                        encode_distance(&mut bw, dist);
+                        pos += m;
+                        continue;
                     }
                 }
             }
-
-            if best_len >= 3 {
-                encode_length(&mut bw, best_len);
-                encode_distance(&mut bw, best_dist);
-                if best_dist > 4 {
-                    let step = if best_len > 16 { 4 } else { 2 };
-                    let mut k = 1;
-                    while k < best_len && pos + k + 2 < len {
-                        let hk = hash3(pos + k);
-                        head[hk] = (pos + k) as u32;
-                        k += step;
-                    }
-                }
-                pos += best_len;
-                continue;
-            }
-        } else if pos + 2 < len {
-            let h = hash3(pos);
-            head[h] = pos as u32;
         }
 
         bw.write_lit_len(data[pos] as u32);
