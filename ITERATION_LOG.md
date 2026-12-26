@@ -122,3 +122,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Executed reproducible local benchmarks (`bench/run_bench.py`) comparing `rulen` (`653 KB`, 0 deps) against Graphviz `dot 16.1.2` (`~157 MB` C libs) and `@mermaid-js/mermaid-cli 12.2.0` (`941.5 MB` with Puppeteer+Chromium).
 - Verified **`118×` faster** than `dot` and **`1,346×` faster** than `mmdc` on 100-diagram SVG batch (`49.12 ms` = `0.491 ms/diagram`), **`1,475×` smaller** than `mmdc`, and faster cold PNG export (`71.7 ms`) than Graphviz C/Cairo (`81.9 ms`) with zero external dependencies.
 - Composed and pixel-verified `renders/comparison_board.png` and `renders/flagship_gallery.png`, and published full results in `BENCHMARK_REPORT.md`.
+
+## v2.1.0 — Bilingual Documentation (`README.md` & `README_ZH.md`)
+- Authored polished English (`README.md`) and Chinese (`README_ZH.md`) documentation featuring the head-to-head comparison board, 6-diagram flagship gallery, real-hardware benchmark tables, CLI quickstart, native DSL guide, Mermaid compatibility, MCP integration snippet, and zero-dependency workspace architecture.
