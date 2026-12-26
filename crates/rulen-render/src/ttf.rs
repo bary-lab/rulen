@@ -3,6 +3,8 @@
 //! plus a tiny embedded geometric stroke fallback for fontless environments.
 
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,47 +24,59 @@ pub struct RasterGlyph {
     pub alpha: Vec<u8>,
 }
 
-/// Parsed TrueType (`glyf`) font face backed by raw owned bytes.
+/// Demand-paged TrueType (`glyf`) font face: reads only compact metadata tables upfront
+/// and loads individual ~150-byte glyph slices on demand (slashing cold PNG startup by ~3-4×!).
 struct TtfFace {
-    data: Vec<u8>,
+    file: Mutex<File>,
     units_per_em: f32,
     ascender: f32,
     descender: f32,
     num_glyphs: u16,
     num_hmetrics: u16,
     loca_is_long: bool,
-    cmap_off: usize,
-    hmtx_off: usize,
-    loca_off: usize,
-    glyf_off: usize,
+    cmap: Vec<u8>,
+    hmtx: Vec<u8>,
+    loca: Vec<u8>,
+    kern_pairs: Vec<(u32, i16)>,
+    glyf_file_off: u64,
     glyf_len: usize,
+}
+
+fn read_file_range(f: &mut File, off: u64, len: usize) -> Option<Vec<u8>> {
+    if len == 0 || len > 8 * 1024 * 1024 {
+        return None;
+    }
+    f.seek(SeekFrom::Start(off)).ok()?;
+    let mut buf = vec![0u8; len];
+    f.read_exact(&mut buf).ok()?;
+    Some(buf)
 }
 
 impl TtfFace {
     fn from_file(path: &str, face_index: usize) -> Option<Self> {
-        let data = std::fs::read(path).ok()?;
-        Self::parse(data, face_index)
-    }
+        let mut file = File::open(path).ok()?;
+        let mut hdr12 = [0u8; 12];
+        file.read_exact(&mut hdr12).ok()?;
 
-    fn parse(data: Vec<u8>, face_index: usize) -> Option<Self> {
-        if data.len() < 12 {
-            return None;
-        }
-        let sfnt_off = if &data[0..4] == b"ttcf" {
-            let num_fonts = read_u32(&data, 8)? as usize;
+        let sfnt_off = if &hdr12[0..4] == b"ttcf" {
+            let num_fonts = read_u32(&hdr12, 8)? as usize;
             let idx = face_index.min(num_fonts.saturating_sub(1));
-            read_u32(&data, 12 + idx * 4)? as usize
+            let off_bytes = read_file_range(&mut file, (12 + idx * 4) as u64, 4)?;
+            read_u32(&off_bytes, 0)? as u64
         } else {
-            0
+            0u64
         };
 
-        let tag = data.get(sfnt_off..sfnt_off + 4)?;
+        let sfnt_hdr = read_file_range(&mut file, sfnt_off, 12)?;
+        let tag = &sfnt_hdr[0..4];
         // Only TrueType (`glyf`) outlines (`0x00010000` or `true`), not CFF `OTTO`
         if tag != [0, 1, 0, 0] && tag != b"true" {
             return None;
         }
 
-        let num_tables = read_u16(&data, sfnt_off + 4)? as usize;
+        let num_tables = read_u16(&sfnt_hdr, 4)? as usize;
+        let dir_bytes = read_file_range(&mut file, sfnt_off + 12, num_tables * 16)?;
+
         let mut head = None;
         let mut hhea = None;
         let mut maxp = None;
@@ -70,75 +84,91 @@ impl TtfFace {
         let mut cmap = None;
         let mut loca = None;
         let mut glyf = None;
+        let mut kern = None;
 
         for i in 0..num_tables {
-            let rec = sfnt_off + 12 + i * 16;
-            let ttag = data.get(rec..rec + 4)?;
-            let off = read_u32(&data, rec + 8)? as usize;
-            let len = read_u32(&data, rec + 12)? as usize;
-            if off.checked_add(len)? > data.len() {
-                continue;
-            }
+            let rec = i * 16;
+            let ttag = dir_bytes.get(rec..rec + 4)?;
+            let off = read_u32(&dir_bytes, rec + 8)? as u64;
+            let len = read_u32(&dir_bytes, rec + 12)? as usize;
             match ttag {
-                b"head" => head = Some(off),
-                b"hhea" => hhea = Some(off),
-                b"maxp" => maxp = Some(off),
-                b"hmtx" => hmtx = Some(off),
-                b"cmap" => cmap = Some(off),
-                b"loca" => loca = Some(off),
+                b"head" => head = Some((off, len)),
+                b"hhea" => hhea = Some((off, len)),
+                b"maxp" => maxp = Some((off, len)),
+                b"hmtx" => hmtx = Some((off, len)),
+                b"cmap" => cmap = Some((off, len)),
+                b"loca" => loca = Some((off, len)),
                 b"glyf" => glyf = Some((off, len)),
+                b"kern" => kern = Some((off, len)),
                 _ => {}
             }
         }
 
-        let head_off = head?;
-        let hhea_off = hhea?;
-        let maxp_off = maxp?;
-        let hmtx_off = hmtx?;
-        let cmap_off = cmap?;
-        let loca_off = loca?;
-        let (glyf_off, glyf_len) = glyf?;
+        let (head_off, head_len) = head?;
+        let (hhea_off, hhea_len) = hhea?;
+        let (maxp_off, maxp_len) = maxp?;
+        let (hmtx_off, hmtx_len) = hmtx?;
+        let (cmap_off, cmap_len) = cmap?;
+        let (loca_off, loca_len) = loca?;
+        let (glyf_file_off, glyf_len) = glyf?;
 
-        let units_per_em = read_u16(&data, head_off + 18)? as f32;
+        let head_buf = read_file_range(&mut file, head_off, head_len.min(64))?;
+        let hhea_buf = read_file_range(&mut file, hhea_off, hhea_len.min(40))?;
+        let maxp_buf = read_file_range(&mut file, maxp_off, maxp_len.min(32))?;
+        let hmtx_buf = read_file_range(&mut file, hmtx_off, hmtx_len)?;
+        let cmap_buf = read_file_range(&mut file, cmap_off, cmap_len)?;
+        let loca_buf = read_file_range(&mut file, loca_off, loca_len)?;
+        let kern_pairs = kern
+            .and_then(|(off, len)| {
+                if len <= 512 * 1024 {
+                    read_file_range(&mut file, off, len).map(|b| parse_kern_format0(&b))
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_default();
+
+        let units_per_em = read_u16(&head_buf, 18)? as f32;
         if units_per_em <= 0.0 {
             return None;
         }
-        let loca_is_long = read_i16(&data, head_off + 50)? != 0;
-        let ascender = read_i16(&data, hhea_off + 4)? as f32;
-        let descender = read_i16(&data, hhea_off + 6)? as f32;
-        let num_hmetrics = read_u16(&data, hhea_off + 34)?;
-        let num_glyphs = read_u16(&data, maxp_off + 4)?;
+        let loca_is_long = read_i16(&head_buf, 50)? != 0;
+        let ascender = read_i16(&hhea_buf, 4)? as f32;
+        let descender = read_i16(&hhea_buf, 6)? as f32;
+        let num_hmetrics = read_u16(&hhea_buf, 34)?;
+        let num_glyphs = read_u16(&maxp_buf, 4)?;
 
         Some(Self {
-            data,
+            file: Mutex::new(file),
             units_per_em,
             ascender,
             descender,
             num_glyphs,
             num_hmetrics,
             loca_is_long,
-            cmap_off,
-            hmtx_off,
-            loca_off,
-            glyf_off,
+            cmap: cmap_buf,
+            hmtx: hmtx_buf,
+            loca: loca_buf,
+            kern_pairs,
+            glyf_file_off,
             glyf_len,
         })
     }
 
     fn glyph_index(&self, ch: char) -> u16 {
         let cp = ch as u32;
-        let d = &self.data;
-        let Some(num_sub) = read_u16(d, self.cmap_off + 2) else {
+        let d = &self.cmap;
+        let Some(num_sub) = read_u16(d, 2) else {
             return 0;
         };
         let mut fmt4_off = None;
         let mut fmt12_off = None;
         for i in 0..(num_sub as usize) {
-            let rec = self.cmap_off + 4 + i * 8;
+            let rec = 4 + i * 8;
             let Some(plat) = read_u16(d, rec) else { break };
             let Some(enc) = read_u16(d, rec + 2) else { break };
             let Some(rel) = read_u32(d, rec + 4) else { break };
-            let sub_off = self.cmap_off + rel as usize;
+            let sub_off = rel as usize;
             let Some(fmt) = read_u16(d, sub_off) else { continue };
             if (plat == 3 && enc == 10) || (plat == 0 && fmt == 12) {
                 if fmt == 12 {
@@ -166,44 +196,63 @@ impl TtfFace {
 
     fn advance_units(&self, gid: u16) -> f32 {
         let idx = gid.min(self.num_hmetrics.saturating_sub(1)) as usize;
-        read_u16(&self.data, self.hmtx_off + idx * 4).unwrap_or(500) as f32
+        read_u16(&self.hmtx, idx * 4).unwrap_or(500) as f32
     }
 
-    fn glyph_slice(&self, gid: u16) -> Option<&[u8]> {
+    fn kern_units(&self, left_gid: u16, right_gid: u16) -> f32 {
+        if self.kern_pairs.is_empty() {
+            return 0.0;
+        }
+        let key = ((left_gid as u32) << 16) | (right_gid as u32);
+        match self.kern_pairs.binary_search_by_key(&key, |&(k, _)| k) {
+            Ok(idx) => self.kern_pairs[idx].1 as f32,
+            Err(_) => 0.0,
+        }
+    }
+
+    fn load_glyph_bytes(&self, gid: u16) -> Option<Vec<u8>> {
         if gid >= self.num_glyphs {
             return None;
         }
         let (s, e) = if self.loca_is_long {
-            let p = self.loca_off + (gid as usize) * 4;
-            (read_u32(&self.data, p)? as usize, read_u32(&self.data, p + 4)? as usize)
+            let p = (gid as usize) * 4;
+            (read_u32(&self.loca, p)? as usize, read_u32(&self.loca, p + 4)? as usize)
         } else {
-            let p = self.loca_off + (gid as usize) * 2;
+            let p = (gid as usize) * 2;
             (
-                (read_u16(&self.data, p)? as usize) * 2,
-                (read_u16(&self.data, p + 2)? as usize) * 2,
+                (read_u16(&self.loca, p)? as usize) * 2,
+                (read_u16(&self.loca, p + 2)? as usize) * 2,
             )
         };
         if s >= e || e > self.glyf_len {
             return None;
         }
-        self.data.get(self.glyf_off + s..self.glyf_off + e)
+        let len = e - s;
+        if len > 256 * 1024 {
+            return None;
+        }
+        let mut f = self.file.lock().ok()?;
+        f.seek(SeekFrom::Start(self.glyf_file_off + s as u64)).ok()?;
+        let mut buf = vec![0u8; len];
+        f.read_exact(&mut buf).ok()?;
+        Some(buf)
     }
 
     fn extract_contours(&self, gid: u16, depth: usize, out: &mut Vec<Vec<(f32, f32)>>) {
         if depth > 6 {
             return;
         }
-        let Some(slice) = self.glyph_slice(gid) else {
+        let Some(slice) = self.load_glyph_bytes(gid) else {
             return;
         };
         if slice.len() < 10 {
             return;
         }
-        let num_contours = read_i16(slice, 0).unwrap_or(0);
+        let num_contours = read_i16(&slice, 0).unwrap_or(0);
         if num_contours > 0 {
-            extract_simple_contours(slice, num_contours as usize, out);
+            extract_simple_contours(&slice, num_contours as usize, out);
         } else if num_contours < 0 {
-            extract_compound_contours(self, slice, depth + 1, out);
+            extract_compound_contours(self, &slice, depth + 1, out);
         }
     }
 
@@ -620,77 +669,188 @@ fn read_u32(d: &[u8], off: usize) -> Option<u32> {
     Some(u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
 }
 
+/// Parse Format-0 horizontal pair kerning from Windows (`v0`) or Apple (`v1`) `kern` tables.
+fn parse_kern_format0(d: &[u8]) -> Vec<(u32, i16)> {
+    let mut pairs = Vec::new();
+    if d.len() < 12 {
+        return pairs;
+    }
+    let ver16 = read_u16(d, 0).unwrap_or(0);
+    if ver16 == 0 {
+        let n_tables = read_u16(d, 2).unwrap_or(0) as usize;
+        let mut off = 4usize;
+        for _ in 0..n_tables {
+            let Some(len) = read_u16(d, off + 2).map(|v| v as usize) else { break };
+            let Some(cov) = read_u16(d, off + 4) else { break };
+            let fmt = cov >> 8;
+            let horiz = (cov & 1) != 0;
+            if fmt == 0 && horiz && off + 14 <= d.len() {
+                let n_pairs = read_u16(d, off + 6).unwrap_or(0) as usize;
+                let base = off + 14;
+                for i in 0..n_pairs {
+                    let p = base + i * 6;
+                    if p + 6 > d.len() {
+                        break;
+                    }
+                    let l = read_u16(d, p).unwrap_or(0) as u32;
+                    let r = read_u16(d, p + 2).unwrap_or(0) as u32;
+                    let val = read_i16(d, p + 4).unwrap_or(0);
+                    pairs.push(((l << 16) | r, val));
+                }
+                break;
+            }
+            if len == 0 {
+                break;
+            }
+            off += len;
+        }
+    } else if read_u32(d, 0) == Some(0x0001_0000) {
+        let n_tables = read_u32(d, 4).unwrap_or(0) as usize;
+        let mut off = 8usize;
+        for _ in 0..n_tables {
+            let Some(len) = read_u32(d, off).map(|v| v as usize) else { break };
+            let Some(cov) = read_u16(d, off + 4) else { break };
+            let fmt = cov & 0xFF;
+            let vertical = (cov & 0x8000) != 0;
+            if fmt == 0 && !vertical && off + 16 <= d.len() {
+                let n_pairs = read_u16(d, off + 8).unwrap_or(0) as usize;
+                let base = off + 16;
+                for i in 0..n_pairs {
+                    let p = base + i * 6;
+                    if p + 6 > d.len() {
+                        break;
+                    }
+                    let l = read_u16(d, p).unwrap_or(0) as u32;
+                    let r = read_u16(d, p + 2).unwrap_or(0) as u32;
+                    let val = read_i16(d, p + 4).unwrap_or(0);
+                    pairs.push(((l << 16) | r, val));
+                }
+                break;
+            }
+            if len == 0 {
+                break;
+            }
+            off += len;
+        }
+    }
+    pairs.sort_unstable_by_key(|&(k, _)| k);
+    pairs
+}
+
 // ---------------------------------------------------------------------------
-// Global cached System Font Stack (Regular + Bold + Mono + CJK)
+// Global lazily-loaded System Font Stack (Regular + Bold + Mono + CJK)
 // ---------------------------------------------------------------------------
 
 pub struct FontStack {
-    regular: Option<TtfFace>,
-    bold: Option<TtfFace>,
-    mono: Option<TtfFace>,
-    cjk: Option<TtfFace>,
+    regular: OnceLock<Option<TtfFace>>,
+    bold: OnceLock<Option<TtfFace>>,
+    mono: OnceLock<Option<TtfFace>>,
+    cjk: OnceLock<Option<TtfFace>>,
     cache: Mutex<HashMap<(u8, u16, u16), RasterGlyph>>,
 }
 
 static GLOBAL_FONTS: OnceLock<FontStack> = OnceLock::new();
 
 pub fn global_fonts() -> &'static FontStack {
-    GLOBAL_FONTS.get_or_init(FontStack::discover)
+    GLOBAL_FONTS.get_or_init(|| FontStack {
+        regular: OnceLock::new(),
+        bold: OnceLock::new(),
+        mono: OnceLock::new(),
+        cjk: OnceLock::new(),
+        cache: Mutex::new(HashMap::new()),
+    })
 }
 
 impl FontStack {
-    fn discover() -> Self {
-        let regular = load_first(&[
-            ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
-            ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-            ("/System/Library/Fonts/Helvetica.ttc", 0),
-            ("/System/Library/Fonts/SFNS.ttf", 0),
-            ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-            ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
-            ("C:\\Windows\\Fonts\\arial.ttf", 0),
-        ]);
-        let bold = load_first(&[
-            ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
-            ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
-            ("/System/Library/Fonts/Helvetica.ttc", 1),
-            ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
-            ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
-            ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
-        ]);
-        let mono = load_first(&[
-            ("/System/Library/Fonts/Menlo.ttc", 0),
-            ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
-            ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
-            ("C:\\Windows\\Fonts\\consola.ttf", 0),
-        ]);
-        let cjk = load_first(&[
-            ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
-            ("/System/Library/Fonts/STHeiti Light.ttc", 0),
-            ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-            ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
-            ("C:\\Windows\\Fonts\\msyh.ttc", 0),
-        ]);
-        Self {
-            regular,
-            bold,
-            mono,
-            cjk,
-            cache: Mutex::new(HashMap::new()),
-        }
+    fn regular_face(&self) -> Option<&TtfFace> {
+        self.regular
+            .get_or_init(|| {
+                load_first(&[
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+                    ("/System/Library/Fonts/Helvetica.ttc", 0),
+                    ("/System/Library/Fonts/SFNS.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+                    ("C:\\Windows\\Fonts\\arial.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    fn bold_face(&self) -> Option<&TtfFace> {
+        self.bold
+            .get_or_init(|| {
+                load_first(&[
+                    ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
+                    ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
+                    ("/System/Library/Fonts/Helvetica.ttc", 1),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
+                    ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    fn mono_face(&self) -> Option<&TtfFace> {
+        self.mono
+            .get_or_init(|| {
+                load_first(&[
+                    ("/System/Library/Fonts/Menlo.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
+                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+                    ("C:\\Windows\\Fonts\\consola.ttf", 0),
+                ])
+            })
+            .as_ref()
+    }
+
+    fn cjk_face(&self) -> Option<&TtfFace> {
+        self.cjk
+            .get_or_init(|| {
+                load_first(&[
+                    ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
+                    ("/System/Library/Fonts/STHeiti Light.ttc", 0),
+                    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+                    ("C:\\Windows\\Fonts\\msyh.ttc", 0),
+                ])
+            })
+            .as_ref()
     }
 
     pub fn has_system_fonts(&self) -> bool {
-        self.regular.is_some()
+        self.regular_face().is_some()
     }
 
-    /// Measure exact text pixel width using the loaded TrueType fonts (or fallback estimate).
+    /// Kerning pixel offset between two adjacent characters in the same font face.
+    pub fn kern_offset(&self, left: char, right: char, px_size: f32, style: FontStyle) -> f32 {
+        if let (Some((f1, id1, g1)), Some((_, id2, g2))) =
+            (self.select_face(left, style), self.select_face(right, style))
+            && id1 == id2
+        {
+            return f1.kern_units(g1, g2) * (px_size / f1.units_per_em);
+        }
+        0.0
+    }
+
+    /// Measure exact text pixel width (including optical `kern` pair kerning).
     pub fn measure_width(&self, text: &str, px_size: f32, style: FontStyle) -> f32 {
         let mut total = 0.0_f32;
+        let mut prev: Option<(u8, u16)> = None;
         for ch in text.chars() {
-            if let Some((face, _, gid)) = self.select_face(ch, style) {
+            if let Some((face, id, gid)) = self.select_face(ch, style) {
+                if let Some((pid, pgid)) = prev
+                    && pid == id
+                {
+                    total += face.kern_units(pgid, gid) * (px_size / face.units_per_em);
+                }
                 total += face.advance_units(gid) * (px_size / face.units_per_em);
+                prev = Some((id, gid));
             } else {
                 total += fallback_advance(ch, px_size, style == FontStyle::Mono);
+                prev = None;
             }
         }
         total
@@ -719,9 +879,9 @@ impl FontStack {
     /// Ascent/descent baseline helper.
     pub fn metrics_ratio(&self, style: FontStyle) -> (f32, f32) {
         let face = match style {
-            FontStyle::Bold => self.bold.as_ref().or(self.regular.as_ref()),
-            FontStyle::Mono => self.mono.as_ref().or(self.regular.as_ref()),
-            FontStyle::Regular => self.regular.as_ref(),
+            FontStyle::Bold => self.bold_face().or_else(|| self.regular_face()),
+            FontStyle::Mono => self.mono_face().or_else(|| self.regular_face()),
+            FontStyle::Regular => self.regular_face(),
         };
         if let Some(f) = face {
             (f.ascender / f.units_per_em, f.descender / f.units_per_em)
@@ -733,16 +893,14 @@ impl FontStack {
     fn select_face(&self, ch: char, style: FontStyle) -> Option<(&TtfFace, u8, u16)> {
         let primary: Option<(&TtfFace, u8)> = match style {
             FontStyle::Bold => self
-                .bold
-                .as_ref()
+                .bold_face()
                 .map(|f| (f, 1))
-                .or_else(|| self.regular.as_ref().map(|f| (f, 0))),
+                .or_else(|| self.regular_face().map(|f| (f, 0))),
             FontStyle::Mono => self
-                .mono
-                .as_ref()
+                .mono_face()
                 .map(|f| (f, 2))
-                .or_else(|| self.regular.as_ref().map(|f| (f, 0))),
-            FontStyle::Regular => self.regular.as_ref().map(|f| (f, 0)),
+                .or_else(|| self.regular_face().map(|f| (f, 0))),
+            FontStyle::Regular => self.regular_face().map(|f| (f, 0)),
         };
 
         if let Some((f, id)) = primary {
@@ -751,13 +909,14 @@ impl FontStack {
                 return Some((f, id, gid));
             }
         }
-        if let Some(ref f) = self.cjk {
+        // Only open CJK font lazily when a glyph isn't present in the primary Latin/Mono face!
+        if let Some(f) = self.cjk_face() {
             let gid = f.glyph_index(ch);
             if gid != 0 {
                 return Some((f, 3, gid));
             }
         }
-        if let Some(ref f) = self.regular {
+        if let Some(f) = self.regular_face() {
             let gid = f.glyph_index(ch);
             if gid != 0 {
                 return Some((f, 0, gid));

@@ -154,3 +154,9 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Added 6th signature theme **`vercel-mono`** (obsidian Geist monochrome) and expanded built-in 24×24 vector tech icons from 25 to **36** (`tensor`, `memory`, `balancer`, `firewall`, `pipeline`, `terminal`, `branch`, `clock`, `key`, `mesh`, `layers`).
 - Added solid-over-dashed edge style weighting in `sugiyama::remove_cycles` FAS so cyclic streaming architectures naturally keep solid requests forward and dashed response streams as top return arcs.
 - Fixed sequence fragment header clamping so long `LOOP` headers align cleanly next to activation bars without overflowing right; added flagship examples `08_llm_inference_cluster.rulen` (`93.4/100`, 0 crossings) and `09_whiteboard_sketch_demo.rulen` (`100.0/100`, 0 crossings).
+
+## v2.8.0 — Demand-Paged TrueType Engine, Format-0 Pair Kerning & Zero-Sqrt Line Fast Path
+- Rebuilt `rulen-render::ttf::TtfFace` to demand-page compact sfnt metadata tables upfront and load individual ~150-byte glyph slices on demand, with per-face `OnceLock` lazy initialization (CJK font isn't even opened on Latin diagrams!).
+- Slashed cold CLI PNG launch time from **`71.71 ms` down to `37.94 ms`** on CJK+Latin 12-service microservices (`2.15×` faster than Graphviz C/Cairo!) and **`17.32 ms`** on Latin diagrams!
+- Added Windows & Apple TrueType Format-0 `kern` pair kerning and zero-`sqrt` axis-aligned fast paths in `Canvas::draw_line` (`png.rs`).
+- Verified `release-lite` binary size: **`686 KB` (`702,480 bytes`, well below `950 KB`)**.

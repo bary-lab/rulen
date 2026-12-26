@@ -410,7 +410,7 @@ impl Canvas {
         }
     }
 
-    /// Anti-aliased capsule line segment using exact point-to-segment distance.
+    /// Anti-aliased capsule line segment with zero-sqrt fast paths for horizontal & vertical segments.
     fn draw_line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, color: Color) {
         let s = self.scale;
         let ax = x0 * s;
@@ -428,6 +428,56 @@ impl Canvas {
         let vx = bx - ax;
         let vy = by - ay;
         let len2 = vx * vx + vy * vy;
+
+        // Zero-sqrt fast path for pure horizontal segments (orthogonal wires & blueprint grid!)
+        if vy.abs() < 0.01 && vx.abs() > 2.0 {
+            let x_lo = ax.min(bx);
+            let x_hi = ax.max(bx);
+            let cy = 0.5 * (ay + by);
+            for py in min_y..=max_y {
+                let dy = (py as f32 + 0.5 - cy).abs();
+                let cov_y = (hr + 0.5 - dy).clamp(0.0, 1.0);
+                if cov_y <= 0.002 {
+                    continue;
+                }
+                for px in min_x..=max_x {
+                    let fx = px as f32 + 0.5;
+                    let cov = if fx >= x_lo && fx <= x_hi {
+                        cov_y
+                    } else {
+                        let dx = if fx < x_lo { x_lo - fx } else { fx - x_hi };
+                        (hr + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0)
+                    };
+                    if cov > 0.002 {
+                        self.blend_px(px, py, color, cov);
+                    }
+                }
+            }
+            return;
+        }
+        // Zero-sqrt fast path for pure vertical segments
+        if vx.abs() < 0.01 && vy.abs() > 2.0 {
+            let y_lo = ay.min(by);
+            let y_hi = ay.max(by);
+            let cx = 0.5 * (ax + bx);
+            for py in min_y..=max_y {
+                let fy = py as f32 + 0.5;
+                let inside_y = fy >= y_lo && fy <= y_hi;
+                for px in min_x..=max_x {
+                    let dx = (px as f32 + 0.5 - cx).abs();
+                    let cov = if inside_y {
+                        (hr + 0.5 - dx).clamp(0.0, 1.0)
+                    } else {
+                        let dy = if fy < y_lo { y_lo - fy } else { fy - y_hi };
+                        (hr + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0)
+                    };
+                    if cov > 0.002 {
+                        self.blend_px(px, py, color, cov);
+                    }
+                }
+            }
+            return;
+        }
 
         for py in min_y..=max_y {
             let fy = py as f32 + 0.5;
@@ -623,8 +673,12 @@ impl Canvas {
                 TextAlign::Right => x * self.scale - total_w,
             };
             let base_y = (baseline_y * self.scale).round() as i32;
+            let mut prev_ch: Option<char> = None;
 
             for ch in text.chars() {
+                if let Some(pch) = prev_ch {
+                    pen_x += fonts.kern_offset(pch, ch, px_size, style);
+                }
                 if let Some(glyph) = fonts.rasterize(ch, px_size, style) {
                     let gx0 = pen_x.round() as i32 + glyph.offset_x;
                     let gy0 = base_y + glyph.offset_y;
@@ -645,6 +699,7 @@ impl Canvas {
                 } else {
                     pen_x += px_size * 0.55;
                 }
+                prev_ch = Some(ch);
             }
         } else {
             // Fontless container fallback: clean built-in geometric vector stroke font
