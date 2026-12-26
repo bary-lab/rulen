@@ -45,3 +45,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 
 ## v0.10.0 — Pure-Rust Anti-Aliased HD PNG Rasterizer
 - Implemented zero-dependency pure-Rust 2D software rasterizer (`rulen-render::png`) achieving 1:1 visual parity with SVG: analytical SDF rounded rectangles & soft ambient drop shadows, vertical surface gradients, dashed container outlines, Bezier-filleted orthogonal paths, arrowheads & crow's-foot markers, 25 vector tech icons, ER entity tables, sequence fragments, and crisp TrueType Latin+CJK typography at configurable HD scale (default 2×).
+
+## v0.11.0 — Terminal Unicode & ASCII Renderer
+- Implemented `rulen-render::terminal` rendering laid-out graphs, nested containers, ER tables, and sequence diagrams to clean Unicode box-drawing (`╭─╮│╰─╯▶▼`) and 7-bit ASCII (`+-|+>v`) strings with junction merging.
