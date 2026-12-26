@@ -230,7 +230,7 @@ pub fn route_edges(
                 &mut h_channels,
                 &mut v_channels,
             );
-            avoid_obstacles(raw, nodes, &plan.from, &plan.to)
+            avoid_obstacles(raw, nodes, &plan.from, &plan.to, pi)
         };
 
         let points = simplify_polyline(points);
@@ -580,26 +580,29 @@ fn alternating_offset(slot: usize) -> f64 {
     }
 }
 
-/// Detect any interior orthogonal segment slicing through a non-endpoint node body
-/// and detour around the nearest unobstructed side with generous clearance.
+/// Oscillation-free merged-interval corridor obstacle avoidance.
+/// Finds genuinely clear routing corridors between or outside blocking cards in a single clean detour.
 fn avoid_obstacles(
     mut pts: Vec<Point>,
     nodes: &[LayoutNode],
     from_id: &str,
     to_id: &str,
+    edge_ord: usize,
 ) -> Vec<Point> {
-    let pad = 10.0;
+    let margin = 6.0;
     let obstacles: Vec<Rect> = nodes
         .iter()
         .filter(|n| n.id != from_id && n.id != to_id)
-        .map(|n| n.rect.expand(pad))
+        .map(|n| n.rect)
         .collect();
 
     if obstacles.is_empty() {
         return pts;
     }
 
-    for _pass in 0..4 {
+    let lane_jitter = alternating_offset(edge_ord % 5) * 4.5;
+
+    for _pass in 0..2 {
         let mut modified = false;
         let mut next = Vec::with_capacity(pts.len() + 4);
         next.push(pts[0]);
@@ -610,22 +613,66 @@ fn avoid_obstacles(
             let is_vert = (a.x - b.x).abs() < 0.5;
             let is_horiz = (a.y - b.y).abs() < 0.5;
 
-            if is_vert {
+            if is_vert && (a.y - b.y).abs() > 8.0 {
                 let x = a.x;
-                let y_lo = a.y.min(b.y);
-                let y_hi = a.y.max(b.y);
-                if let Some(hit) = obstacles
+                let y_lo = a.y.min(b.y) + 2.0;
+                let y_hi = a.y.max(b.y) - 2.0;
+                let hitting: Vec<&Rect> = obstacles
                     .iter()
-                    .find(|o| x > o.x && x < o.right() && y_hi > o.y && y_lo < o.bottom())
-                {
-                    let go_left = (x - hit.x) <= (hit.right() - x);
-                    let detour_x = if go_left { hit.x - 10.0 } else { hit.right() + 10.0 };
+                    .filter(|o| {
+                        x > o.x - margin
+                            && x < o.right() + margin
+                            && y_hi > o.y - margin
+                            && y_lo < o.bottom() + margin
+                    })
+                    .collect();
+
+                if !hitting.is_empty() {
+                    let band_obs: Vec<&Rect> = obstacles
+                        .iter()
+                        .filter(|o| y_hi > o.y - margin && y_lo < o.bottom() + margin)
+                        .collect();
+                    let blocked = merge_intervals(
+                        band_obs
+                            .iter()
+                            .map(|o| (o.x - margin, o.right() + margin))
+                            .collect(),
+                    );
+                    let detour_x = pick_clear_corridor(x, &blocked, lane_jitter);
+
+                    let block_top = hitting.iter().map(|o| o.y).fold(f64::INFINITY, f64::min);
+                    let block_bot = hitting
+                        .iter()
+                        .map(|o| o.bottom())
+                        .fold(f64::NEG_INFINITY, f64::max);
+
                     let (enter_y, exit_y) = if a.y < b.y {
-                        (hit.y.max(a.y + 4.0), hit.bottom().min(b.y - 4.0))
+                        let ey = safe_clamp(
+                            safe_clamp(block_top - 14.0 + lane_jitter * 0.6, a.y + 4.0, block_top - 4.0),
+                            a.y + 2.0,
+                            b.y - 2.0,
+                        );
+                        let xy = safe_clamp(
+                            safe_clamp(block_bot + 14.0 + lane_jitter * 0.6, block_bot + 4.0, b.y - 4.0),
+                            ey,
+                            b.y - 2.0,
+                        );
+                        (ey, xy)
                     } else {
-                        (hit.bottom().min(a.y - 4.0), hit.y.max(b.y + 4.0))
+                        let ey = safe_clamp(
+                            safe_clamp(block_bot + 14.0 + lane_jitter * 0.6, block_bot + 4.0, a.y - 4.0),
+                            b.y + 2.0,
+                            a.y - 2.0,
+                        );
+                        let xy = safe_clamp(
+                            safe_clamp(block_top - 14.0 + lane_jitter * 0.6, b.y + 4.0, block_top - 4.0),
+                            b.y + 2.0,
+                            ey,
+                        );
+                        (ey, xy)
                     };
-                    if (enter_y - a.y).abs() > 2.0 && (b.y - exit_y).abs() > 2.0 {
+
+                    if (enter_y - a.y).abs() > 1.0 && (b.y - exit_y).abs() > 1.0 && (exit_y - enter_y).abs() > 1.0 {
                         next.push(Point::new(x, enter_y));
                         next.push(Point::new(detour_x, enter_y));
                         next.push(Point::new(detour_x, exit_y));
@@ -633,22 +680,66 @@ fn avoid_obstacles(
                         modified = true;
                     }
                 }
-            } else if is_horiz {
+            } else if is_horiz && (a.x - b.x).abs() > 8.0 {
                 let y = a.y;
-                let x_lo = a.x.min(b.x);
-                let x_hi = a.x.max(b.x);
-                if let Some(hit) = obstacles
+                let x_lo = a.x.min(b.x) + 2.0;
+                let x_hi = a.x.max(b.x) - 2.0;
+                let hitting: Vec<&Rect> = obstacles
                     .iter()
-                    .find(|o| y > o.y && y < o.bottom() && x_hi > o.x && x_lo < o.right())
-                {
-                    let go_top = (y - hit.y) <= (hit.bottom() - y);
-                    let detour_y = if go_top { hit.y - 10.0 } else { hit.bottom() + 10.0 };
+                    .filter(|o| {
+                        y > o.y - margin
+                            && y < o.bottom() + margin
+                            && x_hi > o.x - margin
+                            && x_lo < o.right() + margin
+                    })
+                    .collect();
+
+                if !hitting.is_empty() {
+                    let band_obs: Vec<&Rect> = obstacles
+                        .iter()
+                        .filter(|o| x_hi > o.x - margin && x_lo < o.right() + margin)
+                        .collect();
+                    let blocked = merge_intervals(
+                        band_obs
+                            .iter()
+                            .map(|o| (o.y - margin, o.bottom() + margin))
+                            .collect(),
+                    );
+                    let detour_y = pick_clear_corridor(y, &blocked, lane_jitter);
+
+                    let block_left = hitting.iter().map(|o| o.x).fold(f64::INFINITY, f64::min);
+                    let block_right = hitting
+                        .iter()
+                        .map(|o| o.right())
+                        .fold(f64::NEG_INFINITY, f64::max);
+
                     let (enter_x, exit_x) = if a.x < b.x {
-                        (hit.x.max(a.x + 4.0), hit.right().min(b.x - 4.0))
+                        let ex = safe_clamp(
+                            safe_clamp(block_left - 14.0 + lane_jitter * 0.6, a.x + 4.0, block_left - 4.0),
+                            a.x + 2.0,
+                            b.x - 2.0,
+                        );
+                        let xx = safe_clamp(
+                            safe_clamp(block_right + 14.0 + lane_jitter * 0.6, block_right + 4.0, b.x - 4.0),
+                            ex,
+                            b.x - 2.0,
+                        );
+                        (ex, xx)
                     } else {
-                        (hit.right().min(a.x - 4.0), hit.x.max(b.x + 4.0))
+                        let ex = safe_clamp(
+                            safe_clamp(block_right + 14.0 + lane_jitter * 0.6, block_right + 4.0, a.x - 4.0),
+                            b.x + 2.0,
+                            a.x - 2.0,
+                        );
+                        let xx = safe_clamp(
+                            safe_clamp(block_left - 14.0 + lane_jitter * 0.6, b.x + 4.0, block_left - 4.0),
+                            b.x + 2.0,
+                            ex,
+                        );
+                        (ex, xx)
                     };
-                    if (enter_x - a.x).abs() > 2.0 && (b.x - exit_x).abs() > 2.0 {
+
+                    if (enter_x - a.x).abs() > 1.0 && (b.x - exit_x).abs() > 1.0 && (exit_x - enter_x).abs() > 1.0 {
                         next.push(Point::new(enter_x, y));
                         next.push(Point::new(enter_x, detour_y));
                         next.push(Point::new(exit_x, detour_y));
@@ -667,6 +758,60 @@ fn avoid_obstacles(
     }
 
     pts
+}
+
+fn safe_clamp(val: f64, lo: f64, hi: f64) -> f64 {
+    if lo <= hi {
+        val.clamp(lo, hi)
+    } else {
+        0.5 * (lo + hi)
+    }
+}
+
+fn merge_intervals(mut ivs: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    if ivs.is_empty() {
+        return ivs;
+    }
+    ivs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut out = vec![ivs[0]];
+    for (s, e) in ivs.into_iter().skip(1) {
+        let last = out.last_mut().unwrap();
+        if s <= last.1 + 4.0 {
+            last.1 = last.1.max(e);
+        } else {
+            out.push((s, e));
+        }
+    }
+    out
+}
+
+fn pick_clear_corridor(orig: f64, blocked: &[(f64, f64)], jitter: f64) -> f64 {
+    let mut cands = Vec::new();
+    if let Some(&(lo, _)) = blocked.first() {
+        cands.push(lo - 12.0 - jitter.abs());
+    }
+    if let Some(&(_, hi)) = blocked.last() {
+        cands.push(hi + 12.0 + jitter.abs());
+    }
+    for w in blocked.windows(2) {
+        let gap_lo = w[0].1;
+        let gap_hi = w[1].0;
+        let gap_w = gap_hi - gap_lo;
+        if gap_w >= 8.0 {
+            let mid = 0.5 * (gap_lo + gap_hi);
+            let max_jit = (gap_w * 0.5 - 3.0).max(0.0);
+            cands.push(mid + jitter.clamp(-max_jit, max_jit));
+        }
+    }
+    cands
+        .into_iter()
+        .min_by(|a, b| {
+            (a - orig)
+                .abs()
+                .partial_cmp(&(b - orig).abs())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .unwrap_or(orig + 24.0)
 }
 
 pub fn simplify_polyline(pts: Vec<Point>) -> Vec<Point> {
@@ -708,7 +853,16 @@ pub fn place_edge_labels(
     groups: &[LayoutGroup],
 ) {
     let node_boxes: Vec<Rect> = nodes.iter().map(|n| n.rect.expand(6.0)).collect();
-    let header_boxes: Vec<Rect> = groups.iter().map(|g| g.header_rect.expand(5.0)).collect();
+    let mut header_boxes: Vec<Rect> = groups.iter().map(|g| g.header_rect.expand(5.0)).collect();
+    // Also protect container top-right badge pills from edge label collisions!
+    for g in groups {
+        if let Some(ref badge) = g.badge {
+            let bw = (badge.chars().count() as f64 * 6.5 + 16.0).max(40.0);
+            let bx = g.rect.right() - bw - 14.0;
+            let by = g.rect.y + 10.0;
+            header_boxes.push(Rect::new(bx - 4.0, by - 4.0, bw + 8.0, 27.0));
+        }
+    }
     let endpoint_boxes: Vec<Rect> = edges
         .iter()
         .flat_map(|e| {

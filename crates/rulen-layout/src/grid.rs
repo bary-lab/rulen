@@ -15,11 +15,11 @@ pub fn layout_grid(diag: &Diagram, seed: u64) -> LayoutScene {
     }
 
     let measures: Vec<_> = diag.nodes.iter().map(measure_node).collect();
-    let pad_x = 24.0;
-    let pad_bottom = 22.0;
-    let cell_gap_x = 22.0;
-    let cell_gap_y = 20.0;
-    let tier_gap_y = 48.0;
+    let pad_x = 26.0;
+    let pad_bottom = 24.0;
+    let cell_gap_x = 34.0;
+    let cell_gap_y = 22.0;
+    let tier_gap_y = 60.0;
 
     let mut layout_nodes: Vec<LayoutNode> = Vec::with_capacity(diag.nodes.len());
     let mut layout_groups: Vec<LayoutGroup> = Vec::new();

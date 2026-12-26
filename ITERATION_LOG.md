@@ -77,3 +77,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
   - Sequence activation bar overlapping fragment header labels + `PAR` `and` divider keyword (`02`).
   - Container header & badge clearance vs incoming wires and edge labels (`01`, `03`, `06`).
   - Cylinder micro-badge vertical offset below top ellipse rim (`01`).
+
+## v1.1.0 — Visual Craft Sprint 1: Oscillation-Free Corridor Router & Grid Luxury Corridors
+- Replaced naive single-box detouring in `rulen-layout::routing::avoid_obstacles` with merged-interval guaranteed-clear corridor routing, completely eliminating multi-tier detour oscillation on skip-edges (`06_layered_system_architecture` & `01_cloud_microservices`).
+- Protected container top-right badge pills in `place_edge_labels` (fixing `"Env Radiance"` vs `"BVH-8"` collision in `03_gpu_raytracing_pipeline`).
+- Increased Architecture Grid inter-card gap (`34px`) and inter-tier corridor height (`60px`) for crisp multi-wire routing lanes.
