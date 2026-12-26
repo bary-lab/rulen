@@ -31,3 +31,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 
 ## v0.6.0 — Dedicated Sequence Diagram Layout Engine
 - Implemented `rulen-layout::sequence` with dynamic label-aware inter-lifeline spacing, stacked re-entrant activation bars, self-call orthogonal loops, arbitrary-depth nested combined fragments (`alt`/`else`/`opt`/`loop`/`par`/`critical`/`break`), notes, and mirrored footer cards.
+
+## v0.7.0 — Architecture Grid/Tiered Layout & ER/State Layout Tuning
+- Implemented `rulen-layout::grid` aligning multi-tier system architecture layers to uniform editorial width with equalized card heights, grid column spans, and clean inter-tier orthogonal routing channels.
+- Tuned spacing profiles for ER entity tables and State machine diagrams.

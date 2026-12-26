@@ -1,6 +1,7 @@
 //! Layout engines, orthogonal router, and quantitative quality evaluator for `rulen`.
 
 pub mod containers;
+pub mod grid;
 pub mod metrics;
 pub mod routing;
 pub mod sequence;
@@ -8,15 +9,31 @@ pub mod sugiyama;
 
 use rulen_ast::{Diagram, DiagramKind, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, Point};
 
+use crate::grid::layout_grid;
 use crate::routing::route_edges;
 use crate::sequence::layout_sequence;
 use crate::sugiyama::{run_sugiyama, SugiyamaConfig};
 
 pub fn layout(diagram: &Diagram, seed: u64) -> LayoutScene {
-    if diagram.kind == DiagramKind::Sequence {
-        return layout_sequence(diagram, seed);
+    match diagram.kind {
+        DiagramKind::Sequence => return layout_sequence(diagram, seed),
+        DiagramKind::Grid => return layout_grid(diagram, seed),
+        _ => {}
     }
-    let cfg = SugiyamaConfig::for_seed(seed);
+
+    let mut cfg = SugiyamaConfig::for_seed(seed);
+    match diagram.kind {
+        DiagramKind::Er => {
+            cfg.node_sep += 26.0;
+            cfg.rank_sep += 26.0;
+        }
+        DiagramKind::State => {
+            cfg.node_sep += 14.0;
+            cfg.rank_sep += 14.0;
+        }
+        _ => {}
+    }
+
     let res = run_sugiyama(diagram, cfg);
     let edges = route_edges(
         diagram,
