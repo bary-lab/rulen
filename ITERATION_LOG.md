@@ -35,3 +35,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v0.7.0 — Architecture Grid/Tiered Layout & ER/State Layout Tuning
 - Implemented `rulen-layout::grid` aligning multi-tier system architecture layers to uniform editorial width with equalized card heights, grid column spans, and clean inter-tier orthogonal routing channels.
 - Tuned spacing profiles for ER entity tables and State machine diagrams.
+
+## v0.8.0 — Studio-Grade Vector SVG Renderer
+- Implemented `rulen-render::svg` supporting all 5 themes (`linear-dark`, `stripe-light`, `blueprint`, `notion`, `nord`), ambient shadows, vertical surface gradients, dot/blueprint/paper canvas grids, 17 node shapes, ER entity tables with `PK`/`FK`/`UK` badges, 25 crisp vector tech icons, rounded Bezier orthogonal fillets, crow's-foot cardinality markers, sequence lifelines/activations/fragments/notes, and floating pill edge labels.

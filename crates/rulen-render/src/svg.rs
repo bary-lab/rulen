@@ -1,0 +1,1432 @@
+//! Studio-grade ultra-clean Vector SVG renderer for `rulen`.
+
+use std::fmt::Write;
+
+use rulen_ast::{
+    ArrowKind, EdgeStyle, LayoutActivation, LayoutEdge, LayoutGroup, LayoutLifeline, LayoutNode,
+    LayoutNote, LayoutScene, LayoutSeqBlock, NodeShape, Point, Rect, Tone,
+};
+use rulen_theme::icons::{resolve_icon, IconOp};
+use rulen_theme::{Color, GridPattern, Theme};
+
+pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
+    let w = scene.width.max(240.0);
+    let h = scene.height.max(160.0);
+    let mut s = String::with_capacity(16 * 1024);
+
+    let _ = writeln!(
+        s,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="0 0 {w:.1} {h:.1}" fill="none">"#
+    );
+
+    write_defs(&mut s, theme);
+    write_background(&mut s, w, h, theme);
+    write_title_header(&mut s, scene, w, theme);
+
+    // Layer 1: Nested containers
+    if !scene.groups.is_empty() {
+        let _ = writeln!(s, r#"  <g id="containers">"#);
+        for g in &scene.groups {
+            write_group(&mut s, g, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+
+    // Layer 2: Sequence fragments & lifelines
+    if !scene.seq_blocks.is_empty() {
+        let _ = writeln!(s, r#"  <g id="sequence-blocks">"#);
+        for b in &scene.seq_blocks {
+            write_seq_block(&mut s, b, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+    if !scene.lifelines.is_empty() {
+        let _ = writeln!(s, r#"  <g id="lifelines">"#);
+        for l in &scene.lifelines {
+            write_lifeline_stem(&mut s, l, theme);
+        }
+        for a in &scene.activations {
+            write_activation(&mut s, a, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+
+    // Layer 3: Edges (wires + arrowheads)
+    if !scene.edges.is_empty() {
+        let _ = writeln!(s, r#"  <g id="edges">"#);
+        for e in &scene.edges {
+            write_edge_path(&mut s, e, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+
+    // Layer 4: Nodes & Sequence participant headers
+    if !scene.nodes.is_empty() {
+        let _ = writeln!(s, r#"  <g id="nodes">"#);
+        for n in &scene.nodes {
+            write_node(&mut s, n, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+    if !scene.lifelines.is_empty() {
+        let _ = writeln!(s, r#"  <g id="participants">"#);
+        for l in &scene.lifelines {
+            write_participant_box(&mut s, l, l.top_rect, false, theme);
+            write_participant_box(&mut s, l, l.bottom_rect, true, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+
+    // Layer 5: Sequence notes & Edge label pills (topmost for 100% legibility)
+    if !scene.notes.is_empty() {
+        let _ = writeln!(s, r#"  <g id="notes">"#);
+        for note in &scene.notes {
+            write_seq_note(&mut s, note, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+    if scene.edges.iter().any(|e| e.label_rect.is_some()) {
+        let _ = writeln!(s, r#"  <g id="edge-labels">"#);
+        for e in &scene.edges {
+            if let Some(lr) = e.label_rect {
+                write_edge_label(&mut s, e, lr, theme);
+            }
+        }
+        let _ = writeln!(s, "  </g>");
+    }
+
+    let _ = writeln!(s, "</svg>");
+    s
+}
+
+fn write_defs(s: &mut String, theme: &Theme) {
+    let _ = writeln!(s, "  <defs>");
+    // Ambient card drop shadow
+    let shadow_opacity = if theme.is_dark { 0.42 } else { 0.11 };
+    let shadow_blur = if theme.is_dark { 7.0 } else { 6.0 };
+    let _ = writeln!(
+        s,
+        r##"    <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="{shadow_blur}" flood-color="#000000" flood-opacity="{shadow_opacity:.2}"/>
+    </filter>"##
+    );
+
+    // Subtle canvas pattern
+    let gc = theme.grid_color.to_css();
+    match theme.grid_pattern {
+        GridPattern::Dots => {
+            let _ = writeln!(
+                s,
+                r#"    <pattern id="bg-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.05" fill="{gc}"/>
+    </pattern>"#
+            );
+        }
+        GridPattern::BlueprintLines => {
+            let gc_major = theme.grid_color.with_alpha(52).to_css();
+            let _ = writeln!(
+                s,
+                r#"    <pattern id="bg-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 V 80 M 40 0 V 80 M 60 0 V 80 M 0 20 H 80 M 0 40 H 80 M 0 60 H 80" stroke="{gc}" stroke-width="0.6"/>
+      <path d="M 80 0 L 0 0 0 80" stroke="{gc_major}" stroke-width="1"/>
+    </pattern>"#
+            );
+        }
+        GridPattern::SubtlePaper => {
+            let _ = writeln!(
+                s,
+                r#"    <pattern id="bg-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.85" fill="{gc}"/>
+    </pattern>"#
+            );
+        }
+    }
+
+    // Card surface linear gradients for every semantic tone
+    let tones = [
+        ("neutral", Tone::Neutral),
+        ("primary", Tone::Primary),
+        ("accent", Tone::Accent),
+        ("success", Tone::Success),
+        ("warning", Tone::Warning),
+        ("danger", Tone::Danger),
+        ("info", Tone::Info),
+        ("muted", Tone::Muted),
+    ];
+    for (name, tone) in tones {
+        let p = theme.resolve_tone(tone);
+        let _ = writeln!(
+            s,
+            r#"    <linearGradient id="grad-{name}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="{}"/>
+      <stop offset="100%" stop-color="{}"/>
+    </linearGradient>"#,
+            p.fill_top.to_hex(),
+            p.fill_bottom.to_hex()
+        );
+    }
+
+    let _ = writeln!(s, "  </defs>");
+}
+
+fn write_background(s: &mut String, w: f64, h: f64, theme: &Theme) {
+    let _ = writeln!(
+        s,
+        r#"  <rect width="{w:.1}" height="{h:.1}" fill="{}"/>"#,
+        theme.bg.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"  <rect width="{w:.1}" height="{h:.1}" fill="url(#bg-grid)"/>"#
+    );
+    if theme.grid_pattern == GridPattern::BlueprintLines {
+        let b = theme.card_border.with_alpha(90).to_css();
+        let _ = writeln!(
+            s,
+            r#"  <rect x="10" y="10" width="{:.1}" height="{:.1}" rx="3" stroke="{b}" stroke-width="1" stroke-dasharray="6 4"/>"#,
+            w - 20.0,
+            h - 20.0
+        );
+    }
+}
+
+fn write_title_header(s: &mut String, scene: &LayoutScene, w: f64, theme: &Theme) {
+    let Some(ref title) = scene.title else {
+        return;
+    };
+    let _ = writeln!(s, r#"  <g id="header">"#);
+    // Crisp accent pill indicator on left of title
+    let _ = writeln!(
+        s,
+        r#"    <rect x="34" y="24" width="4" height="{:.1}" rx="2" fill="{}"/>"#,
+        if scene.subtitle.is_some() { 38.0 } else { 22.0 },
+        theme.primary.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <text x="48" y="42" font-family="{}" font-size="19" font-weight="700" letter-spacing="-0.02em" fill="{}">{}</text>"#,
+        theme.font_sans,
+        theme.text_primary.to_hex(),
+        xml_esc(title)
+    );
+    if let Some(ref sub) = scene.subtitle {
+        let _ = writeln!(
+            s,
+            r#"    <text x="48" y="61" font-family="{}" font-size="12" font-weight="400" fill="{}">{}</text>"#,
+            theme.font_sans,
+            theme.text_secondary.to_hex(),
+            xml_esc(sub)
+        );
+    }
+    let div_y = if scene.subtitle.is_some() { 76.0 } else { 58.0 };
+    let _ = writeln!(
+        s,
+        r#"    <line x1="34" y1="{div_y:.1}" x2="{:.1}" y2="{div_y:.1}" stroke="{}" stroke-width="1" opacity="0.6"/>"#,
+        w - 34.0,
+        theme.divider.to_hex()
+    );
+    let _ = writeln!(s, "  </g>");
+}
+
+fn write_group(s: &mut String, g: &LayoutGroup, theme: &Theme) {
+    let pal = theme.resolve_tone(g.tone);
+    // Subtly adjust surface contrast with nesting depth so multi-level clusters read cleanly
+    let shift = ((g.depth as f64) * 0.055).min(0.22);
+    let bg = if theme.is_dark {
+        pal.group_bg.lerp(Color::hex(0xFFFFFF), shift * 0.45)
+    } else {
+        pal.group_bg.lerp(Color::hex(0x0F172A), shift * 0.25)
+    };
+    let r = (theme.group_radius - (g.depth as f64) * 2.0).max(8.0);
+    let dash = if g.dashed || g.depth > 0 {
+        r#" stroke-dasharray="6 4""#
+    } else {
+        ""
+    };
+
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{r:.1}" fill="{}" fill-opacity="{:.2}" stroke="{}" stroke-width="1.3"{dash}/>"#,
+        g.rect.x,
+        g.rect.y,
+        g.rect.w,
+        g.rect.h,
+        bg.to_hex(),
+        if theme.is_dark { 0.72 } else { 0.68 },
+        pal.group_border.to_hex()
+    );
+
+    // Header pill badge
+    let hx = g.rect.x + 14.0;
+    let hy = g.rect.y + 12.0;
+    let mut tx = hx;
+    if let Some(ref ic) = g.icon
+        && let Some(ops) = resolve_icon(ic)
+    {
+        write_icon(s, ops, tx, hy + 1.0, 16.0, pal.accent, 1.8);
+        tx += 22.0;
+    }
+    let _ = writeln!(
+        s,
+        r#"    <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="12.5" font-weight="650" fill="{}">{}</text>"#,
+        hy + 13.5,
+        theme.font_sans,
+        theme.text_primary.to_hex(),
+        xml_esc(&g.label)
+    );
+    if let Some(ref sub) = g.subtitle {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="10.5" fill="{}">{}</text>"#,
+            hy + 28.0,
+            theme.font_sans,
+            theme.text_muted.to_hex(),
+            xml_esc(sub)
+        );
+    }
+    if let Some(ref badge) = g.badge {
+        let bw = (badge.chars().count() as f64 * 6.5 + 16.0).max(40.0);
+        let bx = g.rect.right() - bw - 14.0;
+        let by = g.rect.y + 10.0;
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{bx:.1}" y="{by:.1}" width="{bw:.1}" height="19" rx="9.5" fill="{}"/>"#,
+            pal.badge_bg.to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="9.5" font-weight="600" fill="{}">{}</text>"#,
+            bx + bw * 0.5,
+            by + 13.0,
+            theme.font_mono,
+            pal.badge_text.to_hex(),
+            xml_esc(badge)
+        );
+    }
+}
+
+fn write_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
+    let pal = theme.resolve_tone(n.tone);
+    let stroke = n
+        .custom_stroke
+        .as_deref()
+        .and_then(Color::parse_hex)
+        .unwrap_or(pal.border);
+    let fill_attr = if let Some(ref cf) = n.custom_fill {
+        if let Some(c) = Color::parse_hex(cf) {
+            c.to_hex()
+        } else {
+            format!("url(#grad-{})", tone_key(n.tone))
+        }
+    } else {
+        format!("url(#grad-{})", tone_key(n.tone))
+    };
+
+    let r = n.rect;
+    match n.shape {
+        NodeShape::Initial => {
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" stroke="{}" stroke-width="2" filter="url(#card-shadow)"/>"#,
+                r.cx(),
+                r.cy(),
+                r.w * 0.45,
+                theme.primary.to_hex(),
+                theme.text_primary.to_hex()
+            );
+            return;
+        }
+        NodeShape::Final => {
+            let rad = r.w * 0.46;
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{rad:.1}" fill="{}" stroke="{}" stroke-width="2.2"/>"#,
+                r.cx(),
+                r.cy(),
+                theme.card_top.to_hex(),
+                theme.primary.to_hex()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}"/>"#,
+                r.cx(),
+                r.cy(),
+                rad * 0.52,
+                theme.primary.to_hex()
+            );
+            return;
+        }
+        NodeShape::Table => {
+            write_table_node(s, n, theme);
+            return;
+        }
+        NodeShape::Diamond => {
+            let pts = format!(
+                "{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}",
+                r.cx(),
+                r.y,
+                r.right(),
+                r.cy(),
+                r.cx(),
+                r.bottom(),
+                r.x,
+                r.cy()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <polygon points="{pts}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" stroke-linejoin="round" filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Hexagon => {
+            let dx = 16.0_f64.min(r.w * 0.16);
+            let pts = format!(
+                "{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}",
+                r.x + dx,
+                r.y,
+                r.right() - dx,
+                r.y,
+                r.right(),
+                r.cy(),
+                r.right() - dx,
+                r.bottom(),
+                r.x + dx,
+                r.bottom(),
+                r.x,
+                r.cy()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <polygon points="{pts}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" stroke-linejoin="round" filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Queue => {
+            let sk = 14.0;
+            let pts = format!(
+                "{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}",
+                r.x + sk,
+                r.y,
+                r.right(),
+                r.y,
+                r.right() - sk,
+                r.bottom(),
+                r.x,
+                r.bottom()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <polygon points="{pts}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" stroke-linejoin="round" filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Cylinder => {
+            let ry = 10.0_f64.min(r.h * 0.16);
+            let rx = r.w * 0.5;
+            let top_y = r.y + ry;
+            let bot_y = r.bottom() - ry;
+            let d = format!(
+                "M {:.1} {:.1} L {:.1} {:.1} A {rx:.1} {ry:.1} 0 0 0 {:.1} {:.1} L {:.1} {:.1} Z",
+                r.x, top_y, r.x, bot_y, r.right(), bot_y, r.right(), top_y
+            );
+            let _ = writeln!(
+                s,
+                r#"    <path d="{d}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <ellipse cx="{:.1}" cy="{top_y:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="{}" stroke="{}" stroke-width="1.5"/>"#,
+                r.cx(),
+                pal.fill_top.lerp(pal.accent, 0.12).to_hex(),
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Circle => {
+            let rad = r.w.min(r.h) * 0.5;
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+                r.cx(),
+                r.cy(),
+                stroke.to_hex()
+            );
+        }
+        NodeShape::DoubleCircle => {
+            let rad = r.w.min(r.h) * 0.5;
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+                r.cx(),
+                r.cy(),
+                stroke.to_hex()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="none" stroke="{}" stroke-width="1.2" opacity="0.75"/>"#,
+                r.cx(),
+                r.cy(),
+                rad - 5.0,
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Cloud => {
+            let rad = (r.h * 0.42).min(24.0);
+            let _ = writeln!(
+                s,
+                r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" stroke-dasharray="5 3" filter="url(#card-shadow)"/>"#,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Pill => {
+            let rad = r.h * 0.5;
+            let _ = writeln!(
+                s,
+                r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Note => {
+            let fold = 12.0;
+            let d = format!(
+                "M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} Z",
+                r.x,
+                r.y,
+                r.right() - fold,
+                r.y,
+                r.right(),
+                r.y + fold,
+                r.right(),
+                r.bottom(),
+                r.x,
+                r.bottom()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <path d="{d}" fill="{fill_attr}" stroke="{}" stroke-width="1.4" stroke-linejoin="round" filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {:.1} {:.1} V {:.1} H {:.1}" stroke="{}" stroke-width="1.2"/>"#,
+                r.right() - fold,
+                r.y,
+                r.y + fold,
+                r.right(),
+                stroke.to_hex()
+            );
+        }
+        NodeShape::Document => {
+            let wave = 8.0;
+            let d = format!(
+                "M {:.1} {:.1} H {:.1} V {:.1} Q {:.1} {:.1} {:.1} {:.1} T {:.1} {:.1} Z",
+                r.x,
+                r.y,
+                r.right(),
+                r.bottom() - wave,
+                r.x + r.w * 0.75,
+                r.bottom() + wave,
+                r.cx(),
+                r.bottom() - wave,
+                r.x,
+                r.bottom() - wave * 0.4
+            );
+            let _ = writeln!(
+                s,
+                r#"    <path d="{d}" fill="{fill_attr}" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+        }
+        _ => {
+            let rad = if n.shape == NodeShape::Rect {
+                4.0
+            } else {
+                theme.card_radius
+            };
+            let _ = writeln!(
+                s,
+                r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{fill_attr}" stroke="{}" stroke-width="1.4" filter="url(#card-shadow)"/>"#,
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                stroke.to_hex()
+            );
+            // Crisp left semantic accent pill strip for Card / Rounded with non-neutral tone
+            if n.tone != Tone::Neutral && matches!(n.shape, NodeShape::Card | NodeShape::Rounded) {
+                let _ = writeln!(
+                    s,
+                    r#"    <rect x="{:.1}" y="{:.1}" width="3.5" height="{:.1}" rx="1.75" fill="{}"/>"#,
+                    r.x + 1.5,
+                    r.y + 8.0,
+                    (r.h - 16.0).max(12.0),
+                    pal.accent.to_hex()
+                );
+            }
+        }
+    }
+
+    // Node interior content (icon chip + title + badge + subtitle)
+    write_node_content(s, n, theme);
+}
+
+fn write_node_content(s: &mut String, n: &LayoutNode, theme: &Theme) {
+    let pal = theme.resolve_tone(n.tone);
+    let r = n.rect;
+    let cy_offset = if n.shape == NodeShape::Cylinder { 6.0 } else { 0.0 };
+
+    let title_h = (n.label_lines.len().max(1) as f64) * 17.5;
+    let sub_h = if n.subtitle_lines.is_empty() {
+        0.0
+    } else {
+        4.0 + (n.subtitle_lines.len() as f64) * 14.5
+    };
+    let total_text_h = title_h + sub_h;
+    let text_top = r.cy() + cy_offset - total_text_h * 0.5;
+
+    let centered_shape = matches!(
+        n.shape,
+        NodeShape::Diamond | NodeShape::Circle | NodeShape::DoubleCircle | NodeShape::Pill
+    );
+
+    if let Some(ref ic) = n.icon
+        && let Some(ops) = resolve_icon(ic)
+        && !centered_shape
+    {
+        let chip_size = 28.0;
+        let chip_x = r.x + 14.0;
+        let chip_y = r.cy() + cy_offset - chip_size * 0.5;
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{chip_x:.1}" y="{chip_y:.1}" width="{chip_size:.1}" height="{chip_size:.1}" rx="7.5" fill="{}"/>"#,
+            pal.badge_bg.to_hex()
+        );
+        write_icon(s, ops, chip_x + 5.0, chip_y + 5.0, 18.0, pal.accent, 1.75);
+
+        let tx = chip_x + chip_size + 11.0;
+        for (i, line) in n.label_lines.iter().enumerate() {
+            let ty = text_top + 13.0 + (i as f64) * 17.5;
+            let _ = writeln!(
+                s,
+                r#"    <text x="{tx:.1}" y="{ty:.1}" font-family="{}" font-size="13" font-weight="600" fill="{}">{}</text>"#,
+                theme.font_sans,
+                theme.text_primary.to_hex(),
+                xml_esc(line)
+            );
+        }
+        for (i, line) in n.subtitle_lines.iter().enumerate() {
+            let ty = text_top + title_h + 13.0 + (i as f64) * 14.5;
+            let _ = writeln!(
+                s,
+                r#"    <text x="{tx:.1}" y="{ty:.1}" font-family="{}" font-size="10.8" fill="{}">{}</text>"#,
+                theme.font_sans,
+                theme.text_secondary.to_hex(),
+                xml_esc(line)
+            );
+        }
+    } else {
+        let tx = r.cx();
+        for (i, line) in n.label_lines.iter().enumerate() {
+            let ty = text_top + 13.0 + (i as f64) * 17.5;
+            let _ = writeln!(
+                s,
+                r#"    <text x="{tx:.1}" y="{ty:.1}" text-anchor="middle" font-family="{}" font-size="13" font-weight="600" fill="{}">{}</text>"#,
+                theme.font_sans,
+                theme.text_primary.to_hex(),
+                xml_esc(line)
+            );
+        }
+        for (i, line) in n.subtitle_lines.iter().enumerate() {
+            let ty = text_top + title_h + 13.0 + (i as f64) * 14.5;
+            let _ = writeln!(
+                s,
+                r#"    <text x="{tx:.1}" y="{ty:.1}" text-anchor="middle" font-family="{}" font-size="10.8" fill="{}">{}</text>"#,
+                theme.font_sans,
+                theme.text_secondary.to_hex(),
+                xml_esc(line)
+            );
+        }
+    }
+
+    // Optional top-right monospace micro-badge
+    if let Some(ref badge) = n.badge
+        && !centered_shape
+    {
+        let bw = (badge.chars().count() as f64 * 6.0 + 14.0).max(32.0);
+        let bx = r.right() - bw - 10.0;
+        let by = r.y + 9.0 + cy_offset;
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{bx:.1}" y="{by:.1}" width="{bw:.1}" height="17" rx="8.5" fill="{}"/>"#,
+            pal.badge_bg.to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="9" font-weight="600" fill="{}">{}</text>"#,
+            bx + bw * 0.5,
+            by + 11.8,
+            theme.font_mono,
+            pal.badge_text.to_hex(),
+            xml_esc(badge)
+        );
+    }
+}
+
+fn write_table_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
+    let pal = theme.resolve_tone(n.tone);
+    let r = n.rect;
+    let rad = theme.card_radius;
+    let header_h = if n.subtitle.is_some() { 46.0 } else { 38.0 };
+    let clip_id = format!("clip-tbl-{}", sanitize_id(&n.id));
+
+    let _ = writeln!(
+        s,
+        r#"    <clipPath id="{clip_id}"><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}"/></clipPath>"#,
+        r.x, r.y, r.w, r.h
+    );
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="{}" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        theme.card_bottom.to_hex(),
+        pal.border.to_hex()
+    );
+    let _ = writeln!(s, r#"    <g clip-path="url(#{clip_id})">"#);
+    // Header band
+    let header_bg = theme.table_header_bg.lerp(pal.accent, if theme.is_dark { 0.16 } else { 0.08 });
+    let _ = writeln!(
+        s,
+        r#"      <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{header_h:.1}" fill="{}"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        header_bg.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"      <rect x="{:.1}" y="{:.1}" width="{:.1}" height="3" fill="{}"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        pal.accent.to_hex()
+    );
+
+    let mut tx = r.x + 12.0;
+    if let Some(ref ic) = n.icon
+        && let Some(ops) = resolve_icon(ic)
+    {
+        write_icon(s, ops, tx, r.y + 11.0, 16.0, pal.accent, 1.8);
+        tx += 22.0;
+    }
+    let _ = writeln!(
+        s,
+        r#"      <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="13" font-weight="700" fill="{}">{}</text>"#,
+        r.y + 24.0,
+        theme.font_sans,
+        theme.text_primary.to_hex(),
+        xml_esc(&n.label)
+    );
+    if let Some(ref sub) = n.subtitle {
+        let _ = writeln!(
+            s,
+            r#"      <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="10" fill="{}">{}</text>"#,
+            r.y + 39.0,
+            theme.font_mono,
+            theme.text_muted.to_hex(),
+            xml_esc(sub)
+        );
+    }
+
+    let _ = writeln!(
+        s,
+        r#"      <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1"/>"#,
+        r.x,
+        r.y + header_h,
+        r.right(),
+        r.y + header_h,
+        theme.divider.to_hex()
+    );
+
+    let row_h = 25.0;
+    for (idx, f) in n.fields.iter().enumerate() {
+        let ry = r.y + header_h + (idx as f64) * row_h;
+        if idx % 2 == 1 {
+            let _ = writeln!(
+                s,
+                r#"      <rect x="{:.1}" y="{ry:.1}" width="{:.1}" height="{row_h:.1}" fill="{}"/>"#,
+                r.x,
+                r.w,
+                theme.table_row_alt.to_hex()
+            );
+        }
+        let mut cx = r.x + 12.0;
+        if f.pk {
+            write_micro_badge(s, cx, ry + 5.0, "PK", theme.warning, theme);
+            cx += 26.0;
+        }
+        if f.fk {
+            write_micro_badge(s, cx, ry + 5.0, "FK", theme.info, theme);
+            cx += 26.0;
+        }
+        if f.uk {
+            write_micro_badge(s, cx, ry + 5.0, "UK", theme.success, theme);
+            cx += 26.0;
+        }
+        if f.pk || f.fk || f.uk {
+            cx += 4.0;
+        }
+        let _ = writeln!(
+            s,
+            r#"      <text x="{cx:.1}" y="{:.1}" font-family="{}" font-size="11.5" font-weight="{}" fill="{}">{}</text>"#,
+            ry + 16.5,
+            theme.font_sans,
+            if f.pk { "600" } else { "400" },
+            theme.text_primary.to_hex(),
+            xml_esc(&f.name)
+        );
+        let ty_str = if f.nullable {
+            format!("{}?", f.ty)
+        } else {
+            f.ty.clone()
+        };
+        let _ = writeln!(
+            s,
+            r#"      <text x="{:.1}" y="{:.1}" text-anchor="end" font-family="{}" font-size="10.5" fill="{}">{}</text>"#,
+            r.right() - 12.0,
+            ry + 16.5,
+            theme.font_mono,
+            theme.text_muted.to_hex(),
+            xml_esc(&ty_str)
+        );
+    }
+    let _ = writeln!(s, "    </g>");
+    // Crisp outer border over clip
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{rad:.1}" fill="none" stroke="{}" stroke-width="1.5"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        pal.border.to_hex()
+    );
+}
+
+fn write_micro_badge(s: &mut String, x: f64, y: f64, text: &str, color: Color, theme: &Theme) {
+    let bg = theme.card_top.lerp(color, if theme.is_dark { 0.25 } else { 0.14 });
+    let fg = if theme.is_dark {
+        color.lerp(Color::hex(0xFFFFFF), 0.25)
+    } else {
+        color.lerp(Color::hex(0x000000), 0.18)
+    };
+    let _ = writeln!(
+        s,
+        r#"      <rect x="{x:.1}" y="{y:.1}" width="22" height="15" rx="4" fill="{}"/>"#,
+        bg.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"      <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="8.5" font-weight="700" fill="{}">{text}</text>"#,
+        x + 11.0,
+        y + 10.6,
+        theme.font_mono,
+        fg.to_hex()
+    );
+}
+
+fn write_edge_path(s: &mut String, e: &LayoutEdge, theme: &Theme) {
+    if e.points.len() < 2 {
+        return;
+    }
+    let color = theme.edge_color(e.tone);
+    let sw = match e.style {
+        EdgeStyle::Thick => 2.5,
+        _ => 1.65,
+    };
+    let dash = match e.style {
+        EdgeStyle::Dashed => r#" stroke-dasharray="6 4""#,
+        EdgeStyle::Dotted => r#" stroke-dasharray="2 4""#,
+        _ => "",
+    };
+
+    let d = build_rounded_svg_path(&e.points, e.corner_radius);
+    let _ = writeln!(
+        s,
+        r#"    <path d="{d}" stroke="{}" stroke-width="{sw:.2}" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+        color.to_hex()
+    );
+
+    // Draw end & start arrowheads/markers directly at exact endpoint tangent
+    let n = e.points.len();
+    if e.end_arrow != ArrowKind::None {
+        write_arrow_marker(s, e.points[n - 2], e.points[n - 1], e.end_arrow, color, theme);
+    }
+    if e.start_arrow != ArrowKind::None {
+        write_arrow_marker(s, e.points[1], e.points[0], e.start_arrow, color, theme);
+    }
+}
+
+/// Build an SVG path string with smooth quadratic Bezier corner fillets.
+pub fn build_rounded_svg_path(pts: &[Point], radius: f64) -> String {
+    if pts.len() < 2 {
+        return String::new();
+    }
+    let mut d = format!("M {:.1} {:.1}", pts[0].x, pts[0].y);
+    if pts.len() == 2 || radius <= 0.1 {
+        for p in &pts[1..] {
+            let _ = write!(d, " L {:.1} {:.1}", p.x, p.y);
+        }
+        return d;
+    }
+
+    for i in 1..pts.len() - 1 {
+        let prev = pts[i - 1];
+        let curr = pts[i];
+        let next = pts[i + 1];
+        let len1 = prev.dist(curr);
+        let len2 = curr.dist(next);
+        if len1 < 1.0 || len2 < 1.0 {
+            let _ = write!(d, " L {:.1} {:.1}", curr.x, curr.y);
+            continue;
+        }
+        let r = radius.min(len1 * 0.45).min(len2 * 0.45);
+        let p_in = Point::new(
+            curr.x + (prev.x - curr.x) * (r / len1),
+            curr.y + (prev.y - curr.y) * (r / len1),
+        );
+        let p_out = Point::new(
+            curr.x + (next.x - curr.x) * (r / len2),
+            curr.y + (next.y - curr.y) * (r / len2),
+        );
+        let _ = write!(
+            d,
+            " L {:.1} {:.1} Q {:.1} {:.1} {:.1} {:.1}",
+            p_in.x, p_in.y, curr.x, curr.y, p_out.x, p_out.y
+        );
+    }
+    let last = pts[pts.len() - 1];
+    let _ = write!(d, " L {:.1} {:.1}", last.x, last.y);
+    d
+}
+
+fn write_arrow_marker(
+    s: &mut String,
+    prev: Point,
+    tip: Point,
+    kind: ArrowKind,
+    color: Color,
+    theme: &Theme,
+) {
+    let dx = tip.x - prev.x;
+    let dy = tip.y - prev.y;
+    let len = (dx * dx + dy * dy).sqrt().max(0.001);
+    let ux = dx / len;
+    let uy = dy / len;
+    let px = -uy;
+    let py = ux;
+    let hex = color.to_hex();
+
+    match kind {
+        ArrowKind::None => {}
+        ArrowKind::Filled => {
+            let l = 9.5;
+            let w = 4.5;
+            let bx = tip.x - ux * l;
+            let by = tip.y - uy * l;
+            let notch_x = tip.x - ux * (l * 0.78);
+            let notch_y = tip.y - uy * (l * 0.78);
+            let _ = writeln!(
+                s,
+                r#"    <polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{hex}"/>"#,
+                tip.x,
+                tip.y,
+                bx + px * w,
+                by + py * w,
+                notch_x,
+                notch_y,
+                bx - px * w,
+                by - py * w
+            );
+        }
+        ArrowKind::Open => {
+            let l = 9.0;
+            let w = 4.8;
+            let bx = tip.x - ux * l;
+            let by = tip.y - uy * l;
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"#,
+                bx + px * w,
+                by + py * w,
+                tip.x,
+                tip.y,
+                bx - px * w,
+                by - py * w
+            );
+        }
+        ArrowKind::Cross => {
+            let c = Point::new(tip.x - ux * 6.0, tip.y - uy * 6.0);
+            let r = 4.5;
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}" stroke="{hex}" stroke-width="1.8" stroke-linecap="round"/>"#,
+                c.x - r,
+                c.y - r,
+                c.x + r,
+                c.y + r,
+                c.x + r,
+                c.y - r,
+                c.x - r,
+                c.y + r
+            );
+        }
+        ArrowKind::Circle => {
+            let c = Point::new(tip.x - ux * 5.0, tip.y - uy * 5.0);
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="4.2" fill="{}" stroke="{hex}" stroke-width="1.7"/>"#,
+                c.x,
+                c.y,
+                theme.bg.to_hex()
+            );
+        }
+        ArrowKind::CrowOne => {
+            for &dist in &[5.0, 9.5] {
+                let cx = tip.x - ux * dist;
+                let cy = tip.y - uy * dist;
+                let _ = writeln!(
+                    s,
+                    r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{hex}" stroke-width="1.7"/>"#,
+                    cx + px * 5.5,
+                    cy + py * 5.5,
+                    cx - px * 5.5,
+                    cy - py * 5.5
+                );
+            }
+        }
+        ArrowKind::CrowZeroOne => {
+            let cx = tip.x - ux * 5.5;
+            let cy = tip.y - uy * 5.5;
+            let _ = writeln!(
+                s,
+                r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{hex}" stroke-width="1.7"/>"#,
+                cx + px * 5.5,
+                cy + py * 5.5,
+                cx - px * 5.5,
+                cy - py * 5.5
+            );
+            let ox = tip.x - ux * 12.5;
+            let oy = tip.y - uy * 12.5;
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{ox:.1}" cy="{oy:.1}" r="3.8" fill="{}" stroke="{hex}" stroke-width="1.6"/>"#,
+                theme.bg.to_hex()
+            );
+        }
+        ArrowKind::CrowMany => {
+            let bx = tip.x - ux * 11.0;
+            let by = tip.y - uy * 11.0;
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {:.1} {:.1} L {bx:.1} {by:.1} L {:.1} {:.1}" stroke="{hex}" stroke-width="1.7" stroke-linecap="round"/>"#,
+                tip.x + px * 6.0,
+                tip.y + py * 6.0,
+                tip.x - px * 6.0,
+                tip.y - py * 6.0
+            );
+            let _ = writeln!(
+                s,
+                r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{hex}" stroke-width="1.7"/>"#,
+                bx + px * 5.5,
+                by + py * 5.5,
+                bx - px * 5.5,
+                by - py * 5.5
+            );
+        }
+        ArrowKind::CrowZeroMany => {
+            let bx = tip.x - ux * 11.0;
+            let by = tip.y - uy * 11.0;
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {:.1} {:.1} L {bx:.1} {by:.1} L {:.1} {:.1}" stroke="{hex}" stroke-width="1.7" stroke-linecap="round"/>"#,
+                tip.x + px * 6.0,
+                tip.y + py * 6.0,
+                tip.x - px * 6.0,
+                tip.y - py * 6.0
+            );
+            let ox = tip.x - ux * 15.5;
+            let oy = tip.y - uy * 15.5;
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{ox:.1}" cy="{oy:.1}" r="3.8" fill="{}" stroke="{hex}" stroke-width="1.6"/>"#,
+                theme.bg.to_hex()
+            );
+        }
+    }
+}
+
+fn write_edge_label(s: &mut String, e: &LayoutEdge, r: Rect, theme: &Theme) {
+    let border = if e.tone == Tone::Neutral {
+        theme.edge_label_border
+    } else {
+        theme.tone_color(e.tone).with_alpha(175)
+    };
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="6" fill="{}" stroke="{}" stroke-width="1"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        theme.edge_label_bg.to_hex(),
+        border.to_css()
+    );
+    let line_h = 14.5;
+    let total_h = (e.label_lines.len().max(1) as f64) * line_h;
+    let top_y = r.cy() - total_h * 0.5 + 11.0;
+    for (i, line) in e.label_lines.iter().enumerate() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" font-weight="500" fill="{}">{}</text>"#,
+            r.cx(),
+            top_y + (i as f64) * line_h,
+            theme.font_sans,
+            theme.edge_label_text.to_hex(),
+            xml_esc(line)
+        );
+    }
+}
+
+fn write_lifeline_stem(s: &mut String, l: &LayoutLifeline, theme: &Theme) {
+    let _ = writeln!(
+        s,
+        r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"/>"#,
+        l.x,
+        l.line_y_start,
+        l.x,
+        l.line_y_end,
+        theme.edge_stroke.to_hex()
+    );
+}
+
+fn write_participant_box(
+    s: &mut String,
+    l: &LayoutLifeline,
+    r: Rect,
+    compact: bool,
+    theme: &Theme,
+) {
+    let pal = theme.resolve_tone(l.tone);
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{:.1}" fill="url(#grad-{})" stroke="{}" stroke-width="1.5" filter="url(#card-shadow)"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        theme.card_radius,
+        tone_key(l.tone),
+        pal.border.to_hex()
+    );
+    // Top accent cap on participant header
+    if !compact {
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="3" rx="1.5" fill="{}"/>"#,
+            r.x + 12.0,
+            r.y + 1.0,
+            (r.w - 24.0).max(16.0),
+            pal.accent.to_hex()
+        );
+    }
+
+    let has_sub = !compact && l.subtitle.is_some();
+    if !compact
+        && let Some(ref ic) = l.icon
+        && let Some(ops) = resolve_icon(ic)
+    {
+        let chip = 24.0;
+        let cx = r.x + 12.0;
+        let cy = r.cy() - chip * 0.5;
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{cx:.1}" y="{cy:.1}" width="{chip:.1}" height="{chip:.1}" rx="6.5" fill="{}"/>"#,
+            pal.badge_bg.to_hex()
+        );
+        write_icon(s, ops, cx + 4.0, cy + 4.0, 16.0, pal.accent, 1.8);
+        let tx = cx + chip + 9.0;
+        let ty = if has_sub { r.cy() - 2.0 } else { r.cy() + 4.5 };
+        let _ = writeln!(
+            s,
+            r#"    <text x="{tx:.1}" y="{ty:.1}" font-family="{}" font-size="12.5" font-weight="650" fill="{}">{}</text>"#,
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(&l.label)
+        );
+        if let Some(ref sub) = l.subtitle {
+            let _ = writeln!(
+                s,
+                r#"    <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="10" fill="{}">{}</text>"#,
+                r.cy() + 13.0,
+                theme.font_sans,
+                theme.text_secondary.to_hex(),
+                xml_esc(sub)
+            );
+        }
+    } else {
+        let ty = if has_sub { r.cy() - 2.0 } else { r.cy() + 4.5 };
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{ty:.1}" text-anchor="middle" font-family="{}" font-size="12.5" font-weight="650" fill="{}">{}</text>"#,
+            r.cx(),
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(&l.label)
+        );
+        if has_sub && let Some(ref sub) = l.subtitle {
+            let _ = writeln!(
+                s,
+                r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="10" fill="{}">{}</text>"#,
+                r.cx(),
+                r.cy() + 13.0,
+                theme.font_sans,
+                theme.text_secondary.to_hex(),
+                xml_esc(sub)
+            );
+        }
+    }
+}
+
+fn write_activation(s: &mut String, a: &LayoutActivation, theme: &Theme) {
+    let pal = theme.resolve_tone(if a.tone == Tone::Neutral {
+        Tone::Primary
+    } else {
+        a.tone
+    });
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="3.5" fill="{}" stroke="{}" stroke-width="1.3"/>"#,
+        a.rect.x,
+        a.rect.y,
+        a.rect.w,
+        a.rect.h,
+        pal.badge_bg.to_hex(),
+        pal.accent.to_hex()
+    );
+}
+
+fn write_seq_block(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
+    let tone = match b.kind {
+        rulen_ast::SeqBlockKind::Alt => Tone::Primary,
+        rulen_ast::SeqBlockKind::Loop => Tone::Accent,
+        rulen_ast::SeqBlockKind::Par => Tone::Success,
+        rulen_ast::SeqBlockKind::Opt => Tone::Info,
+        rulen_ast::SeqBlockKind::Critical => Tone::Danger,
+        rulen_ast::SeqBlockKind::Break => Tone::Warning,
+    };
+    let pal = theme.resolve_tone(tone);
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="10" fill="{}" fill-opacity="0.45" stroke="{}" stroke-width="1.3" stroke-dasharray="5 3"/>"#,
+        b.rect.x,
+        b.rect.y,
+        b.rect.w,
+        b.rect.h,
+        pal.group_bg.to_hex(),
+        pal.group_border.to_hex()
+    );
+    // Crisp corner tag pill
+    let t = b.tab_rect;
+    let _ = writeln!(
+        s,
+        r#"    <path d="M {:.1} {:.1} H {:.1} L {:.1} {:.1} L {:.1} {:.1} H {:.1} Z" fill="{}"/>"#,
+        t.x,
+        t.y,
+        t.right(),
+        t.right(),
+        t.bottom() - 6.0,
+        t.right() - 6.0,
+        t.bottom(),
+        t.x,
+        pal.accent.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="9.5" font-weight="700" fill="{}">{}</text>"#,
+        t.cx() - 1.5,
+        t.y + 14.5,
+        theme.font_mono,
+        if theme.is_dark { "#0B0E14" } else { "#FFFFFF" },
+        b.kind.tag()
+    );
+    if !b.label.is_empty() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="11.5" font-weight="600" fill="{}">[{}]</text>"#,
+            t.right() + 10.0,
+            t.y + 15.0,
+            theme.font_sans,
+            theme.text_secondary.to_hex(),
+            xml_esc(&b.label)
+        );
+    }
+    for (dy, dlbl) in &b.dividers {
+        let _ = writeln!(
+            s,
+            r#"    <line x1="{:.1}" y1="{dy:.1}" x2="{:.1}" y2="{dy:.1}" stroke="{}" stroke-width="1.2" stroke-dasharray="4 4"/>"#,
+            b.rect.x,
+            b.rect.right(),
+            pal.group_border.to_hex()
+        );
+        if !dlbl.is_empty() {
+            let _ = writeln!(
+                s,
+                r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="11" font-weight="600" fill="{}">else [{}]</text>"#,
+                b.rect.x + 12.0,
+                dy + 15.5,
+                theme.font_sans,
+                pal.badge_text.to_hex(),
+                xml_esc(dlbl)
+            );
+        }
+    }
+}
+
+fn write_seq_note(s: &mut String, note: &LayoutNote, theme: &Theme) {
+    let pal = theme.resolve_tone(note.tone);
+    let r = note.rect;
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="8" fill="{}" stroke="{}" stroke-width="1.2" filter="url(#card-shadow)"/>"#,
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        pal.fill_top.to_hex(),
+        pal.border.to_hex()
+    );
+    let line_h = 15.5;
+    let total_h = (note.lines.len().max(1) as f64) * line_h;
+    let top_y = r.cy() - total_h * 0.5 + 11.5;
+    for (i, line) in note.lines.iter().enumerate() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" fill="{}">{}</text>"#,
+            r.cx(),
+            top_y + (i as f64) * line_h,
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(line)
+        );
+    }
+}
+
+fn write_icon(
+    s: &mut String,
+    ops: &[IconOp],
+    x: f64,
+    y: f64,
+    size: f64,
+    color: Color,
+    stroke_w: f64,
+) {
+    let scale = size / 24.0;
+    let hex = color.to_hex();
+    let _ = writeln!(
+        s,
+        r#"    <g transform="translate({x:.1},{y:.1}) scale({scale:.4})" stroke="{hex}" stroke-width="{stroke_w:.2}" stroke-linecap="round" stroke-linejoin="round">"#
+    );
+    for op in ops {
+        match *op {
+            IconOp::Line(x1, y1, x2, y2) => {
+                let _ = writeln!(s, r#"      <line x1="{x1:.1}" y1="{y1:.1}" x2="{x2:.1}" y2="{y2:.1}"/>"#);
+            }
+            IconOp::Rect {
+                x,
+                y,
+                w,
+                h,
+                r,
+                fill,
+            } => {
+                let f = if fill { hex.as_str() } else { "none" };
+                let _ = writeln!(
+                    s,
+                    r#"      <rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="{r:.1}" fill="{f}"/>"#
+                );
+            }
+            IconOp::Circle { cx, cy, r, fill } => {
+                let f = if fill { hex.as_str() } else { "none" };
+                let sw_attr = if fill { r#" stroke="none""# } else { "" };
+                let _ = writeln!(
+                    s,
+                    r#"      <circle cx="{cx:.1}" cy="{cy:.1}" r="{r:.1}" fill="{f}"{sw_attr}/>"#
+                );
+            }
+            IconOp::Ellipse { cx, cy, rx, ry } => {
+                let _ = writeln!(
+                    s,
+                    r#"      <ellipse cx="{cx:.1}" cy="{cy:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="none"/>"#
+                );
+            }
+            IconOp::Polyline(pts, closed) => {
+                let p_str: String = pts
+                    .iter()
+                    .map(|(px, py)| format!("{px:.1},{py:.1}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if closed {
+                    let _ = writeln!(s, r#"      <polygon points="{p_str}" fill="none"/>"#);
+                } else {
+                    let _ = writeln!(s, r#"      <polyline points="{p_str}" fill="none"/>"#);
+                }
+            }
+        }
+    }
+    let _ = writeln!(s, "    </g>");
+}
+
+fn tone_key(tone: Tone) -> &'static str {
+    match tone {
+        Tone::Neutral => "neutral",
+        Tone::Primary => "primary",
+        Tone::Accent => "accent",
+        Tone::Success => "success",
+        Tone::Warning => "warning",
+        Tone::Danger => "danger",
+        Tone::Info => "info",
+        Tone::Muted => "muted",
+    }
+}
+
+fn sanitize_id(s: &str) -> String {
+    s.chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect()
+}
+
+fn xml_esc(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
