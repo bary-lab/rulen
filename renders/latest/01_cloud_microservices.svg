@@ -57,7 +57,7 @@
     <polygon points="769.1,244.0 764.6,234.5 769.1,236.6 773.6,234.5" fill="#64748B"/>
     <path d="M 769.1 310.0 L 769.1 350.0 Q 769.1 360.0 779.1 360.0 L 796.9 360.0 Q 806.9 360.0 806.9 370.0 L 806.9 410.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="806.9,410.0 802.4,400.5 806.9,402.6 811.4,400.5" fill="#64748B"/>
-    <path d="M 881.0 476.0 L 881.0 511.0 Q 881.0 521.0 891.0 521.0 L 939.9 521.0 Q 949.9 521.0 949.9 531.0 L 949.9 664.0 Q 949.9 674.0 959.9 674.0 L 1410.2 674.0 Q 1420.2 674.0 1420.2 684.0 L 1420.2 716.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 881.0 476.0 L 881.0 522.0 Q 881.0 532.0 891.0 532.0 L 937.9 532.0 Q 947.9 532.0 947.9 542.0 L 947.9 663.0 Q 947.9 673.0 957.9 673.0 L 1410.2 673.0 Q 1420.2 673.0 1420.2 683.0 L 1420.2 716.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="1420.2,716.0 1415.8,706.5 1420.2,708.6 1424.8,706.5" fill="#64748B"/>
     <path d="M 806.9 476.0 L 806.9 524.9 Q 806.9 526.0 808.0 526.0 L 808.3 526.0 Q 809.4 526.0 809.4 527.1 L 809.4 576.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="809.4,576.0 804.9,566.5 809.4,568.6 813.9,566.5" fill="#64748B"/>
@@ -67,11 +67,11 @@
     <polygon points="1145.2,716.0 1140.8,706.5 1145.2,708.6 1149.8,706.5" fill="#64748B"/>
     <path d="M 1420.2 782.0 L 1420.2 822.0 Q 1420.2 832.0 1410.2 832.0 L 1357.8 832.0 Q 1347.8 832.0 1347.8 842.0 L 1347.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
     <polygon points="1347.8,882.0 1343.3,872.5 1347.8,874.6 1352.3,872.5" fill="#64748B"/>
-    <path d="M 785.8 642.0 L 785.8 664.0 Q 785.8 674.0 775.8 674.0 L 709.2 674.0 Q 699.2 674.0 699.2 684.0 L 699.2 819.1 Q 699.2 827.0 691.4 827.0 L 689.7 827.0 Q 681.8 827.0 681.8 834.9 L 681.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 785.8 642.0 L 785.8 663.0 Q 785.8 673.0 775.8 673.0 L 711.2 673.0 Q 701.2 673.0 701.2 683.0 L 701.2 829.2 Q 701.2 838.0 692.5 838.0 L 690.6 838.0 Q 681.8 838.0 681.8 846.8 L 681.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="681.8,882.0 677.3,872.5 681.8,874.6 686.3,872.5" fill="#64748B"/>
     <path d="M 919.4 782.0 L 919.4 832.0 Q 919.4 842.0 909.4 842.0 L 817.2 842.0 Q 807.2 842.0 807.2 852.0 L 807.2 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="807.2,882.0 802.7,872.5 807.2,874.6 811.7,872.5" fill="#64748B"/>
-    <path d="M 738.6 642.0 L 738.6 659.0 Q 738.6 669.0 728.6 669.0 L 623.0 669.0 Q 613.0 669.0 613.0 679.0 L 613.0 917.5 Q 613.0 927.5 603.0 927.5 L 434.8 927.5 Q 424.8 927.5 424.8 917.5 L 424.8 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <path d="M 738.6 642.0 L 738.6 663.0 Q 738.6 673.0 728.6 673.0 L 627.5 673.0 Q 617.5 673.0 617.5 683.0 L 617.5 917.5 Q 617.5 927.5 607.5 927.5 L 434.8 927.5 Q 424.8 927.5 424.8 917.5 L 424.8 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
     <polygon points="424.8,891.0 429.3,900.5 424.8,898.4 420.3,900.5" fill="#FBBF24"/>
     <path d="M 771.1 782.0 L 771.1 826.5 Q 771.1 836.5 761.1 836.5 L 560.2 836.5 Q 550.2 836.5 550.2 846.5 L 550.2 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
     <polygon points="550.2,891.0 545.7,881.5 550.2,883.6 554.7,881.5" fill="#FBBF24"/>
@@ -81,7 +81,7 @@
     <polygon points="487.5,1066.0 483.0,1056.5 487.5,1058.6 492.0,1056.5" fill="#22D3EE"/>
     <path d="M 424.8 957.0 L 424.8 1006.0 Q 424.8 1016.0 414.8 1016.0 L 107.8 1016.0 Q 97.8 1016.0 97.8 1026.0 L 97.8 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
     <polygon points="97.8,1075.0 93.3,1065.5 97.8,1067.6 102.3,1065.5" fill="#64748B"/>
-    <path d="M 732.8 476.0 L 732.8 506.0 Q 732.8 516.0 722.8 516.0 L 617.0 516.0 Q 607.0 516.0 607.0 526.0 L 607.0 1104.3 Q 607.0 1111.5 599.8 1111.5 L 598.3 1111.5 Q 591.1 1111.5 591.1 1118.7 L 591.1 1167.0 Q 591.1 1177.0 581.1 1177.0 L 383.1 1177.0 Q 373.1 1177.0 373.1 1167.0 L 373.1 1121.5 Q 373.1 1111.5 363.1 1111.5 L 269.2 1111.5 Q 259.2 1111.5 259.2 1101.5 L 259.2 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+    <path d="M 732.8 476.0 L 732.8 510.0 Q 732.8 520.0 722.8 520.0 L 619.5 520.0 Q 609.5 520.0 609.5 530.0 L 609.5 1103.2 Q 609.5 1111.5 601.2 1111.5 L 599.4 1111.5 Q 591.1 1111.5 591.1 1119.8 L 591.1 1167.0 Q 591.1 1177.0 581.1 1177.0 L 383.1 1177.0 Q 373.1 1177.0 373.1 1167.0 L 373.1 1121.5 Q 373.1 1111.5 363.1 1111.5 L 269.2 1111.5 Q 259.2 1111.5 259.2 1101.5 L 259.2 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
     <polygon points="259.2,1075.0 263.7,1084.5 259.2,1082.4 254.7,1084.5" fill="#64748B"/>
   </g>
   <g id="container-headers">
@@ -262,8 +262,8 @@
     <text x="759.4" y="197.4" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">TLS 1.3</text>
     <rect x="726.6" y="323.5" width="85.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="769.1" y="338.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Clean Traffic</text>
-    <rect x="1142.6" y="662.5" width="85.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="1185.1" y="677.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Verify Token</text>
+    <rect x="1141.6" y="661.5" width="85.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="1184.1" y="676.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Verify Token</text>
     <rect x="767.9" y="489.5" width="78.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="806.9" y="504.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">gRPC Order</text>
     <rect x="779.5" y="654.2" width="107.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
@@ -272,12 +272,12 @@
     <text x="1012.7" y="692.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Reserve Stock</text>
     <rect x="1370.2" y="795.5" width="100.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="1420.2" y="810.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Session Lookup</text>
-    <rect x="644.3" y="843.0" width="75.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="681.8" y="858.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">ACID Write</text>
+    <rect x="694.2" y="661.5" width="75.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="731.7" y="676.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">ACID Write</text>
     <rect x="871.9" y="800.5" width="95.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="919.4" y="815.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Ledger Commit</text>
-    <rect x="569.5" y="786.8" width="87.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
-    <text x="613.0" y="802.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">OrderCreated</text>
+    <rect x="574.0" y="788.8" width="87.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
+    <text x="617.5" y="804.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">OrderCreated</text>
     <rect x="720.6" y="797.8" width="101.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
     <text x="771.1" y="813.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">PaymentSettled</text>
     <rect x="1099.2" y="796.1" width="92.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>

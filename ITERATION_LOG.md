@@ -92,3 +92,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Split sequence fragment rendering into background dashed frame + foreground corner tabs & frosted branch label pills (drawn above activation bars!), and fixed `PAR` fragment divider keyword (`and [...]` instead of `else [...]`).
 - Offset cylinder node micro-badges cleanly below the top ellipse rim (`01_cloud_microservices`).
 - Added obstacle-free 3-segment fast-path check in `route_orthogonal_forward` restoring `04_ecommerce_er` to **100.0/100 (0 crossings)** and increased ER table header breathing room (`50px`).
+
+## v1.4.0 — Visual Craft Sprint 4: Planar Rainbow Back-Edge Nesting & Monotonic Corridor Bus Rails
+- Implemented span-sorted concentric rainbow back-edge nesting in `rulen-layout::routing`: shorter back-edge arcs claim inner lanes and inner target ports while longer arcs claim outer lanes and outer ports, eliminating back-edge self-crossings in cyclic FSMs (`05_raft_consensus_fsm`).
+- Added direction-ordered corridor track & rail staggering for skip-tier edges so opposing cross-tier buses avoid double crossings (`06_layered_system_architecture`).

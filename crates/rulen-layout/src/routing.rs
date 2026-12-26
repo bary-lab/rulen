@@ -126,12 +126,48 @@ pub fn route_edges(
     for (pi, plan) in plans.iter().enumerate() {
         let u = node_map[plan.from.as_str()];
         let v = node_map[plan.to.as_str()];
-        let src_key = if plan.src_side.is_vertical() {
+        // For concentric rainbow back-edges (same side Top/Top or Bottom/Bottom going right-to-left),
+        // reverse target port ordering by span so shorter arcs nest strictly inside longer arcs (ZERO crossings!)
+        let is_rainbow_horiz = plan.is_back
+            && plan.src_side == plan.dst_side
+            && plan.src_side.is_vertical();
+        let is_rainbow_vert = plan.is_back
+            && plan.src_side == plan.dst_side
+            && !plan.src_side.is_vertical();
+
+        let src_key = if is_rainbow_horiz {
+            // Farther target gets outer port
+            if u.rect.cx() > v.rect.cx() {
+                v.rect.cx()
+            } else {
+                -v.rect.cx()
+            }
+        } else if is_rainbow_vert {
+            if u.rect.cy() > v.rect.cy() {
+                v.rect.cy()
+            } else {
+                -v.rect.cy()
+            }
+        } else if plan.src_side.is_vertical() {
             v.rect.cx() + (plan.pair_slot as f64 - 0.5) * 4.0
         } else {
             v.rect.cy() + (plan.pair_slot as f64 - 0.5) * 4.0
         };
-        let dst_key = if plan.dst_side.is_vertical() {
+
+        let dst_key = if is_rainbow_horiz {
+            // Shorter span (smaller u.cx when u > v) gets RIGHTMOST (inner) port -> larger sort key!
+            if u.rect.cx() > v.rect.cx() {
+                -u.rect.cx()
+            } else {
+                u.rect.cx()
+            }
+        } else if is_rainbow_vert {
+            if u.rect.cy() > v.rect.cy() {
+                -u.rect.cy()
+            } else {
+                u.rect.cy()
+            }
+        } else if plan.dst_side.is_vertical() {
             u.rect.cx() + (plan.pair_slot as f64 - 0.5) * 4.0
         } else {
             u.rect.cy() + (plan.pair_slot as f64 - 0.5) * 4.0
@@ -172,10 +208,37 @@ pub fn route_edges(
         }
     }
 
-    // 3. Route orthogonal (or straight) polylines with channel separation & obstacle avoidance
+    // 3. Pre-rank back-edges by span ascending per outer side so shorter arcs nest strictly inside longer arcs!
+    let mut back_lane_rank: HashMap<usize, usize> = HashMap::new();
+    {
+        let mut by_side: HashMap<Side, Vec<(usize, f64)>> = HashMap::new();
+        for (pi, plan) in plans.iter().enumerate() {
+            if plan.is_back {
+                let u = node_map[plan.from.as_str()];
+                let v = node_map[plan.to.as_str()];
+                let span = if horizontal {
+                    (u.rect.cx() - v.rect.cx()).abs()
+                } else {
+                    (u.rect.cy() - v.rect.cy()).abs()
+                };
+                by_side.entry(plan.src_side).or_default().push((pi, span));
+            }
+        }
+        for (_, mut list) in by_side {
+            list.sort_by(|a, b| {
+                a.1.partial_cmp(&b.1)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.0.cmp(&b.0))
+            });
+            for (rank, &(pi, _)) in list.iter().enumerate() {
+                back_lane_rank.insert(pi, rank + 1);
+            }
+        }
+    }
+
+    // Route orthogonal (or straight) polylines with channel separation & obstacle avoidance
     let mut h_channels: HashMap<i32, usize> = HashMap::new(); // quantized Y -> count
     let mut v_channels: HashMap<i32, usize> = HashMap::new(); // quantized X -> count
-    let mut back_lane_idx = 0usize;
     let mut self_loop_count: HashMap<String, usize> = HashMap::new();
 
     let mut out_edges: Vec<LayoutEdge> = Vec::with_capacity(plans.len());
@@ -194,7 +257,7 @@ pub fn route_edges(
         } else if diag.routing == RoutingMode::Straight {
             vec![p0, p1]
         } else if plan.is_back {
-            back_lane_idx += 1;
+            let lane = back_lane_rank.get(&pi).copied().unwrap_or(1);
             route_back_edge(
                 u.rect,
                 v.rect,
@@ -202,7 +265,7 @@ pub fn route_edges(
                 p1,
                 plan.src_side,
                 plan.dst_side,
-                back_lane_idx,
+                lane,
                 nodes,
                 &plan.from,
                 &plan.to,
@@ -534,24 +597,26 @@ fn route_orthogonal_forward(
             } else {
                 0.5 * (p0.x + p1.x) + pair_bias
             };
-            let lane_jit = alternating_offset(edge_ord % 5) * 4.5;
+            let lane_jit = if p1.x >= p0.x { 4.5 } else { -4.5 }
+                + alternating_offset(edge_ord % 3) * 2.0;
             let corridor_x = pick_clear_corridor(target_x, &blocked_x, lane_jit);
 
-            // Place exit horizontal rail right below source tier and entry rail right above target tier
+            // Place exit horizontal rail right below source tier and entry rail right above target tier,
+            // ordering rails monotonically by horizontal travel direction to avoid double-crossings!
             let top_obs_y = between_obs.iter().map(|o| o.y).fold(f64::INFINITY, f64::min);
             let bot_obs_y = between_obs
                 .iter()
                 .map(|o| o.bottom())
                 .fold(f64::NEG_INFINITY, f64::max);
 
-            let rail_off = alternating_offset(edge_ord % 5) * 5.0;
+            let dir_bias = if p1.x >= p0.x { 6.0 } else { -6.0 };
             let (exit_y, enter_y) = if p0.y < p1.y {
-                let ey = safe_clamp(0.5 * (p0.y + top_obs_y) + rail_off, p0.y + 12.0, top_obs_y - 10.0);
-                let ny = safe_clamp(0.5 * (bot_obs_y + p1.y) + rail_off, bot_obs_y + 10.0, p1.y - 12.0);
+                let ey = safe_clamp(0.5 * (p0.y + top_obs_y) + dir_bias, p0.y + 12.0, top_obs_y - 10.0);
+                let ny = safe_clamp(0.5 * (bot_obs_y + p1.y) - dir_bias, bot_obs_y + 10.0, p1.y - 12.0);
                 (ey, ny)
             } else {
-                let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + rail_off, bot_obs_y + 10.0, p0.y - 12.0);
-                let ny = safe_clamp(0.5 * (top_obs_y + p1.y) + rail_off, p1.y + 12.0, top_obs_y - 10.0);
+                let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + dir_bias, bot_obs_y + 10.0, p0.y - 12.0);
+                let ny = safe_clamp(0.5 * (top_obs_y + p1.y) - dir_bias, p1.y + 12.0, top_obs_y - 10.0);
                 (ey, ny)
             };
 
