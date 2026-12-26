@@ -21,3 +21,10 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Implemented calibrated Latin + CJK text measurement, wrapping, and 17-shape node sizing (`rulen-layout::metrics`).
 - Implemented complete Sugiyama layered pipeline (`rulen-layout::sugiyama`): Eades-Lin-Smyth FAS cycle removal, rank assignment & span tightening, virtual dummy nodes for multi-rank edges, cluster-aware barycenter + adjacent-transpose crossing minimization, and 4-pass Brandes-Köpf balanced coordinate assignment.
 - Implemented arbitrary-depth bottom-up nested container bounding boxes, explicit header clearance, and sibling container collision separation (`rulen-layout::containers`).
+
+## v0.5.0 — Rounded Orthogonal Obstacle-Avoiding Router, Port Sorting & Zero-Occlusion Labels
+- Implemented `rulen-layout::routing`:
+  - Sorted non-crossing port distribution along card/shape perimeters with exact boundary attachment for diamonds, circles, hexagons, cylinders, and cards.
+  - Orthogonal trunk channel nudging so parallel/multi-edges never collapse onto one line, clean outer side-lanes for cyclic back-edges, and rounded ear-loops for self-loops.
+  - Multi-pass obstacle avoidance detouring around any non-endpoint node bounding boxes.
+  - Zero-occlusion edge label placement scoring segment midpoints, perpendicular offsets, and spiral fallback against all nodes, container headers, arrowheads, and sibling labels.

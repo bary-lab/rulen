@@ -2,48 +2,26 @@
 
 pub mod containers;
 pub mod metrics;
+pub mod routing;
 pub mod sugiyama;
-
-use std::collections::HashMap;
 
 use rulen_ast::{Diagram, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, Point};
 
+use crate::routing::route_edges;
 use crate::sugiyama::{run_sugiyama, SugiyamaConfig};
 
 pub fn layout(diagram: &Diagram, seed: u64) -> LayoutScene {
     let cfg = SugiyamaConfig::for_seed(seed);
     let res = run_sugiyama(diagram, cfg);
-    let node_map: HashMap<&str, &LayoutNode> = res
-        .nodes
-        .iter()
-        .map(|n| (n.id.as_str(), n))
-        .collect();
-
-    let mut edges = Vec::new();
-    for &(eidx, ref from_id, ref to_id) in &res.resolved_edges {
-        let e = &diagram.edges[eidx];
-        let (Some(u), Some(v)) = (node_map.get(from_id.as_str()), node_map.get(to_id.as_str()))
-        else {
-            continue;
-        };
-        edges.push(LayoutEdge {
-            id: e.id,
-            from: from_id.clone(),
-            to: to_id.clone(),
-            label: e.label.clone(),
-            label_lines: e.label.clone().into_iter().collect(),
-            label_rect: None,
-            style: e.style,
-            start_arrow: e.start_arrow,
-            end_arrow: e.end_arrow,
-            tone: e.tone,
-            points: vec![u.rect.center(), v.rect.center()],
-            corner_radius: 10.0,
-            is_self_loop: res.self_loop_edges.contains(&eidx),
-            is_back_edge: res.reversed_edges.contains(&eidx),
-        });
-    }
-
+    let edges = route_edges(
+        diagram,
+        &res.nodes,
+        &res.groups,
+        &res.resolved_edges,
+        &res.reversed_edges,
+        &res.self_loop_edges,
+        &res.edge_waypoints,
+    );
     finalize_scene(diagram, res.nodes, res.groups, edges, seed)
 }
 
