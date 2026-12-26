@@ -1,0 +1,244 @@
+{
+  "footprint": {
+    "rulen_binary_bytes": 669136,
+    "dot_binary_bytes": 34592,
+    "graphviz_cellar_bytes": 7906041,
+    "mmdc_node_modules_bytes": 378247663,
+    "puppeteer_chrome_cache_bytes": 609013287,
+    "mmdc_total_bytes": 987260950
+  },
+  "timing_ms": {
+    "rulen_cold_svg_median": 6.82,
+    "rulen_cold_png1x_median": 71.71,
+    "dot_cold_svg_median": 72.35,
+    "dot_cold_png_median": 81.88,
+    "mmdc_cold_svg_median": 592.05,
+    "mmdc_cold_png_median": 616.81,
+    "rulen_batch100_inproc_svg": 51.9,
+    "rulen_batch100_inproc_log": "Benchmarked 100 svg renders across 7 diagram(s): total=49.12ms, avg=0.491ms/diagram, output=2997 KB",
+    "rulen_100_cli_spawns_svg": 316.18,
+    "dot_100_cli_spawns_svg": 5792.35,
+    "dot_100_cli_spawns_png": 8281.35,
+    "mmdc_5_cli_spawns_svg": 3305.39,
+    "mmdc_100_projected_svg": 66107.76
+  },
+  "evals": {
+    "01_cloud_microservices": {
+      "baseline": {
+        "score": 56.5,
+        "edge_crossings": 9,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 40,
+        "total_edge_length": 6129,
+        "avg_edge_length": 409,
+        "width": 1254,
+        "height": 1293,
+        "aspect_ratio": 0.97,
+        "seed": 0,
+        "notes": [
+          "9 edge crossing(s)"
+        ]
+      },
+      "optimized": {
+        "score": 79.7,
+        "edge_crossings": 4,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 42,
+        "total_edge_length": 5269,
+        "avg_edge_length": 351,
+        "width": 1611,
+        "height": 1236,
+        "aspect_ratio": 1.3,
+        "seed": 1,
+        "notes": [
+          "4 edge crossing(s)"
+        ]
+      }
+    },
+    "02_multi_agent_mcp_sequence": {
+      "baseline": {
+        "score": 98.9,
+        "edge_crossings": 0,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 2,
+        "total_edge_length": 5486,
+        "avg_edge_length": 323,
+        "width": 1374,
+        "height": 1703,
+        "aspect_ratio": 0.81,
+        "seed": 0,
+        "notes": [
+          "Clean layout: zero overlaps, zero edge-node collisions, zero crossings"
+        ]
+      },
+      "optimized": {
+        "score": 98.9,
+        "edge_crossings": 0,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 2,
+        "total_edge_length": 5486,
+        "avg_edge_length": 323,
+        "width": 1374,
+        "height": 1703,
+        "aspect_ratio": 0.81,
+        "seed": 0,
+        "notes": [
+          "Clean layout: zero overlaps, zero edge-node collisions, zero crossings"
+        ]
+      }
+    },
+    "03_gpu_raytracing_pipeline": {
+      "baseline": {
+        "score": 72.0,
+        "edge_crossings": 2,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 1,
+        "bend_count": 20,
+        "total_edge_length": 3418,
+        "avg_edge_length": 244,
+        "width": 2836,
+        "height": 528,
+        "aspect_ratio": 5.37,
+        "seed": 0,
+        "notes": [
+          "1 edge segment(s) pass through a node",
+          "2 edge crossing(s)"
+        ]
+      },
+      "optimized": {
+        "score": 92.1,
+        "edge_crossings": 0,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 26,
+        "total_edge_length": 3193,
+        "avg_edge_length": 228,
+        "width": 2836,
+        "height": 562,
+        "aspect_ratio": 5.05,
+        "seed": 11,
+        "notes": [
+          "Clean layout: zero overlaps, zero edge-node collisions, zero crossings"
+        ]
+      }
+    },
+    "04_ecommerce_er": {
+      "baseline": {
+        "score": 100.0,
+        "edge_crossings": 0,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 14,
+        "total_edge_length": 1979,
+        "avg_edge_length": 247,
+        "width": 1235,
+        "height": 836,
+        "aspect_ratio": 1.48,
+        "seed": 0,
+        "notes": [
+          "Clean layout: zero overlaps, zero edge-node collisions, zero crossings"
+        ]
+      },
+      "optimized": {
+        "score": 100.0,
+        "edge_crossings": 0,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 14,
+        "total_edge_length": 1979,
+        "avg_edge_length": 247,
+        "width": 1235,
+        "height": 836,
+        "aspect_ratio": 1.48,
+        "seed": 0,
+        "notes": [
+          "Clean layout: zero overlaps, zero edge-node collisions, zero crossings"
+        ]
+      }
+    },
+    "05_raft_consensus_fsm": {
+      "baseline": {
+        "score": 63.3,
+        "edge_crossings": 6,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 31,
+        "total_edge_length": 7223,
+        "avg_edge_length": 482,
+        "width": 2316,
+        "height": 521,
+        "aspect_ratio": 4.45,
+        "seed": 0,
+        "notes": [
+          "6 edge crossing(s)"
+        ]
+      },
+      "optimized": {
+        "score": 88.5,
+        "edge_crossings": 1,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 29,
+        "total_edge_length": 7350,
+        "avg_edge_length": 490,
+        "width": 2316,
+        "height": 641,
+        "aspect_ratio": 3.61,
+        "seed": 11,
+        "notes": [
+          "1 edge crossing(s)"
+        ]
+      }
+    },
+    "06_layered_system_architecture": {
+      "baseline": {
+        "score": 65.8,
+        "edge_crossings": 7,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 30,
+        "total_edge_length": 4890,
+        "avg_edge_length": 407,
+        "width": 1231,
+        "height": 1104,
+        "aspect_ratio": 1.12,
+        "seed": 0,
+        "notes": [
+          "7 edge crossing(s)"
+        ]
+      },
+      "optimized": {
+        "score": 65.8,
+        "edge_crossings": 7,
+        "node_overlaps": 0,
+        "label_overlaps": 0,
+        "edge_node_crossings": 0,
+        "bend_count": 30,
+        "total_edge_length": 4890,
+        "avg_edge_length": 407,
+        "width": 1231,
+        "height": 1104,
+        "aspect_ratio": 1.12,
+        "seed": 0,
+        "notes": [
+          "7 edge crossing(s)"
+        ]
+      }
+    }
+  }
+}

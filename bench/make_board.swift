@@ -1,0 +1,209 @@
+import AppKit
+import Foundation
+
+struct Panel {
+    let title: String
+    let subtitle: String
+    let badge: String
+    let isWinner: Bool
+    let imagePath: String
+}
+
+func makeBoard(
+    outPath: String,
+    headerTitle: String,
+    headerSub: String,
+    cols: Int,
+    cellW: CGFloat,
+    cellH: CGFloat,
+    panels: [Panel]
+) {
+    let rows = Int(ceil(Double(panels.count) / Double(cols)))
+    let pad: CGFloat = 36
+    let gap: CGFloat = 28
+    let headerH: CGFloat = 104
+    let cardHeaderH: CGFloat = 66
+
+    let totalW = pad * 2 + CGFloat(cols) * cellW + CGFloat(cols - 1) * gap
+    let totalH = pad * 2 + headerH + CGFloat(rows) * (cellH + cardHeaderH) + CGFloat(rows - 1) * gap
+
+    let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: Int(totalW),
+        pixelsHigh: Int(totalH),
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    )!
+
+    NSGraphicsContext.saveGraphicsState()
+    let baseCtx = NSGraphicsContext(bitmapImageRep: rep)!
+    let cg = baseCtx.cgContext
+    cg.translateBy(x: 0, y: totalH)
+    cg.scaleBy(x: 1, y: -1)
+    let ctx = NSGraphicsContext(cgContext: cg, flipped: true)
+    NSGraphicsContext.current = ctx
+
+    // Deep obsidian studio canvas
+    NSColor(calibratedRed: 0.043, green: 0.055, blue: 0.078, alpha: 1).setFill()
+    NSBezierPath(rect: CGRect(x: 0, y: 0, width: totalW, height: totalH)).fill()
+
+    // Title accent bar
+    NSColor(calibratedRed: 0.506, green: 0.549, blue: 0.973, alpha: 1).setFill()
+    NSBezierPath(roundedRect: CGRect(x: pad, y: 28, width: 6, height: 54), xRadius: 3, yRadius: 3).fill()
+
+    let titleAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 30, weight: .bold),
+        .foregroundColor: NSColor(calibratedRed: 0.945, green: 0.961, blue: 0.976, alpha: 1),
+    ]
+    let subAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 16, weight: .regular),
+        .foregroundColor: NSColor(calibratedRed: 0.580, green: 0.639, blue: 0.722, alpha: 1),
+    ]
+    (headerTitle as NSString).draw(at: CGPoint(x: pad + 20, y: 26), withAttributes: titleAttrs)
+    (headerSub as NSString).draw(at: CGPoint(x: pad + 20, y: 64), withAttributes: subAttrs)
+
+    for (idx, p) in panels.enumerated() {
+        let r = idx / cols
+        let c = idx % cols
+        let x = pad + CGFloat(c) * (cellW + gap)
+        let y = pad + headerH + CGFloat(r) * (cellH + cardHeaderH + gap)
+        let cardRect = CGRect(x: x, y: y, width: cellW, height: cellH + cardHeaderH)
+
+        // Panel card surface
+        NSColor(calibratedRed: 0.078, green: 0.098, blue: 0.141, alpha: 1).setFill()
+        let borderCol = p.isWinner
+            ? NSColor(calibratedRed: 0.388, green: 0.400, blue: 0.945, alpha: 0.95)
+            : NSColor(calibratedRed: 0.165, green: 0.196, blue: 0.271, alpha: 1)
+        let path = NSBezierPath(roundedRect: cardRect, xRadius: 16, yRadius: 16)
+        path.fill()
+        borderCol.setStroke()
+        path.lineWidth = p.isWinner ? 2.5 : 1.5
+        path.stroke()
+
+        // Panel header text
+        let pTitleAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 20, weight: .bold),
+            .foregroundColor: NSColor(calibratedRed: 0.945, green: 0.961, blue: 0.976, alpha: 1),
+        ]
+        let pSubAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .medium),
+            .foregroundColor: p.isWinner
+                ? NSColor(calibratedRed: 0.204, green: 0.827, blue: 0.600, alpha: 1)
+                : NSColor(calibratedRed: 0.580, green: 0.639, blue: 0.722, alpha: 1),
+        ]
+        (p.title as NSString).draw(at: CGPoint(x: x + 20, y: y + 12), withAttributes: pTitleAttrs)
+        (p.subtitle as NSString).draw(at: CGPoint(x: x + 20, y: y + 39), withAttributes: pSubAttrs)
+
+        // Badge pill on top right
+        let badgeAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold),
+            .foregroundColor: p.isWinner
+                ? NSColor(calibratedRed: 0.043, green: 0.055, blue: 0.078, alpha: 1)
+                : NSColor(calibratedRed: 0.796, green: 0.835, blue: 0.882, alpha: 1),
+        ]
+        let bSize = (p.badge as NSString).size(withAttributes: badgeAttrs)
+        let bRect = CGRect(x: x + cellW - bSize.width - 42, y: y + 18, width: bSize.width + 24, height: 26)
+        (p.isWinner
+            ? NSColor(calibratedRed: 0.204, green: 0.827, blue: 0.600, alpha: 1)
+            : NSColor(calibratedRed: 0.145, green: 0.180, blue: 0.255, alpha: 1)).setFill()
+        NSBezierPath(roundedRect: bRect, xRadius: 13, yRadius: 13).fill()
+        (p.badge as NSString).draw(at: CGPoint(x: bRect.minX + 12, y: bRect.minY + 5), withAttributes: badgeAttrs)
+
+        // Image viewport
+        let imgBox = CGRect(x: x + 14, y: y + cardHeaderH, width: cellW - 28, height: cellH - 14)
+        NSColor(calibratedRed: 0.055, green: 0.068, blue: 0.100, alpha: 1).setFill()
+        let clipPath = NSBezierPath(roundedRect: imgBox, xRadius: 10, yRadius: 10)
+        clipPath.fill()
+
+        if let img = NSImage(contentsOfFile: p.imagePath) {
+            NSGraphicsContext.saveGraphicsState()
+            clipPath.addClip()
+            // White backdrop behind transparent/light competitor diagrams if needed
+            if !p.isWinner {
+                NSColor.white.setFill()
+                NSBezierPath(rect: imgBox).fill()
+            }
+            let iw = img.size.width
+            let ih = img.size.height
+            let scale = min((imgBox.width - 16) / max(iw, 1), (imgBox.height - 16) / max(ih, 1))
+            let dw = iw * scale
+            let dh = ih * scale
+            let dest = CGRect(
+                x: imgBox.midX - dw * 0.5,
+                y: imgBox.midY - dh * 0.5,
+                width: dw,
+                height: dh
+            )
+            img.draw(in: dest, from: .zero, operation: .sourceOver, fraction: 1.0, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    NSGraphicsContext.restoreGraphicsState()
+    let data = rep.representation(using: .png, properties: [:])!
+    try! data.write(to: URL(fileURLWithPath: outPath))
+    print("Wrote \(outPath) (\(data.count / 1024) KB)")
+}
+
+let root = "/Users/shuai/Desktop/FE/WorkSpace/rulen"
+
+makeBoard(
+    outPath: "\(root)/renders/comparison_board.png",
+    headerTitle: "rulen vs Graphviz dot vs Mermaid-CLI — Head-to-Head Comparison",
+    headerSub: "Identical 12-Service Cloud-Native Microservices Topology · Measured Locally on Apple Silicon macOS",
+    cols: 2,
+    cellW: 960,
+    cellH: 760,
+    panels: [
+        Panel(
+            title: "Graphviz (dot 16.1.2)",
+            subtitle: "~157 MB C libs · 72.4ms cold · 5,792ms / 100 SVGs · label collisions",
+            badge: "LEGACY C",
+            isWinner: false,
+            imagePath: "\(root)/renders/bench/graphviz_dot.png"
+        ),
+        Panel(
+            title: "Mermaid-CLI (mmdc 12.2.0 + Chromium)",
+            subtitle: "941.5 MB stack · 592.1ms cold · 66,108ms / 100 SVGs · header cuts",
+            badge: "CHROMIUM",
+            isWinner: false,
+            imagePath: "\(root)/renders/bench/mermaid_cli.png"
+        ),
+        Panel(
+            title: "rulen v2.0 — Linear Dark (Pure Rust)",
+            subtitle: "653 KB binary · 0 deps · 0.49ms/SVG · 49.1ms / 100 SVGs · 0 overlaps",
+            badge: "1,346x FASTER",
+            isWinner: true,
+            imagePath: "\(root)/renders/bench/rulen_dark.png"
+        ),
+        Panel(
+            title: "rulen v2.0 — Stripe Light (Pure Rust HD PNG)",
+            subtitle: "653 KB binary · No Browser/Cairo · TrueType CJK+Latin · Autofix 79.7",
+            badge: "1,475x SMALLER",
+            isWinner: true,
+            imagePath: "\(root)/renders/bench/rulen_light.png"
+        ),
+    ]
+)
+
+makeBoard(
+    outPath: "\(root)/renders/flagship_gallery.png",
+    headerTitle: "rulen v2.0 — Six Complex Real-World Engineering Diagrams",
+    headerSub: "Rendered 100% in Pure Rust (653 KB Binary, Zero External Dependencies, TrueType CJK + Latin, 5 Themes)",
+    cols: 3,
+    cellW: 720,
+    cellH: 520,
+    panels: [
+        Panel(title: "1. Cloud Microservices (Linear Dark)", subtitle: "3-level VPC/EKS/Data nesting · Score 79.7 · 0 overlaps", badge: "ARCH", isWinner: true, imagePath: "\(root)/renders/latest/01_cloud_microservices.png"),
+        Panel(title: "2. Multi-Agent MCP (Stripe Light)", subtitle: "6 lifelines · loop/par/alt fragments · Score 98.9", badge: "SEQUENCE", isWinner: true, imagePath: "\(root)/renders/latest/02_multi_agent_mcp_sequence.png"),
+        Panel(title: "3. GPU Ray Tracing (Blueprint)", subtitle: "Vulkan RT + ReSTIR feedback · Score 92.1 · 0 crossings", badge: "PIPELINE", isWinner: true, imagePath: "\(root)/renders/latest/03_gpu_raytracing_pipeline.png"),
+        Panel(title: "4. E-Commerce Schema (Notion Editorial)", subtitle: "8 tables · PK/FK/UK · crow's-foot · Score 100.0", badge: "ER 100/100", isWinner: true, imagePath: "\(root)/renders/latest/04_ecommerce_er.png"),
+        Panel(title: "5. Raft Consensus FSM (Nord)", subtitle: "Planar rainbow back-edges · Score 88.5 · 1 crossing", badge: "STATE FSM", isWinner: true, imagePath: "\(root)/renders/latest/05_raft_consensus_fsm.png"),
+        Panel(title: "6. AI Platform Grid (Linear Dark)", subtitle: "5 editorial tiers · corridor bus routing · 0 edge-node", badge: "GRID", isWinner: true, imagePath: "\(root)/renders/latest/06_layered_system_architecture.png"),
+    ]
+)

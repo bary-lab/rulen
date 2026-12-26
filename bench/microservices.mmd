@@ -1,0 +1,36 @@
+flowchart TB
+  cdn[Global Edge CDN]
+  waf[WAF & DDoS Shield]
+  obs[Grafana & OTel Stack]
+
+  subgraph vpc [AWS Production VPC 10.20.0.0/16]
+    gw[Envoy API Gateway]
+    subgraph eks [EKS Service Mesh Istio Ambient]
+      auth[Auth & Identity]
+      order[Order Service]
+      pay[Payment Engine]
+      inv[Inventory Service]
+    end
+    subgraph data [Data & Event Plane]
+      kafka[/Kafka Event Bus/]
+      redis[(Redis Cluster)]
+      pg[(PostgreSQL Primary)]
+      ch[(ClickHouse OLAP)]
+    end
+  end
+
+  cdn -->|TLS 1.3| waf
+  waf -->|Clean Traffic| gw
+  gw -->|Verify Token| auth
+  gw -->|gRPC Order| order
+  order -->|Authorize Charge| pay
+  order -->|Reserve Stock| inv
+  auth -.->|Session Lookup| redis
+  order -->|ACID Write| pg
+  pay -->|Ledger Commit| pg
+  order -.->|OrderCreated| kafka
+  pay -.->|PaymentSettled| kafka
+  inv -.->|Stock Counter| redis
+  kafka -->|Streaming Sink| ch
+  kafka -.->|Audit Events| obs
+  gw -.->|OTLP Traces| obs

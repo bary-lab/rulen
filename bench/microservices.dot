@@ -1,0 +1,47 @@
+digraph CloudMicroservices {
+  rankdir=TB;
+  fontname="Helvetica";
+  node [shape=box, style="rounded", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10];
+
+  cdn [label="Global Edge CDN\nAnycast · HTTP/3 QUIC"];
+  waf [label="WAF & DDoS Shield\nRate Limit · Bot Filter"];
+  obs [label="Grafana & OTel Stack\nTraces · Metrics · Logs"];
+
+  subgraph cluster_vpc {
+    label="AWS Production VPC (10.20.0.0/16)";
+    gw [label="Envoy API Gateway\nmTLS · JWT Verify · gRPC-Web"];
+
+    subgraph cluster_eks {
+      label="EKS Service Mesh (Istio Ambient)";
+      auth [label="Auth & Identity\nOIDC · Short-Lived JWT"];
+      order [label="Order Service\nRust · Saga Coordinator"];
+      pay [label="Payment Engine\nIdempotent Ledger · PCI"];
+      inv [label="Inventory Service\nCAS Stock Lock"];
+    }
+
+    subgraph cluster_data {
+      label="Data & Event Plane";
+      kafka [shape=parallelogram, label="Kafka Event Bus\nKRaft · 64 Partitions"];
+      redis [shape=cylinder, label="Redis Cluster\nSession & Hot Cache"];
+      pg [shape=cylinder, label="PostgreSQL Primary\nMulti-AZ Sync · Citus"];
+      ch [shape=cylinder, label="ClickHouse OLAP\nReal-Time Analytics"];
+    }
+  }
+
+  cdn -> waf [label="TLS 1.3"];
+  waf -> gw [label="Clean Traffic"];
+  gw -> auth [label="Verify Token"];
+  gw -> order [label="gRPC Order"];
+  order -> pay [label="Authorize Charge"];
+  order -> inv [label="Reserve Stock"];
+  auth -> redis [label="Session Lookup", style=dashed];
+  order -> pg [label="ACID Write"];
+  pay -> pg [label="Ledger Commit"];
+  order -> kafka [label="OrderCreated", style=dashed];
+  pay -> kafka [label="PaymentSettled", style=dashed];
+  inv -> redis [label="Stock Counter", style=dashed];
+  kafka -> ch [label="Streaming Sink"];
+  kafka -> obs [label="Audit Events", style=dotted];
+  gw -> obs [label="OTLP Traces", style=dotted];
+}
