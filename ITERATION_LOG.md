@@ -28,3 +28,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
   - Orthogonal trunk channel nudging so parallel/multi-edges never collapse onto one line, clean outer side-lanes for cyclic back-edges, and rounded ear-loops for self-loops.
   - Multi-pass obstacle avoidance detouring around any non-endpoint node bounding boxes.
   - Zero-occlusion edge label placement scoring segment midpoints, perpendicular offsets, and spiral fallback against all nodes, container headers, arrowheads, and sibling labels.
+
+## v0.6.0 — Dedicated Sequence Diagram Layout Engine
+- Implemented `rulen-layout::sequence` with dynamic label-aware inter-lifeline spacing, stacked re-entrant activation bars, self-call orthogonal loops, arbitrary-depth nested combined fragments (`alt`/`else`/`opt`/`loop`/`par`/`critical`/`break`), notes, and mirrored footer cards.

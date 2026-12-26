@@ -3,14 +3,19 @@
 pub mod containers;
 pub mod metrics;
 pub mod routing;
+pub mod sequence;
 pub mod sugiyama;
 
-use rulen_ast::{Diagram, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, Point};
+use rulen_ast::{Diagram, DiagramKind, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, Point};
 
 use crate::routing::route_edges;
+use crate::sequence::layout_sequence;
 use crate::sugiyama::{run_sugiyama, SugiyamaConfig};
 
 pub fn layout(diagram: &Diagram, seed: u64) -> LayoutScene {
+    if diagram.kind == DiagramKind::Sequence {
+        return layout_sequence(diagram, seed);
+    }
     let cfg = SugiyamaConfig::for_seed(seed);
     let res = run_sugiyama(diagram, cfg);
     let edges = route_edges(
