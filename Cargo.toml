@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rulen-ast",
+    "crates/rulen-theme",
+    "crates/rulen-parse",
+    "crates/rulen-layout",
+    "crates/rulen-render",
+    "crates/rulen-mcp",
+    "crates/rulen-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Sub-1MB pure-Rust modern-aesthetic architecture & flowchart engine"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.release-lite]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

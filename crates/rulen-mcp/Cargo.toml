@@ -1,0 +1,12 @@
+[package]
+name = "rulen-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rulen-ast = { path = "../rulen-ast" }
+rulen-parse = { path = "../rulen-parse" }
+rulen-layout = { path = "../rulen-layout" }
+rulen-render = { path = "../rulen-render" }
+rulen-theme = { path = "../rulen-theme" }

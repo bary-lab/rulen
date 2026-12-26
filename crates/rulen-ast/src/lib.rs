@@ -1,0 +1,678 @@
+//! Core AST, Intermediate Representation (IR), Layout Geometry, and Quality Metrics for `rulen`.
+
+use std::collections::BTreeMap;
+
+/// High-level diagram family supported by `rulen`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DiagramKind {
+    #[default]
+    Flow,
+    Sequence,
+    State,
+    Er,
+    Grid,
+}
+
+impl DiagramKind {
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "flow" | "flowchart" | "arch" | "architecture" | "graph" | "dag" => Some(Self::Flow),
+            "seq" | "sequence" | "sequencediagram" => Some(Self::Sequence),
+            "state" | "fsm" | "statediagram" | "statediagram-v2" => Some(Self::State),
+            "er" | "erd" | "erdiagram" | "schema" => Some(Self::Er),
+            "grid" | "tier" | "tiers" | "layered" | "layers" => Some(Self::Grid),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Flow => "flow",
+            Self::Sequence => "sequence",
+            Self::State => "state",
+            Self::Er => "er",
+            Self::Grid => "grid",
+        }
+    }
+}
+
+/// Primary layout flow direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Direction {
+    #[default]
+    Tb,
+    Lr,
+    Bt,
+    Rl,
+}
+
+impl Direction {
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_uppercase().as_str() {
+            "TB" | "TD" | "DOWN" => Some(Self::Tb),
+            "LR" | "RIGHT" => Some(Self::Lr),
+            "BT" | "UP" => Some(Self::Bt),
+            "RL" | "LEFT" => Some(Self::Rl),
+            _ => None,
+        }
+    }
+
+    pub fn is_horizontal(self) -> bool {
+        matches!(self, Self::Lr | Self::Rl)
+    }
+
+    pub fn is_reversed(self) -> bool {
+        matches!(self, Self::Bt | Self::Rl)
+    }
+}
+
+/// Edge routing style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RoutingMode {
+    #[default]
+    Ortho,
+    Spline,
+    Straight,
+}
+
+/// Semantic accent tone resolved by the active theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tone {
+    #[default]
+    Neutral,
+    Primary,
+    Accent,
+    Success,
+    Warning,
+    Danger,
+    Info,
+    Muted,
+}
+
+impl Tone {
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "neutral" | "default" => Some(Self::Neutral),
+            "primary" | "brand" | "indigo" | "purple" | "violet" => Some(Self::Primary),
+            "accent" | "cyan" | "teal" | "highlight" => Some(Self::Accent),
+            "success" | "green" | "ok" | "emerald" => Some(Self::Success),
+            "warning" | "warn" | "amber" | "yellow" | "orange" => Some(Self::Warning),
+            "danger" | "error" | "red" | "critical" | "rose" => Some(Self::Danger),
+            "info" | "blue" | "sky" => Some(Self::Info),
+            "muted" | "gray" | "grey" | "slate" => Some(Self::Muted),
+            _ => None,
+        }
+    }
+}
+
+/// Visual node shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NodeShape {
+    #[default]
+    Card,
+    Rect,
+    Rounded,
+    Pill,
+    Diamond,
+    Cylinder,
+    Hexagon,
+    Cloud,
+    Queue,
+    Circle,
+    DoubleCircle,
+    Document,
+    Note,
+    Table,
+    Actor,
+    Initial,
+    Final,
+}
+
+impl NodeShape {
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "card" | "service" => Some(Self::Card),
+            "rect" | "box" | "rectangle" => Some(Self::Rect),
+            "rounded" | "round" => Some(Self::Rounded),
+            "pill" | "stadium" | "terminal" => Some(Self::Pill),
+            "diamond" | "decision" | "rhombus" => Some(Self::Diamond),
+            "cylinder" | "db" | "database" | "storage" => Some(Self::Cylinder),
+            "hexagon" | "hex" | "prepare" => Some(Self::Hexagon),
+            "cloud" => Some(Self::Cloud),
+            "queue" | "parallelogram" | "io" | "stream" => Some(Self::Queue),
+            "circle" => Some(Self::Circle),
+            "doublecircle" | "double_circle" => Some(Self::DoubleCircle),
+            "document" | "doc" => Some(Self::Document),
+            "note" | "callout" => Some(Self::Note),
+            "table" | "entity" => Some(Self::Table),
+            "actor" | "person" | "user" => Some(Self::Actor),
+            "initial" | "start" => Some(Self::Initial),
+            "final" | "end" => Some(Self::Final),
+            _ => None,
+        }
+    }
+}
+
+/// Edge line stroke style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EdgeStyle {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+    Thick,
+}
+
+impl EdgeStyle {
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "solid" | "normal" => Some(Self::Solid),
+            "dashed" | "dash" | "async" => Some(Self::Dashed),
+            "dotted" | "dot" => Some(Self::Dotted),
+            "thick" | "bold" | "heavy" => Some(Self::Thick),
+            _ => None,
+        }
+    }
+}
+
+/// Arrowhead / endpoint marker kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ArrowKind {
+    None,
+    #[default]
+    Filled,
+    Open,
+    Cross,
+    Circle,
+    CrowOne,
+    CrowZeroOne,
+    CrowMany,
+    CrowZeroMany,
+}
+
+/// Cardinality metadata for ER relationships.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cardinality {
+    One,
+    ZeroOrOne,
+    OneOrMore,
+    ZeroOrMore,
+}
+
+impl Cardinality {
+    pub fn to_arrow(self) -> ArrowKind {
+        match self {
+            Self::One => ArrowKind::CrowOne,
+            Self::ZeroOrOne => ArrowKind::CrowZeroOne,
+            Self::OneOrMore => ArrowKind::CrowMany,
+            Self::ZeroOrMore => ArrowKind::CrowZeroMany,
+        }
+    }
+}
+
+/// A column/field inside an ER entity table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TableField {
+    pub name: String,
+    pub ty: String,
+    pub pk: bool,
+    pub fk: bool,
+    pub uk: bool,
+    pub nullable: bool,
+    pub comment: Option<String>,
+}
+
+/// A node in a Flow, State, ER, or Grid diagram.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Node {
+    pub id: String,
+    pub label: String,
+    pub subtitle: Option<String>,
+    pub badge: Option<String>,
+    pub shape: NodeShape,
+    pub icon: Option<String>,
+    pub tone: Tone,
+    pub custom_fill: Option<String>,
+    pub custom_stroke: Option<String>,
+    pub parent: Option<String>,
+    pub fields: Vec<TableField>,
+    pub order: usize,
+    pub grid_col: Option<usize>,
+    pub grid_row: Option<usize>,
+    pub grid_span: usize,
+}
+
+impl Node {
+    pub fn new(id: impl Into<String>, label: impl Into<String>, order: usize) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            subtitle: None,
+            badge: None,
+            shape: NodeShape::Card,
+            icon: None,
+            tone: Tone::Neutral,
+            custom_fill: None,
+            custom_stroke: None,
+            parent: None,
+            fields: Vec::new(),
+            order,
+            grid_col: None,
+            grid_row: None,
+            grid_span: 1,
+        }
+    }
+}
+
+/// A nested grouping container (Cluster / VPC / Subgraph / Tier / Composite State).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub id: String,
+    pub label: String,
+    pub subtitle: Option<String>,
+    pub badge: Option<String>,
+    pub icon: Option<String>,
+    pub tone: Tone,
+    pub parent: Option<String>,
+    pub direction: Option<Direction>,
+    pub cols: Option<usize>,
+    pub dashed: bool,
+    pub order: usize,
+}
+
+impl Group {
+    pub fn new(id: impl Into<String>, label: impl Into<String>, order: usize) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            subtitle: None,
+            badge: None,
+            icon: None,
+            tone: Tone::Neutral,
+            parent: None,
+            direction: None,
+            cols: None,
+            dashed: false,
+            order,
+        }
+    }
+}
+
+/// Directed or undirected edge between nodes (or groups).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Edge {
+    pub id: usize,
+    pub from: String,
+    pub to: String,
+    pub label: Option<String>,
+    pub style: EdgeStyle,
+    pub start_arrow: ArrowKind,
+    pub end_arrow: ArrowKind,
+    pub tone: Tone,
+    pub weight: u32,
+}
+
+impl Edge {
+    pub fn new(id: usize, from: impl Into<String>, to: impl Into<String>) -> Self {
+        Self {
+            id,
+            from: from.into(),
+            to: to.into(),
+            label: None,
+            style: EdgeStyle::Solid,
+            start_arrow: ArrowKind::None,
+            end_arrow: ArrowKind::Filled,
+            tone: Tone::Neutral,
+            weight: 1,
+        }
+    }
+}
+
+/// Sequence diagram participant.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeqParticipant {
+    pub id: String,
+    pub label: String,
+    pub subtitle: Option<String>,
+    pub icon: Option<String>,
+    pub tone: Tone,
+    pub is_actor: bool,
+    pub group: Option<String>,
+}
+
+/// Sequence combined fragment kind (`alt`, `opt`, `loop`, `par`, `critical`, `break`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeqBlockKind {
+    Alt,
+    Opt,
+    Loop,
+    Par,
+    Critical,
+    Break,
+}
+
+impl SeqBlockKind {
+    pub fn tag(self) -> &'static str {
+        match self {
+            Self::Alt => "ALT",
+            Self::Opt => "OPT",
+            Self::Loop => "LOOP",
+            Self::Par => "PAR",
+            Self::Critical => "CRIT",
+            Self::Break => "BREAK",
+        }
+    }
+}
+
+/// Placement for sequence notes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteSide {
+    Left,
+    Right,
+    Over,
+}
+
+/// An event inside a sequence diagram timeline.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SeqEvent {
+    Message {
+        from: String,
+        to: String,
+        label: String,
+        style: EdgeStyle,
+        arrow: ArrowKind,
+        tone: Tone,
+        activate_target: bool,
+        deactivate_source: bool,
+    },
+    Activate(String),
+    Deactivate(String),
+    Note {
+        side: NoteSide,
+        participants: Vec<String>,
+        text: String,
+        tone: Tone,
+    },
+    BlockStart {
+        kind: SeqBlockKind,
+        label: String,
+    },
+    BlockDivider {
+        label: String,
+    },
+    BlockEnd,
+}
+
+/// Complete parsed diagram IR.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Diagram {
+    pub kind: DiagramKind,
+    pub title: Option<String>,
+    pub subtitle: Option<String>,
+    pub direction: Direction,
+    pub routing: RoutingMode,
+    pub theme: Option<String>,
+    pub grid_cols: Option<usize>,
+    pub nodes: Vec<Node>,
+    pub groups: Vec<Group>,
+    pub edges: Vec<Edge>,
+    pub participants: Vec<SeqParticipant>,
+    pub seq_events: Vec<SeqEvent>,
+    pub metadata: BTreeMap<String, String>,
+}
+
+impl Diagram {
+    pub fn find_node(&self, id: &str) -> Option<&Node> {
+        self.nodes.iter().find(|n| n.id == id)
+    }
+
+    pub fn find_node_mut(&mut self, id: &str) -> Option<&mut Node> {
+        self.nodes.iter_mut().find(|n| n.id == id)
+    }
+
+    pub fn find_group(&self, id: &str) -> Option<&Group> {
+        self.groups.iter().find(|g| g.id == id)
+    }
+
+    pub fn find_group_mut(&mut self, id: &str) -> Option<&mut Group> {
+        self.groups.iter_mut().find(|g| g.id == id)
+    }
+
+    pub fn ensure_node(&mut self, id: &str, parent: Option<&str>) -> usize {
+        if let Some(idx) = self.nodes.iter().position(|n| n.id == id) {
+            if self.nodes[idx].parent.is_none()
+                && let Some(p) = parent
+            {
+                self.nodes[idx].parent = Some(p.to_string());
+            }
+            return idx;
+        }
+        let order = self.nodes.len();
+        let mut node = Node::new(id, id, order);
+        if let Some(p) = parent {
+            node.parent = Some(p.to_string());
+        }
+        self.nodes.push(node);
+        order
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Laid-out Scene Geometry (shared contract between rulen-layout & rulen-render)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl Point {
+    pub const fn new(x: f64, y: f64) -> Self {
+        Self { x, y }
+    }
+
+    pub fn dist(self, other: Self) -> f64 {
+        ((self.x - other.x).powi(2) + (self.y - other.y).powi(2)).sqrt()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Rect {
+    pub const fn new(x: f64, y: f64, w: f64, h: f64) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn right(self) -> f64 {
+        self.x + self.w
+    }
+
+    pub fn bottom(self) -> f64 {
+        self.y + self.h
+    }
+
+    pub fn cx(self) -> f64 {
+        self.x + self.w * 0.5
+    }
+
+    pub fn cy(self) -> f64 {
+        self.y + self.h * 0.5
+    }
+
+    pub fn center(self) -> Point {
+        Point::new(self.cx(), self.cy())
+    }
+
+    pub fn inset(self, pad: f64) -> Self {
+        Self::new(
+            self.x + pad,
+            self.y + pad,
+            (self.w - 2.0 * pad).max(0.0),
+            (self.h - 2.0 * pad).max(0.0),
+        )
+    }
+
+    pub fn expand(self, pad: f64) -> Self {
+        Self::new(
+            self.x - pad,
+            self.y - pad,
+            self.w + 2.0 * pad,
+            self.h + 2.0 * pad,
+        )
+    }
+
+    pub fn intersects(self, other: Self) -> bool {
+        self.x < other.right()
+            && self.right() > other.x
+            && self.y < other.bottom()
+            && self.bottom() > other.y
+    }
+
+    pub fn overlap_area(self, other: Self) -> f64 {
+        let ox = (self.right().min(other.right()) - self.x.max(other.x)).max(0.0);
+        let oy = (self.bottom().min(other.bottom()) - self.y.max(other.y)).max(0.0);
+        ox * oy
+    }
+
+    pub fn contains_point(self, p: Point) -> bool {
+        p.x >= self.x && p.x <= self.right() && p.y >= self.y && p.y <= self.bottom()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutNode {
+    pub id: String,
+    pub label: String,
+    pub subtitle: Option<String>,
+    pub badge: Option<String>,
+    pub shape: NodeShape,
+    pub icon: Option<String>,
+    pub tone: Tone,
+    pub custom_fill: Option<String>,
+    pub custom_stroke: Option<String>,
+    pub parent: Option<String>,
+    pub fields: Vec<TableField>,
+    pub rect: Rect,
+    pub label_lines: Vec<String>,
+    pub subtitle_lines: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutGroup {
+    pub id: String,
+    pub label: String,
+    pub subtitle: Option<String>,
+    pub badge: Option<String>,
+    pub icon: Option<String>,
+    pub tone: Tone,
+    pub parent: Option<String>,
+    pub depth: usize,
+    pub dashed: bool,
+    pub rect: Rect,
+    pub header_rect: Rect,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutEdge {
+    pub id: usize,
+    pub from: String,
+    pub to: String,
+    pub label: Option<String>,
+    pub label_lines: Vec<String>,
+    pub label_rect: Option<Rect>,
+    pub style: EdgeStyle,
+    pub start_arrow: ArrowKind,
+    pub end_arrow: ArrowKind,
+    pub tone: Tone,
+    pub points: Vec<Point>,
+    pub corner_radius: f64,
+    pub is_self_loop: bool,
+    pub is_back_edge: bool,
+}
+
+/// Sequence lifeline geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutLifeline {
+    pub id: String,
+    pub label: String,
+    pub subtitle: Option<String>,
+    pub icon: Option<String>,
+    pub tone: Tone,
+    pub is_actor: bool,
+    pub x: f64,
+    pub top_rect: Rect,
+    pub bottom_rect: Rect,
+    pub line_y_start: f64,
+    pub line_y_end: f64,
+}
+
+/// Sequence activation bar geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutActivation {
+    pub participant: String,
+    pub rect: Rect,
+    pub tone: Tone,
+    pub depth: usize,
+}
+
+/// Sequence fragment frame (`alt`/`opt`/`loop`/`par`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutSeqBlock {
+    pub kind: SeqBlockKind,
+    pub label: String,
+    pub rect: Rect,
+    pub tab_rect: Rect,
+    pub dividers: Vec<(f64, String)>,
+}
+
+/// Sequence note callout geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutNote {
+    pub rect: Rect,
+    pub lines: Vec<String>,
+    pub tone: Tone,
+}
+
+/// Laid-out diagram ready for SVG, PNG, or Terminal rendering and quality evaluation.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LayoutScene {
+    pub kind: DiagramKind,
+    pub title: Option<String>,
+    pub subtitle: Option<String>,
+    pub width: f64,
+    pub height: f64,
+    pub header_height: f64,
+    pub groups: Vec<LayoutGroup>,
+    pub nodes: Vec<LayoutNode>,
+    pub edges: Vec<LayoutEdge>,
+    pub lifelines: Vec<LayoutLifeline>,
+    pub activations: Vec<LayoutActivation>,
+    pub seq_blocks: Vec<LayoutSeqBlock>,
+    pub notes: Vec<LayoutNote>,
+    pub seed_used: u64,
+}
+
+/// Quantitative layout quality evaluation metrics.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutEval {
+    pub score: f64,
+    pub edge_crossings: usize,
+    pub node_overlaps: usize,
+    pub label_overlaps: usize,
+    pub edge_node_crossings: usize,
+    pub bend_count: usize,
+    pub total_edge_length: f64,
+    pub avg_edge_length: f64,
+    pub width: f64,
+    pub height: f64,
+    pub aspect_ratio: f64,
+    pub seed: u64,
+    pub notes: Vec<String>,
+}

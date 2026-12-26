@@ -1,0 +1,9 @@
+[package]
+name = "rulen-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rulen-ast = { path = "../rulen-ast" }
+rulen-theme = { path = "../rulen-theme" }

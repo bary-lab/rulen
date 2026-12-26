@@ -1,0 +1,17 @@
+[package]
+name = "rulen-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rulen"
+path = "src/main.rs"
+
+[dependencies]
+rulen-ast = { path = "../rulen-ast" }
+rulen-theme = { path = "../rulen-theme" }
+rulen-parse = { path = "../rulen-parse" }
+rulen-layout = { path = "../rulen-layout" }
+rulen-render = { path = "../rulen-render" }
+rulen-mcp = { path = "../rulen-mcp" }
