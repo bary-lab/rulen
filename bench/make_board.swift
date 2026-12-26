@@ -154,37 +154,37 @@ let root = "/Users/shuai/Desktop/FE/WorkSpace/rulen"
 
 makeBoard(
     outPath: "\(root)/renders/comparison_board.png",
-    headerTitle: "rulen vs Graphviz dot vs Mermaid-CLI — Head-to-Head Comparison",
+    headerTitle: "rulen v3.1 vs Graphviz dot vs Mermaid-CLI — Head-to-Head Comparison",
     headerSub: "Identical 12-Service Cloud-Native Microservices Topology · Measured Locally on Apple Silicon macOS",
     cols: 2,
     cellW: 960,
-    cellH: 760,
+    cellH: 780,
     panels: [
         Panel(
             title: "Graphviz (dot 16.1.2)",
-            subtitle: "~157 MB C libs · 72.4ms cold · 5,792ms / 100 SVGs · label collisions",
+            subtitle: "~157 MB C libs · 54.8ms SVG / 77.5ms PNG · 6,297ms / 100 SVGs",
             badge: "LEGACY C",
             isWinner: false,
             imagePath: "\(root)/renders/bench/graphviz_dot.png"
         ),
         Panel(
             title: "Mermaid-CLI (mmdc 12.2.0 + Chromium)",
-            subtitle: "941.5 MB stack · 592.1ms cold · 66,108ms / 100 SVGs · header cuts",
+            subtitle: "941.5 MB stack · 492.9ms SVG / 542.2ms PNG · 52,955ms / 100 SVGs",
             badge: "CHROMIUM",
             isWinner: false,
             imagePath: "\(root)/renders/bench/mermaid_cli.png"
         ),
         Panel(
-            title: "rulen v2.0 — Linear Dark (Pure Rust)",
-            subtitle: "653 KB binary · 0 deps · 0.49ms/SVG · 49.1ms / 100 SVGs · 0 overlaps",
-            badge: "1,346x FASTER",
+            title: "rulen v3.1 — Linear Dark (Pure Rust)",
+            subtitle: "702 KB · 0 deps · 3.2ms cold SVG · 47.4ms / 100 SVGs · Autofix 89.6",
+            badge: "1,118x FASTER",
             isWinner: true,
             imagePath: "\(root)/renders/bench/rulen_dark.png"
         ),
         Panel(
-            title: "rulen v2.0 — Stripe Light (Pure Rust HD PNG)",
-            subtitle: "653 KB binary · No Browser/Cairo · TrueType CJK+Latin · Autofix 79.7",
-            badge: "1,475x SMALLER",
+            title: "rulen v3.1 — Stripe Light (Pure Rust HD PNG)",
+            subtitle: "36.0ms cold PNG (2.15x faster than Cairo!) · TrueType Kern + Halos",
+            badge: "1,373x SMALLER",
             isWinner: true,
             imagePath: "\(root)/renders/bench/rulen_light.png"
         ),
@@ -193,17 +193,20 @@ makeBoard(
 
 makeBoard(
     outPath: "\(root)/renders/flagship_gallery.png",
-    headerTitle: "rulen v2.0 — Six Complex Real-World Engineering Diagrams",
-    headerSub: "Rendered 100% in Pure Rust (653 KB Binary, Zero External Dependencies, TrueType CJK + Latin, 5 Themes)",
+    headerTitle: "rulen v3.1 — Nine Complex Engineering Diagrams, 6 Studio Themes & Sketch Mode",
+    headerSub: "100% Pure Rust (702 KB Binary, Zero Dependencies, Demand-Paged TrueType CJK+Latin, Avg Score 95.1/100)",
     cols: 3,
     cellW: 720,
-    cellH: 520,
+    cellH: 500,
     panels: [
-        Panel(title: "1. Cloud Microservices (Linear Dark)", subtitle: "3-level VPC/EKS/Data nesting · Score 79.7 · 0 overlaps", badge: "ARCH", isWinner: true, imagePath: "\(root)/renders/latest/01_cloud_microservices.png"),
-        Panel(title: "2. Multi-Agent MCP (Stripe Light)", subtitle: "6 lifelines · loop/par/alt fragments · Score 98.9", badge: "SEQUENCE", isWinner: true, imagePath: "\(root)/renders/latest/02_multi_agent_mcp_sequence.png"),
-        Panel(title: "3. GPU Ray Tracing (Blueprint)", subtitle: "Vulkan RT + ReSTIR feedback · Score 92.1 · 0 crossings", badge: "PIPELINE", isWinner: true, imagePath: "\(root)/renders/latest/03_gpu_raytracing_pipeline.png"),
-        Panel(title: "4. E-Commerce Schema (Notion Editorial)", subtitle: "8 tables · PK/FK/UK · crow's-foot · Score 100.0", badge: "ER 100/100", isWinner: true, imagePath: "\(root)/renders/latest/04_ecommerce_er.png"),
-        Panel(title: "5. Raft Consensus FSM (Nord)", subtitle: "Planar rainbow back-edges · Score 88.5 · 1 crossing", badge: "STATE FSM", isWinner: true, imagePath: "\(root)/renders/latest/05_raft_consensus_fsm.png"),
-        Panel(title: "6. AI Platform Grid (Linear Dark)", subtitle: "5 editorial tiers · corridor bus routing · 0 edge-node", badge: "GRID", isWinner: true, imagePath: "\(root)/renders/latest/06_layered_system_architecture.png"),
+        Panel(title: "1. Cloud Microservices (Linear Dark)", subtitle: "3-level VPC/EKS/Data · Score 89.6 · 2 crossings · halos", badge: "ARCH", isWinner: true, imagePath: "\(root)/renders/latest/01_cloud_microservices.png"),
+        Panel(title: "2. Multi-Agent MCP (Stripe Light)", subtitle: "Autonumber 1-17 · dividers · dog-ear note · Score 98.8", badge: "SEQUENCE", isWinner: true, imagePath: "\(root)/renders/latest/02_multi_agent_mcp_sequence.png"),
+        Panel(title: "3. GPU Ray Tracing (Blueprint)", subtitle: "Vulkan RT + ReSTIR feedback · Score 92.8 · 0 crossings", badge: "PIPELINE", isWinner: true, imagePath: "\(root)/renders/latest/03_gpu_raytracing_pipeline.png"),
+        Panel(title: "4. E-Commerce Schema (Notion Editorial)", subtitle: "8 tables · exact PK->FK row ports · Score 99.4 · 0 cross", badge: "ER SCHEMA", isWinner: true, imagePath: "\(root)/renders/latest/04_ecommerce_er.png"),
+        Panel(title: "5. Raft Consensus FSM (Nord)", subtitle: "Concentric rainbow arches · Score 93.8 · 0 crossings!", badge: "0-CROSS FSM", isWinner: true, imagePath: "\(root)/renders/latest/05_raft_consensus_fsm.png"),
+        Panel(title: "6. AI Platform Grid (Linear Dark)", subtitle: "Exact tier permutation solver · Score 89.3 · halos", badge: "GRID", isWinner: true, imagePath: "\(root)/renders/latest/06_layered_system_architecture.png"),
+        Panel(title: "7. Disaggregated LLM Serving (Vercel Mono)", subtitle: "Prefill/Decode RDMA · 36 icons · Score 93.4 · 0 crossings", badge: "VERCEL MONO", isWinner: true, imagePath: "\(root)/renders/latest/08_llm_inference_cluster.png"),
+        Panel(title: "8. Whiteboard Sketch Mode (Notion)", subtitle: "Excalidraw-meets-Linear double-stroke ink · Score 100.0", badge: "--SKETCH", isWinner: true, imagePath: "\(root)/renders/latest/09_whiteboard_sketch_demo.png"),
+        Panel(title: "9. Drop-In Mermaid Compat (Vercel Mono)", subtitle: "Zero-migration .mmd flowchart · Score 98.4 · 0 crossings", badge: "MERMAID", isWinner: true, imagePath: "\(root)/renders/themes/mermaid_vercel-mono.png"),
     ]
 )

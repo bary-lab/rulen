@@ -170,3 +170,12 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Expanded `SugiyamaConfig::for_seed` to 6 distinct spacing/cluster-cohesion profiles for richer multi-seed `eval --autofix` convergence.
 - Added a **100-graph deterministic property-based topology fuzzer** (`chaos_100_random_topologies_property_fuzzer`) covering random cyclic/DAG/nested/bilingual/sketch topologies verifying 0 panics, 0 NaNs, 0 node overlaps, and valid SVG/ASCII across all 100 graphs.
 - Added 60-node 6-tier enterprise mesh stress test, Mermaid hex `style` + `--sketch` E2E test, and expanded live binary E2E checks across all 9 flagship diagrams (`01`..`09`) + HTML/SVG/Unicode/ASCII streaming (23/23 workspace tests passing).
+
+## v3.1.0 — Re-Benchmarked v3.x Hardware Suite, 9-Diagram Flagship Gallery & Bilingual Docs Lock
+- Re-ran full local hardware benchmarks (`bench/run_bench.py`) against Graphviz `dot 16.1.2` and Mermaid-CLI `12.2.0`:
+  - `release-lite` binary: **`702 KB` (`719,072 bytes`, `<= 950 KB`)**, 0 external crates, `otool -L` links only `/usr/lib/libSystem.B.dylib`.
+  - Cold CLI SVG: **`3.20 ms`** (`17.1×` faster than `dot`, `154×` faster than `mmdc`).
+  - Cold CLI PNG: **`35.99 ms`** CJK+Latin / **`17.32 ms`** Latin-only (**`2.15×` faster than Graphviz C/Cairo**, **`15.1×` faster than Mermaid Chromium**).
+  - Batch 100 SVGs (in-process): **`47.38 ms`** (`0.474 ms/diagram` — **`132.9×` faster than `dot`**, **`1,118×` faster than `mmdc`**).
+  - Average `--autofix` layout score across all 9 diagrams: **`95.1 / 100`** (7 of 9 diagrams at **0 crossings**; **0 overlaps** and **0 edge-through-node hits** across all 9).
+- Regenerated and pixel-verified `renders/comparison_board.png` and 9-panel `renders/flagship_gallery.png` via `read_file`, updated `BENCHMARK_REPORT.md`, `README.md`, and `README_ZH.md`, and locked strictly local repository (36 local version tags `v0.1.0`..`v3.1.0`, 0 remotes).
