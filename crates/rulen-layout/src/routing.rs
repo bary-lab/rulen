@@ -609,14 +609,14 @@ fn route_orthogonal_forward(
                 .map(|o| o.bottom())
                 .fold(f64::NEG_INFINITY, f64::max);
 
-            let dir_bias = if p1.x >= p0.x { 6.0 } else { -6.0 };
+            let dir_bias = if p1.x >= p0.x { -6.0 } else { 6.0 };
             let (exit_y, enter_y) = if p0.y < p1.y {
                 let ey = safe_clamp(0.5 * (p0.y + top_obs_y) + dir_bias, p0.y + 12.0, top_obs_y - 10.0);
-                let ny = safe_clamp(0.5 * (bot_obs_y + p1.y) - dir_bias, bot_obs_y + 10.0, p1.y - 12.0);
+                let ny = safe_clamp(0.5 * (bot_obs_y + p1.y) + dir_bias, bot_obs_y + 10.0, p1.y - 12.0);
                 (ey, ny)
             } else {
                 let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + dir_bias, bot_obs_y + 10.0, p0.y - 12.0);
-                let ny = safe_clamp(0.5 * (top_obs_y + p1.y) - dir_bias, p1.y + 12.0, top_obs_y - 10.0);
+                let ny = safe_clamp(0.5 * (top_obs_y + p1.y) + dir_bias, p1.y + 12.0, top_obs_y - 10.0);
                 (ey, ny)
             };
 

@@ -1,0 +1,16 @@
+flowchart LR
+    Client([Web / Mobile Client]) -->|HTTPS TLS 1.3| Edge[Cloudflare Edge]
+    Edge -->|mTLS| GW[API Gateway]
+    subgraph Mesh [Service Mesh]
+        GW --> Auth(Auth Service)
+        GW --> Checkout{Checkout Router}
+        Checkout -->|Sync| Pay(Payment Engine)
+        Checkout -.->|Async Event| Bus[/Kafka Stream/]
+    end
+    Pay --> DB[(PostgreSQL)]
+    Auth --> Cache[(Redis Cache)]
+    Bus --> Analytics[(ClickHouse)]
+    classDef highlight fill:#6366f1
+    classDef ok fill:#10b981
+    class GW highlight
+    class Pay,DB ok

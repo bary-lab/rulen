@@ -57,7 +57,7 @@
     <polygon points="769.1,244.0 764.6,234.5 769.1,236.6 773.6,234.5" fill="#64748B"/>
     <path d="M 769.1 310.0 L 769.1 350.0 Q 769.1 360.0 779.1 360.0 L 796.9 360.0 Q 806.9 360.0 806.9 370.0 L 806.9 410.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="806.9,410.0 802.4,400.5 806.9,402.6 811.4,400.5" fill="#64748B"/>
-    <path d="M 881.0 476.0 L 881.0 522.0 Q 881.0 532.0 891.0 532.0 L 937.9 532.0 Q 947.9 532.0 947.9 542.0 L 947.9 663.0 Q 947.9 673.0 957.9 673.0 L 1410.2 673.0 Q 1420.2 673.0 1420.2 683.0 L 1420.2 716.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 881.0 476.0 L 881.0 510.0 Q 881.0 520.0 891.0 520.0 L 937.9 520.0 Q 947.9 520.0 947.9 530.0 L 947.9 663.0 Q 947.9 673.0 957.9 673.0 L 1410.2 673.0 Q 1420.2 673.0 1420.2 683.0 L 1420.2 716.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="1420.2,716.0 1415.8,706.5 1420.2,708.6 1424.8,706.5" fill="#64748B"/>
     <path d="M 806.9 476.0 L 806.9 524.9 Q 806.9 526.0 808.0 526.0 L 808.3 526.0 Q 809.4 526.0 809.4 527.1 L 809.4 576.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="809.4,576.0 804.9,566.5 809.4,568.6 813.9,566.5" fill="#64748B"/>
@@ -67,11 +67,11 @@
     <polygon points="1145.2,716.0 1140.8,706.5 1145.2,708.6 1149.8,706.5" fill="#64748B"/>
     <path d="M 1420.2 782.0 L 1420.2 822.0 Q 1420.2 832.0 1410.2 832.0 L 1357.8 832.0 Q 1347.8 832.0 1347.8 842.0 L 1347.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
     <polygon points="1347.8,882.0 1343.3,872.5 1347.8,874.6 1352.3,872.5" fill="#64748B"/>
-    <path d="M 785.8 642.0 L 785.8 663.0 Q 785.8 673.0 775.8 673.0 L 711.2 673.0 Q 701.2 673.0 701.2 683.0 L 701.2 829.2 Q 701.2 838.0 692.5 838.0 L 690.6 838.0 Q 681.8 838.0 681.8 846.8 L 681.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 785.8 642.0 L 785.8 675.0 Q 785.8 685.0 775.8 685.0 L 711.2 685.0 Q 701.2 685.0 701.2 695.0 L 701.2 829.2 Q 701.2 838.0 692.5 838.0 L 690.6 838.0 Q 681.8 838.0 681.8 846.8 L 681.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="681.8,882.0 677.3,872.5 681.8,874.6 686.3,872.5" fill="#64748B"/>
     <path d="M 919.4 782.0 L 919.4 832.0 Q 919.4 842.0 909.4 842.0 L 817.2 842.0 Q 807.2 842.0 807.2 852.0 L 807.2 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="807.2,882.0 802.7,872.5 807.2,874.6 811.7,872.5" fill="#64748B"/>
-    <path d="M 738.6 642.0 L 738.6 663.0 Q 738.6 673.0 728.6 673.0 L 627.5 673.0 Q 617.5 673.0 617.5 683.0 L 617.5 917.5 Q 617.5 927.5 607.5 927.5 L 434.8 927.5 Q 424.8 927.5 424.8 917.5 L 424.8 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <path d="M 738.6 642.0 L 738.6 675.0 Q 738.6 685.0 728.6 685.0 L 627.5 685.0 Q 617.5 685.0 617.5 695.0 L 617.5 917.5 Q 617.5 927.5 607.5 927.5 L 434.8 927.5 Q 424.8 927.5 424.8 917.5 L 424.8 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
     <polygon points="424.8,891.0 429.3,900.5 424.8,898.4 420.3,900.5" fill="#FBBF24"/>
     <path d="M 771.1 782.0 L 771.1 826.5 Q 771.1 836.5 761.1 836.5 L 560.2 836.5 Q 550.2 836.5 550.2 846.5 L 550.2 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
     <polygon points="550.2,891.0 545.7,881.5 550.2,883.6 554.7,881.5" fill="#FBBF24"/>
@@ -81,7 +81,7 @@
     <polygon points="487.5,1066.0 483.0,1056.5 487.5,1058.6 492.0,1056.5" fill="#22D3EE"/>
     <path d="M 424.8 957.0 L 424.8 1006.0 Q 424.8 1016.0 414.8 1016.0 L 107.8 1016.0 Q 97.8 1016.0 97.8 1026.0 L 97.8 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
     <polygon points="97.8,1075.0 93.3,1065.5 97.8,1067.6 102.3,1065.5" fill="#64748B"/>
-    <path d="M 732.8 476.0 L 732.8 510.0 Q 732.8 520.0 722.8 520.0 L 619.5 520.0 Q 609.5 520.0 609.5 530.0 L 609.5 1103.2 Q 609.5 1111.5 601.2 1111.5 L 599.4 1111.5 Q 591.1 1111.5 591.1 1119.8 L 591.1 1167.0 Q 591.1 1177.0 581.1 1177.0 L 383.1 1177.0 Q 373.1 1177.0 373.1 1167.0 L 373.1 1121.5 Q 373.1 1111.5 363.1 1111.5 L 269.2 1111.5 Q 259.2 1111.5 259.2 1101.5 L 259.2 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+    <path d="M 732.8 476.0 L 732.8 522.0 Q 732.8 532.0 722.8 532.0 L 619.5 532.0 Q 609.5 532.0 609.5 542.0 L 609.5 1103.2 Q 609.5 1111.5 601.2 1111.5 L 599.4 1111.5 Q 591.1 1111.5 591.1 1119.8 L 591.1 1167.0 Q 591.1 1177.0 581.1 1177.0 L 383.1 1177.0 Q 373.1 1177.0 373.1 1167.0 L 373.1 1121.5 Q 373.1 1111.5 363.1 1111.5 L 269.2 1111.5 Q 259.2 1111.5 259.2 1101.5 L 259.2 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
     <polygon points="259.2,1075.0 263.7,1084.5 259.2,1082.4 254.7,1084.5" fill="#64748B"/>
   </g>
   <g id="container-headers">
@@ -115,6 +115,7 @@
   </g>
   <g id="nodes">
     <rect x="639.4" y="104.0" width="240.0" height="66.0" rx="12.0" fill="url(#grad-info)" stroke="#4B79B5" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="651.4" y1="105.0" x2="867.4" y2="105.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="640.9" y="112.0" width="3.5" height="50.0" rx="1.75" fill="#60A5FA"/>
     <rect x="653.4" y="123.0" width="28.0" height="28.0" rx="7.5" fill="#283C59"/>
     <g transform="translate(658.4,128.0) scale(0.7500)" stroke="#60A5FA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -128,6 +129,7 @@
     <rect x="831.4" y="113.0" width="38.0" height="17" rx="8.5" fill="#283C59"/>
     <text x="850.4" y="124.8" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9" font-weight="600" fill="#90C0FC">EDGE</text>
     <rect x="666.1" y="244.0" width="206.0" height="66.0" rx="12.0" fill="url(#grad-warning)" stroke="#AC8931" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="678.1" y1="245.0" x2="860.1" y2="245.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="667.6" y="252.0" width="3.5" height="50.0" rx="1.75" fill="#FBBF24"/>
     <rect x="680.1" y="263.0" width="28.0" height="28.0" rx="7.5" fill="#4D4226"/>
     <g transform="translate(685.1,268.0) scale(0.7500)" stroke="#FBBF24" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -137,6 +139,7 @@
     <text x="719.1" y="272.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#F1F5F9">WAF &amp; DDoS Shield</text>
     <text x="719.1" y="289.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#94A3B8">Rate Limit · Bot Filter</text>
     <rect x="683.4" y="410.0" width="247.0" height="66.0" rx="12.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="695.4" y1="411.0" x2="918.4" y2="411.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="684.9" y="418.0" width="3.5" height="50.0" rx="1.75" fill="#818CF8"/>
     <rect x="697.4" y="429.0" width="28.0" height="28.0" rx="7.5" fill="#303658"/>
     <g transform="translate(702.4,434.0) scale(0.7500)" stroke="#818CF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -153,6 +156,7 @@
     <rect x="888.4" y="419.0" width="32.0" height="17" rx="8.5" fill="#303658"/>
     <text x="904.4" y="430.8" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9" font-weight="600" fill="#A7AFFA">L7</text>
     <rect x="1321.8" y="716.0" width="197.0" height="66.0" rx="12.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1333.8" y1="717.0" x2="1506.8" y2="717.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="1323.2" y="724.0" width="3.5" height="50.0" rx="1.75" fill="#818CF8"/>
     <rect x="1335.8" y="735.0" width="28.0" height="28.0" rx="7.5" fill="#303658"/>
     <g transform="translate(1340.8,740.0) scale(0.7500)" stroke="#818CF8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -163,6 +167,7 @@
     <text x="1374.8" y="744.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#F1F5F9">Auth &amp; Identity</text>
     <text x="1374.8" y="761.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#94A3B8">OIDC · Short-Lived JWT</text>
     <rect x="691.4" y="576.0" width="236.0" height="66.0" rx="12.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="703.4" y1="577.0" x2="915.4" y2="577.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="692.9" y="584.0" width="3.5" height="50.0" rx="1.75" fill="#22D3EE"/>
     <rect x="705.4" y="595.0" width="28.0" height="28.0" rx="7.5" fill="#194756"/>
     <g transform="translate(710.4,600.0) scale(0.7500)" stroke="#22D3EE" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -178,6 +183,7 @@
     <rect x="861.4" y="585.0" width="56.0" height="17" rx="8.5" fill="#194756"/>
     <text x="889.4" y="596.8" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9" font-weight="600" fill="#64E0F3">12 pods</text>
     <rect x="721.8" y="716.0" width="247.0" height="66.0" rx="12.0" fill="url(#grad-success)" stroke="#309679" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="733.8" y1="717.0" x2="956.8" y2="717.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="723.2" y="724.0" width="3.5" height="50.0" rx="1.75" fill="#34D399"/>
     <rect x="735.8" y="735.0" width="28.0" height="28.0" rx="7.5" fill="#1D4742"/>
     <g transform="translate(740.8,740.0) scale(0.7500)" stroke="#34D399" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -189,6 +195,7 @@
     <rect x="908.8" y="725.0" width="50.0" height="17" rx="8.5" fill="#1D4742"/>
     <text x="933.8" y="736.8" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9" font-weight="600" fill="#71E0B8">8 pods</text>
     <rect x="1016.8" y="716.0" width="257.0" height="66.0" rx="12.0" fill="url(#grad-info)" stroke="#4B79B5" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="1028.8" y1="717.0" x2="1261.8" y2="717.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="1018.2" y="724.0" width="3.5" height="50.0" rx="1.75" fill="#60A5FA"/>
     <rect x="1030.8" y="735.0" width="28.0" height="28.0" rx="7.5" fill="#283C59"/>
     <g transform="translate(1035.8,740.0) scale(0.7500)" stroke="#60A5FA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -244,6 +251,7 @@
     <text x="445.5" y="1109.0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="13" font-weight="600" fill="#F1F5F9">ClickHouse OLAP</text>
     <text x="445.5" y="1126.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="10.8" fill="#94A3B8">Real-Time Analytics</text>
     <rect x="44.0" y="1075.0" width="269.0" height="66.0" rx="12.0" fill="url(#grad-muted)" stroke="#6C788C" stroke-width="1.4" filter="url(#card-shadow)"/>
+    <line x1="56.0" y1="1076.0" x2="301.0" y2="1076.0" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <rect x="45.5" y="1083.0" width="3.5" height="50.0" rx="1.75" fill="#94A3B8"/>
     <rect x="58.0" y="1094.0" width="28.0" height="28.0" rx="7.5" fill="#343C49"/>
     <g transform="translate(63.0,1099.0) scale(0.7500)" stroke="#94A3B8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -272,12 +280,12 @@
     <text x="1012.7" y="692.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Reserve Stock</text>
     <rect x="1370.2" y="795.5" width="100.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="1420.2" y="810.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Session Lookup</text>
-    <rect x="694.2" y="661.5" width="75.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="731.7" y="676.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">ACID Write</text>
+    <rect x="694.2" y="673.5" width="75.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="731.7" y="688.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">ACID Write</text>
     <rect x="871.9" y="800.5" width="95.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="919.4" y="815.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Ledger Commit</text>
-    <rect x="574.0" y="788.8" width="87.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
-    <text x="617.5" y="804.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">OrderCreated</text>
+    <rect x="574.0" y="794.8" width="87.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
+    <text x="617.5" y="810.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">OrderCreated</text>
     <rect x="720.6" y="797.8" width="101.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
     <text x="771.1" y="813.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">PaymentSettled</text>
     <rect x="1099.2" y="796.1" width="92.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>

@@ -201,6 +201,22 @@ fn write_background(s: &mut String, w: f64, h: f64, theme: &Theme) {
             w - 20.0,
             h - 20.0
         );
+        // Technical drafting corner registration ticks
+        let tick = theme.accent.with_alpha(150).to_css();
+        for &(cx, cy, dx, dy) in &[
+            (18.0, 18.0, 12.0, 12.0),
+            (w - 18.0, 18.0, -12.0, 12.0),
+            (18.0, h - 18.0, 12.0, -12.0),
+            (w - 18.0, h - 18.0, -12.0, -12.0),
+        ] {
+            let _ = writeln!(
+                s,
+                r#"  <path d="M {:.1} {:.1} H {cx:.1} V {:.1}" stroke="{tick}" stroke-width="1.3"/>"#,
+                cx + dx,
+                cy,
+                cy + dy
+            );
+        }
     }
 }
 
@@ -593,6 +609,17 @@ fn write_node(s: &mut String, n: &LayoutNode, theme: &Theme) {
                 r.h,
                 stroke.to_hex()
             );
+            // Subtle 1px specular top-edge sheen on dark studio cards
+            if theme.is_dark {
+                let _ = writeln!(
+                    s,
+                    r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>"#,
+                    r.x + rad,
+                    r.y + 1.0,
+                    r.right() - rad,
+                    r.y + 1.0
+                );
+            }
             // Crisp left semantic accent pill strip for Card / Rounded with non-neutral tone
             if n.tone != Tone::Neutral && matches!(n.shape, NodeShape::Card | NodeShape::Rounded) {
                 let _ = writeln!(

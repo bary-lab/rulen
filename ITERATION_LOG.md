@@ -96,3 +96,9 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v1.4.0 — Visual Craft Sprint 4: Planar Rainbow Back-Edge Nesting & Monotonic Corridor Bus Rails
 - Implemented span-sorted concentric rainbow back-edge nesting in `rulen-layout::routing`: shorter back-edge arcs claim inner lanes and inner target ports while longer arcs claim outer lanes and outer ports, eliminating back-edge self-crossings in cyclic FSMs (`05_raft_consensus_fsm`).
 - Added direction-ordered corridor track & rail staggering for skip-tier edges so opposing cross-tier buses avoid double crossings (`06_layered_system_architecture`).
+
+## v1.5.0 — Visual Craft Sprint 5: Specular Card Sheen, Blueprint Registration Ticks, Bus Crossing Optimization & 5-Theme Gallery
+- Added subtle 1px top specular highlight sheen on dark theme cards (`linear-dark`, `nord`, `blueprint`) in both SVG and PNG for authentic Linear/macOS depth.
+- Added architectural corner registration ticks on `Blueprint` canvas framing.
+- Reversed opposing skip-tier exit-rail staggering to eliminate double crossings on `06_layered_system_architecture`.
+- Added `examples/07_mermaid_compat.mmd` demonstrating zero-migration Mermaid compatibility and rendered full 5-theme visual gallery.

@@ -606,6 +606,16 @@ fn draw_background(c: &mut Canvas, w: f32, h: f32, theme: &Theme) {
                 6.0,
                 4.0,
             );
+            let tick = theme.accent.with_alpha(150);
+            for &(cx, cy, dx, dy) in &[
+                (18.0_f32, 18.0_f32, 12.0_f32, 12.0_f32),
+                (w - 18.0, 18.0, -12.0, 12.0),
+                (18.0, h - 18.0, 12.0, -12.0),
+                (w - 18.0, h - 18.0, -12.0, -12.0),
+            ] {
+                c.draw_line(cx, cy, cx + dx, cy, 1.3, tick);
+                c.draw_line(cx, cy, cx, cy + dy, 1.3, tick);
+            }
         }
         GridPattern::SubtlePaper => {
             let step = 28.0;
@@ -901,6 +911,16 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
             };
             c.draw_rrect_shadow(r, rad, theme.card_shadow, 6.5, 3.5);
             c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, 1.4)), None);
+            if theme.is_dark {
+                c.draw_line(
+                    (r.x + rad as f64) as f32,
+                    r.y as f32 + 1.0,
+                    (r.right() - rad as f64) as f32,
+                    r.y as f32 + 1.0,
+                    0.9,
+                    Color::rgba(255, 255, 255, 30),
+                );
+            }
             if n.tone != Tone::Neutral && matches!(n.shape, NodeShape::Card | NodeShape::Rounded) {
                 c.draw_rrect_fill(
                     Rect::new(r.x + 1.5, r.y + 8.0, 3.5, (r.h - 16.0).max(12.0)),
