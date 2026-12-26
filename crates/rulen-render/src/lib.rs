@@ -1,6 +1,8 @@
 //! Multi-format rendering backends (SVG, pure-Rust HD PNG, Unicode/ASCII) for `rulen`.
 
+pub mod png_codec;
 pub mod svg;
+pub mod ttf;
 
 use rulen_ast::LayoutScene;
 use rulen_theme::Theme;

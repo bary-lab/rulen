@@ -38,3 +38,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 
 ## v0.8.0 — Studio-Grade Vector SVG Renderer
 - Implemented `rulen-render::svg` supporting all 5 themes (`linear-dark`, `stripe-light`, `blueprint`, `notion`, `nord`), ambient shadows, vertical surface gradients, dot/blueprint/paper canvas grids, 17 node shapes, ER entity tables with `PK`/`FK`/`UK` badges, 25 crisp vector tech icons, rounded Bezier orthogonal fillets, crow's-foot cardinality markers, sequence lifelines/activations/fragments/notes, and floating pill edge labels.
+
+## v0.9.0 — Pure-Rust DEFLATE/PNG Encoder & TrueType (`ttf`/`ttc`) Analytical Outline Rasterizer
+- Implemented zero-dependency pure-Rust PNG encoder (`rulen-render::png_codec`) with PNG Sub-filter, CRC32, Adler32, and LZ77 + Fixed-Huffman DEFLATE compression.
+- Implemented zero-dependency pure-Rust TrueType (`ttf`/`ttc` `glyf`+`loca`+`cmap`+`hmtx`) parser and 4× analytical scanline coverage rasterizer (`rulen-render::ttf`) supporting Latin Regular/Bold, Monospace, and CJK system fonts with global glyph caching plus a built-in geometric vector stroke fallback.
