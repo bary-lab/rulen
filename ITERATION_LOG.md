@@ -133,3 +133,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v2.3.0 — Exact Grid Tier Crossing Solver & Hierarchical Sugiyama Cluster Compaction
 - Added exact intra-tier permutation coordinate descent (Heap's algorithm for tiers `<= 6` cards + adjacent-swap for wider tiers) in `rulen-layout::grid::optimize_tier_orders`, slashing `06_layered_system_architecture` from **7 crossings (`65.8/100`) to 1 crossing (`94.1/100`, -18% wire length)**!
 - Upgraded `rulen-layout::sugiyama` with true hierarchical prefix-barycenter cluster ordering, intra-cluster horizontal gap compaction (`compact_cluster_gaps`), and stale dummy-waypoint invalidation after container separation.
+
+## v2.4.0 — Corner-Extreme Self-Loops, Container-Border Repulsion & Circuit-Grade Wire Crossing Halos
+- Assigned corner-extreme port ordering for self-loops (`Right` topmost -> `Top` rightmost) and expanded rainbow back-edge lane separation (`26px` per concentric tier), bringing `05_raft_consensus_fsm` to **0 crossings (`93.8/100`)**!
+- Implemented `repel_from_group_borders` and shortest-Manhattan container-aware corridor selection (`pick_best_corridor`), slashing `01_cloud_microservices` from **4 crossings (`79.6`) down to 2 crossings (`89.5/100`)** while eliminating wires riding on dashed container borders.
+- Added exact surface-matched **circuit-schematic overpass halos** at any remaining genuine wire intersections in both SVG (`svg.rs`) and pure-Rust PNG (`png.rs`).

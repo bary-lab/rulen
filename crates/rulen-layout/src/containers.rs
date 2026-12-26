@@ -98,15 +98,17 @@ pub fn compute_group_bounds(diag: &Diagram, nodes: &[LayoutNode]) -> Vec<LayoutG
         let header_h = if g.subtitle.is_some() { 44.0 } else { 34.0 };
         let pad_x = 24.0;
         let pad_bottom = 22.0;
-        let pad_top = header_h + 14.0;
+        let pad_top = header_h + 18.0;
 
-        let title_w = measure_line(&g.label, 12.5, true, false)
+        let label_pill_w = measure_line(&g.label, 12.5, true, false)
             + if g.icon.is_some() { 24.0 } else { 0.0 }
+            + 20.0;
+        let title_w = label_pill_w
             + g.badge
                 .as_deref()
-                .map(|b| measure_line(b, 9.5, true, true) + 24.0)
+                .map(|b| measure_line(b, 9.5, true, true) + 32.0)
                 .unwrap_or(0.0)
-            + 36.0;
+            + 16.0;
 
         let content_w = max_x - min_x;
         let total_w = (content_w + pad_x * 2.0).max(title_w);
@@ -118,7 +120,12 @@ pub fn compute_group_bounds(diag: &Diagram, nodes: &[LayoutNode]) -> Vec<LayoutG
             total_w,
             (max_y - min_y) + pad_top + pad_bottom,
         );
-        let hrect = Rect::new(rect.x + 10.0, rect.y + 6.0, title_w.min(rect.w - 20.0), header_h);
+        let hrect = Rect::new(
+            rect.x + 10.0,
+            rect.y + 6.0,
+            label_pill_w.min(rect.w - 20.0),
+            header_h,
+        );
 
         rects.insert(g.id.clone(), rect);
         header_rects.insert(g.id.clone(), hrect);

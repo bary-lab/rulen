@@ -53,7 +53,22 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
     for a in &scene.activations {
         draw_activation(&mut c, a, theme);
     }
-    for e in &scene.edges {
+    let crossings = crate::svg::find_edge_crossing_halos(&scene.edges);
+    for (i, e) in scene.edges.iter().enumerate() {
+        if let Some(halos) = crossings.get(&i) {
+            for &(pt, ux, uy) in halos {
+                let halo_bg = crate::svg::halo_bg_at(pt, scene, theme);
+                let len = 6.5;
+                c.draw_line(
+                    (pt.x - ux * len) as f32,
+                    (pt.y - uy * len) as f32,
+                    (pt.x + ux * len) as f32,
+                    (pt.y + uy * len) as f32,
+                    5.5,
+                    halo_bg,
+                );
+            }
+        }
         draw_edge(&mut c, e, theme);
     }
     for g in &scene.groups {

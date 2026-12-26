@@ -51,10 +51,26 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
         let _ = writeln!(s, "  </g>");
     }
 
-    // Layer 3: Edges (wires + arrowheads)
+    // Layer 3: Edges (wires + circuit-schematic crossing halos + arrowheads)
     if !scene.edges.is_empty() {
         let _ = writeln!(s, r#"  <g id="edges">"#);
-        for e in &scene.edges {
+        let crossings = find_edge_crossing_halos(&scene.edges);
+        for (i, e) in scene.edges.iter().enumerate() {
+            if let Some(halos) = crossings.get(&i) {
+                for &(pt, ux, uy) in halos {
+                    let halo_bg = halo_bg_at(pt, scene, theme);
+                    let len = 6.5;
+                    let _ = writeln!(
+                        s,
+                        r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="5.5" stroke-linecap="round"/>"#,
+                        pt.x - ux * len,
+                        pt.y - uy * len,
+                        pt.x + ux * len,
+                        pt.y + uy * len,
+                        halo_bg.to_hex()
+                    );
+                }
+            }
             write_edge_path(&mut s, e, theme);
         }
         let _ = writeln!(s, "  </g>");
@@ -1522,4 +1538,89 @@ fn xml_esc(s: &str) -> String {
         }
     }
     out
+}
+
+/// Find proper geometric crossings between edges so upper wires render clean circuit-grade break halos.
+pub(crate) fn find_edge_crossing_halos(
+    edges: &[LayoutEdge],
+) -> std::collections::HashMap<usize, Vec<(Point, f64, f64)>> {
+    let mut map: std::collections::HashMap<usize, Vec<(Point, f64, f64)>> =
+        std::collections::HashMap::new();
+    for i in 1..edges.len() {
+        let ei = &edges[i];
+        if ei.points.len() < 2 {
+            continue;
+        }
+        for ej in edges.iter().take(i) {
+            if ej.points.len() < 2 {
+                continue;
+            }
+            for si in 0..ei.points.len() - 1 {
+                let a = ei.points[si];
+                let b = ei.points[si + 1];
+                let dx = b.x - a.x;
+                let dy = b.y - a.y;
+                let len = (dx * dx + dy * dy).sqrt();
+                if len < 4.0 {
+                    continue;
+                }
+                for sj in 0..ej.points.len() - 1 {
+                    let c = ej.points[sj];
+                    let d = ej.points[sj + 1];
+                    if let Some(pt) = proper_segment_intersection(a, b, c, d) {
+                        map.entry(i).or_default().push((pt, dx / len, dy / len));
+                    }
+                }
+            }
+        }
+    }
+    map
+}
+
+fn proper_segment_intersection(a: Point, b: Point, c: Point, d: Point) -> Option<Point> {
+    let eps = 3.0;
+    if a.dist(c) < eps || a.dist(d) < eps || b.dist(c) < eps || b.dist(d) < eps {
+        return None;
+    }
+    if a.x.max(b.x) < c.x.min(d.x) - 0.1
+        || c.x.max(d.x) < a.x.min(b.x) - 0.1
+        || a.y.max(b.y) < c.y.min(d.y) - 0.1
+        || c.y.max(d.y) < a.y.min(b.y) - 0.1
+    {
+        return None;
+    }
+    let rx = b.x - a.x;
+    let ry = b.y - a.y;
+    let sx = d.x - c.x;
+    let sy = d.y - c.y;
+    let denom = rx * sy - ry * sx;
+    if denom.abs() < 1e-6 {
+        return None;
+    }
+    let t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / denom;
+    let u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / denom;
+    if t > 0.03 && t < 0.97 && u > 0.03 && u < 0.97 {
+        Some(Point::new(a.x + t * rx, a.y + t * ry))
+    } else {
+        None
+    }
+}
+
+/// Match the exact surface color behind crossing point `pt` (container fill if inside a group, else canvas bg).
+pub(crate) fn halo_bg_at(pt: Point, scene: &LayoutScene, theme: &Theme) -> Color {
+    let mut color = theme.bg;
+    let alpha = if theme.is_dark { 0.72 } else { 0.68 };
+    for g in &scene.groups {
+        if g.rect.contains_point(pt) {
+            let pal = theme.resolve_tone(g.tone);
+            let shift = ((g.depth as f64) * 0.055).min(0.22);
+            let gbg = if theme.is_dark {
+                pal.group_bg.lerp(Color::hex(0xFFFFFF), shift * 0.45)
+            } else {
+                pal.group_bg.lerp(Color::hex(0x0F172A), shift * 0.25)
+            };
+            color = color.lerp(gbg, alpha);
+        }
+    }
+    color
 }

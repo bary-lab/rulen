@@ -107,7 +107,7 @@ pub fn layout_grid(diag: &Diagram, seed: u64) -> LayoutScene {
             let header_h = grp_opt
                 .map(|g| if g.subtitle.is_some() { 44.0 } else { 36.0 })
                 .unwrap_or(0.0);
-            let pad_top = if grp_opt.is_some() { header_h + 14.0 } else { 0.0 };
+            let pad_top = if grp_opt.is_some() { header_h + 18.0 } else { 0.0 };
 
             let rows = members.len().div_ceil(cols);
             let mut row_y = cur_y + pad_top;
@@ -156,7 +156,9 @@ pub fn layout_grid(diag: &Diagram, seed: u64) -> LayoutScene {
             if let Some(g) = grp_opt {
                 let total_h = (row_y - cur_y) + pad_bottom;
                 let rect = Rect::new(0.0, cur_y, uniform_inner_w + pad_x * 2.0, total_h);
-                let title_w = measure_line(&g.label, 12.5, true, false) + 72.0;
+                let title_w = measure_line(&g.label, 12.5, true, false)
+                    + if g.icon.is_some() { 24.0 } else { 0.0 }
+                    + 22.0;
                 let header_rect = Rect::new(rect.x + 10.0, rect.y + 6.0, title_w.min(rect.w - 20.0), header_h);
                 layout_groups.push(LayoutGroup {
                     id: g.id.clone(),

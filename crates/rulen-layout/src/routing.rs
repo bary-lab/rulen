@@ -135,7 +135,10 @@ pub fn route_edges(
             && plan.src_side == plan.dst_side
             && !plan.src_side.is_vertical();
 
-        let src_key = if is_rainbow_horiz {
+        let src_key = if plan.is_self {
+            // Topmost port on Right side -> hugs top-right corner with ZERO crossings!
+            -1.0e9 - (plan.pair_slot as f64)
+        } else if is_rainbow_horiz {
             // Farther target gets outer port
             if u.rect.cx() > v.rect.cx() {
                 v.rect.cx()
@@ -154,7 +157,10 @@ pub fn route_edges(
             v.rect.cy() + (plan.pair_slot as f64 - 0.5) * 4.0
         };
 
-        let dst_key = if is_rainbow_horiz {
+        let dst_key = if plan.is_self {
+            // Rightmost port on Top side -> hugs top-right corner cleanly!
+            1.0e9 + (plan.pair_slot as f64)
+        } else if is_rainbow_horiz {
             // Shorter span (smaller u.cx when u > v) gets RIGHTMOST (inner) port -> larger sort key!
             if u.rect.cx() > v.rect.cx() {
                 -u.rect.cx()
@@ -267,6 +273,7 @@ pub fn route_edges(
                 plan.dst_side,
                 lane,
                 nodes,
+                groups,
                 &plan.from,
                 &plan.to,
                 horizontal,
@@ -282,6 +289,7 @@ pub fn route_edges(
                 plan.pair_slot,
                 plan.pair_count,
                 nodes,
+                groups,
                 &plan.from,
                 &plan.to,
                 pi,
@@ -468,7 +476,7 @@ pub fn shape_port_point(node: &LayoutNode, side: Side, t: f64) -> Point {
 }
 
 fn route_self_loop(rect: Rect, p0: Point, p1: Point, idx: usize) -> Vec<Point> {
-    let out = 28.0 + (idx as f64) * 16.0;
+    let out = 20.0 + (idx as f64) * 14.0;
     let top_y = rect.y - out;
     let right_x = rect.right() + out;
     vec![
@@ -490,11 +498,12 @@ fn route_back_edge(
     dst_side: Side,
     lane_idx: usize,
     nodes: &[LayoutNode],
+    groups: &[LayoutGroup],
     from_id: &str,
     to_id: &str,
     horizontal: bool,
 ) -> Vec<Point> {
-    let lane_pad = 24.0 + (lane_idx as f64) * 14.0;
+    let lane_pad = 24.0 + (lane_idx as f64) * 26.0;
     if !horizontal {
         let go_right = src_side == Side::Right && dst_side == Side::Right;
         let lo_y = u.y.min(v.y) - 10.0;
@@ -516,11 +525,21 @@ fn route_back_edge(
                 }
             }
         }
-        let lane_x = if go_right {
+        let mut lane_x = if go_right {
             bound_x + lane_pad
         } else {
             bound_x - lane_pad
         };
+        // Keep back-edge rail clear of container vertical borders
+        for g in groups {
+            if g.rect.bottom() >= lo_y && g.rect.y <= hi_y {
+                if (lane_x - g.rect.right()).abs() < 12.0 {
+                    lane_x = g.rect.right() + 14.0;
+                } else if (lane_x - g.rect.x).abs() < 12.0 {
+                    lane_x = g.rect.x - 14.0;
+                }
+            }
+        }
         vec![p0, Point::new(lane_x, p0.y), Point::new(lane_x, p1.y), p1]
     } else {
         let go_bottom = src_side == Side::Bottom && dst_side == Side::Bottom;
@@ -543,13 +562,94 @@ fn route_back_edge(
                 }
             }
         }
-        let lane_y = if go_bottom {
+        let mut lane_y = if go_bottom {
             bound_y + lane_pad
         } else {
             bound_y - lane_pad
         };
+        // Keep back-edge rail clear of container top/bottom borders (e.g. `Ignore / Accept` below BVH cluster)
+        for g in groups {
+            if g.rect.right() >= lo_x && g.rect.x <= hi_x {
+                if go_bottom && (lane_y - g.rect.bottom()).abs() < 16.0 {
+                    lane_y = g.rect.bottom() + 20.0;
+                } else if !go_bottom && (lane_y - g.rect.y).abs() < 16.0 {
+                    lane_y = g.rect.y - 20.0;
+                }
+            }
+        }
         vec![p0, Point::new(p0.x, lane_y), Point::new(p1.x, lane_y), p1]
     }
+}
+
+/// Push a horizontal (`is_horiz = true`) or vertical (`is_horiz = false`) wire trunk
+/// cleanly away from container borders and container header title bands!
+fn repel_from_group_borders(
+    mut coord: f64,
+    span_lo: f64,
+    span_hi: f64,
+    groups: &[LayoutGroup],
+    is_horiz: bool,
+    lo: f64,
+    hi: f64,
+) -> f64 {
+    if lo >= hi || groups.is_empty() {
+        return coord;
+    }
+    for g in groups {
+        if is_horiz {
+            // Only care if horizontal segment spans across this group horizontally
+            if span_hi < g.rect.x - 4.0 || span_lo > g.rect.right() + 4.0 {
+                continue;
+            }
+            // Top border + header title band
+            let near_top_border = (coord - g.rect.y).abs() < 10.0;
+            let in_header_band = coord > g.rect.y
+                && coord < g.header_rect.bottom() + 4.0
+                && span_lo < g.header_rect.right() + 6.0
+                && span_hi > g.header_rect.x - 6.0;
+            if near_top_border || in_header_band {
+                let above = g.rect.y - 12.0;
+                let below = g.header_rect.bottom() + 7.0;
+                if above >= lo && above <= hi {
+                    coord = above;
+                } else if below >= lo && below <= hi {
+                    coord = below;
+                }
+            }
+            // Bottom border
+            if (coord - g.rect.bottom()).abs() < 9.0 {
+                let below = g.rect.bottom() + 11.0;
+                let above = g.rect.bottom() - 11.0;
+                if below >= lo && below <= hi {
+                    coord = below;
+                } else if above >= lo && above <= hi {
+                    coord = above;
+                }
+            }
+        } else {
+            if span_hi < g.rect.y - 4.0 || span_lo > g.rect.bottom() + 4.0 {
+                continue;
+            }
+            if (coord - g.rect.x).abs() < 10.0 {
+                let left = g.rect.x - 12.0;
+                let right = g.rect.x + 12.0;
+                if left >= lo && left <= hi {
+                    coord = left;
+                } else if right >= lo && right <= hi {
+                    coord = right;
+                }
+            } else if (coord - g.rect.right()).abs() < 10.0 {
+                let right = g.rect.right() + 12.0;
+                let left = g.rect.right() - 12.0;
+                if right >= lo && right <= hi {
+                    coord = right;
+                } else if left >= lo && left <= hi {
+                    coord = left;
+                }
+            }
+        }
+    }
+    safe_clamp(coord, lo, hi)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -562,6 +662,7 @@ fn route_orthogonal_forward(
     pair_slot: usize,
     pair_count: usize,
     nodes: &[LayoutNode],
+    groups: &[LayoutGroup],
     from_id: &str,
     to_id: &str,
     edge_ord: usize,
@@ -593,7 +694,16 @@ fn route_orthogonal_forward(
 
         if !between_obs.is_empty() {
             // If the simple 3-segment vertical-horizontal-vertical path is already clear of all obstacles, prefer it!
-            let simple_mid_y = 0.5 * (p0.y + p1.y) + pair_bias;
+            let raw_simple_y = 0.5 * (p0.y + p1.y) + pair_bias;
+            let simple_mid_y = repel_from_group_borders(
+                raw_simple_y,
+                p0.x.min(p1.x),
+                p0.x.max(p1.x),
+                groups,
+                true,
+                p0.y.min(p1.y) + 12.0,
+                p0.y.max(p1.y) - 12.0,
+            );
             let simple_pts = if (p0.x - p1.x).abs() < 2.0 && pair_count == 1 {
                 vec![p0, Point::new(p0.x, p1.y)]
             } else {
@@ -603,23 +713,27 @@ fn route_orthogonal_forward(
                 return simple_pts;
             }
 
-            // Pick a guaranteed-clear vertical corridor X spanning ALL intermediate tiers!
+            // Pick a guaranteed-clear vertical corridor X minimizing total Manhattan travel + container cuts!
             let blocked_x = merge_intervals(
                 between_obs
                     .iter()
                     .map(|o| (o.x - margin, o.right() + margin))
                     .collect(),
             );
-            let target_x = if let Some(wps) = waypoints
-                && !wps.is_empty()
-            {
-                wps[0].0 + pair_bias
-            } else {
-                0.5 * (p0.x + p1.x) + pair_bias
-            };
+            let hint_x = waypoints.and_then(|w| w.first().map(|pt| pt.0 + pair_bias));
             let lane_jit = if p1.x >= p0.x { 4.5 } else { -4.5 }
                 + alternating_offset(edge_ord % 3) * 2.0;
-            let corridor_x = pick_clear_corridor(target_x, &blocked_x, lane_jit);
+            let corridor_x = pick_best_corridor(
+                p0.x,
+                p1.x,
+                hint_x,
+                &blocked_x,
+                lane_jit,
+                groups,
+                y_lo,
+                y_hi,
+                true,
+            );
 
             // Place exit horizontal rail right below source tier and entry rail right above target tier,
             // ordering rails monotonically by horizontal travel direction to avoid double-crossings!
@@ -631,8 +745,24 @@ fn route_orthogonal_forward(
 
             let dir_bias = if p1.x >= p0.x { -6.0 } else { 6.0 };
             let (exit_y, enter_y) = if p0.y < p1.y {
-                let ey = safe_clamp(0.5 * (p0.y + top_obs_y) + dir_bias, p0.y + 12.0, top_obs_y - 10.0);
-                let ny = safe_clamp(0.5 * (bot_obs_y + p1.y) + dir_bias, bot_obs_y + 10.0, p1.y - 12.0);
+                let ey = repel_from_group_borders(
+                    safe_clamp(0.5 * (p0.y + top_obs_y) + dir_bias, p0.y + 12.0, top_obs_y - 10.0),
+                    p0.x.min(corridor_x),
+                    p0.x.max(corridor_x),
+                    groups,
+                    true,
+                    p0.y + 10.0,
+                    top_obs_y - 8.0,
+                );
+                let ny = repel_from_group_borders(
+                    safe_clamp(0.5 * (bot_obs_y + p1.y) + dir_bias, bot_obs_y + 10.0, p1.y - 12.0),
+                    p1.x.min(corridor_x),
+                    p1.x.max(corridor_x),
+                    groups,
+                    true,
+                    bot_obs_y + 8.0,
+                    p1.y - 10.0,
+                );
                 (ey, ny)
             } else {
                 let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + dir_bias, bot_obs_y + 10.0, p0.y - 12.0);
@@ -658,7 +788,16 @@ fn route_orthogonal_forward(
             .collect();
 
         if !between_obs.is_empty() {
-            let simple_mid_x = 0.5 * (p0.x + p1.x) + pair_bias;
+            let raw_simple_x = 0.5 * (p0.x + p1.x) + pair_bias;
+            let simple_mid_x = repel_from_group_borders(
+                raw_simple_x,
+                p0.y.min(p1.y),
+                p0.y.max(p1.y),
+                groups,
+                false,
+                p0.x.min(p1.x) + 12.0,
+                p0.x.max(p1.x) - 12.0,
+            );
             let simple_pts = if (p0.y - p1.y).abs() < 2.0 && pair_count == 1 {
                 vec![p0, Point::new(p1.x, p0.y)]
             } else {
@@ -674,15 +813,19 @@ fn route_orthogonal_forward(
                     .map(|o| (o.y - margin, o.bottom() + margin))
                     .collect(),
             );
-            let target_y = if let Some(wps) = waypoints
-                && !wps.is_empty()
-            {
-                wps[0].1 + pair_bias
-            } else {
-                0.5 * (p0.y + p1.y) + pair_bias
-            };
+            let hint_y = waypoints.and_then(|w| w.first().map(|pt| pt.1 + pair_bias));
             let lane_jit = alternating_offset(edge_ord % 5) * 4.5;
-            let corridor_y = pick_clear_corridor(target_y, &blocked_y, lane_jit);
+            let corridor_y = pick_best_corridor(
+                p0.y,
+                p1.y,
+                hint_y,
+                &blocked_y,
+                lane_jit,
+                groups,
+                x_lo,
+                x_hi,
+                false,
+            );
 
             let left_obs_x = between_obs.iter().map(|o| o.x).fold(f64::INFINITY, f64::min);
             let right_obs_x = between_obs
@@ -722,7 +865,7 @@ fn route_orthogonal_forward(
         return vec![p0, Point::new(p1.x, p0.y)];
     }
 
-    // Standard adjacent-rank orthogonal 3-segment channel routing
+    // Standard adjacent-rank orthogonal 3-segment channel routing with container-border repulsion!
     if src_side.is_vertical() && dst_side.is_vertical() {
         let raw_mid_y = 0.5 * (p0.y + p1.y) + pair_bias;
         let bucket = (raw_mid_y / 14.0).round() as i32;
@@ -732,7 +875,16 @@ fn route_orthogonal_forward(
         let lo = p0.y.min(p1.y) + 14.0;
         let hi = p0.y.max(p1.y) - 14.0;
         let mid_y = if lo < hi {
-            (raw_mid_y + nudge).clamp(lo, hi)
+            let clamped = (raw_mid_y + nudge).clamp(lo, hi);
+            repel_from_group_borders(
+                clamped,
+                p0.x.min(p1.x),
+                p0.x.max(p1.x),
+                groups,
+                true,
+                lo,
+                hi,
+            )
         } else {
             raw_mid_y
         };
@@ -746,7 +898,16 @@ fn route_orthogonal_forward(
         let lo = p0.x.min(p1.x) + 14.0;
         let hi = p0.x.max(p1.x) - 14.0;
         let mid_x = if lo < hi {
-            (raw_mid_x + nudge).clamp(lo, hi)
+            let clamped = (raw_mid_x + nudge).clamp(lo, hi);
+            repel_from_group_borders(
+                clamped,
+                p0.y.min(p1.y),
+                p0.y.max(p1.y),
+                groups,
+                false,
+                lo,
+                hi,
+            )
         } else {
             raw_mid_x
         };
@@ -1000,6 +1161,83 @@ fn merge_intervals(mut ivs: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
         }
     }
     out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pick_best_corridor(
+    c0: f64,
+    c1: f64,
+    hint: Option<f64>,
+    blocked: &[(f64, f64)],
+    jitter: f64,
+    groups: &[LayoutGroup],
+    span_lo: f64,
+    span_hi: f64,
+    vertical_corridor: bool,
+) -> f64 {
+    let mut cands = Vec::new();
+    if let Some(&(lo, _)) = blocked.first() {
+        cands.push(lo - 14.0 - jitter.abs());
+    }
+    if let Some(&(_, hi)) = blocked.last() {
+        cands.push(hi + 14.0 + jitter.abs());
+    }
+    for w in blocked.windows(2) {
+        let gap_lo = w[0].1;
+        let gap_hi = w[1].0;
+        let gap_w = gap_hi - gap_lo;
+        if gap_w >= 8.0 {
+            let mid = 0.5 * (gap_lo + gap_hi);
+            let max_jit = (gap_w * 0.5 - 3.0).max(0.0);
+            cands.push(mid + jitter.clamp(-max_jit, max_jit));
+        }
+    }
+    if cands.is_empty() {
+        return 0.5 * (c0 + c1);
+    }
+
+    cands
+        .into_iter()
+        .min_by(|&a, &b| {
+            let score = |x: f64| -> f64 {
+                // True Manhattan travel distance `|c0 - x| + |x - c1|`
+                let mut cost = (c0 - x).abs() + (x - c1).abs();
+                if let Some(h) = hint {
+                    cost += (x - h).abs() * 0.25;
+                }
+                // Strongly prefer corridors that avoid cutting through unrelated intermediate containers
+                for g in groups {
+                    let overlaps_span = if vertical_corridor {
+                        g.rect.bottom() > span_lo && g.rect.y < span_hi
+                    } else {
+                        g.rect.right() > span_lo && g.rect.x < span_hi
+                    };
+                    if !overlaps_span {
+                        continue;
+                    }
+                    let (g_lo, g_hi) = if vertical_corridor {
+                        (g.rect.x, g.rect.right())
+                    } else {
+                        (g.rect.y, g.rect.bottom())
+                    };
+                    let inside_g = x > g_lo + 4.0 && x < g_hi - 4.0;
+                    let c0_in = c0 >= g_lo && c0 <= g_hi;
+                    let c1_in = c1 >= g_lo && c1 <= g_hi;
+                    if inside_g && (!c0_in || !c1_in) {
+                        cost += 90.0;
+                    }
+                    // Penalize riding directly along a container's outer border
+                    if (x - g_lo).abs() < 8.0 || (x - g_hi).abs() < 8.0 {
+                        cost += 60.0;
+                    }
+                }
+                cost
+            };
+            score(a)
+                .partial_cmp(&score(b))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .unwrap_or(0.5 * (c0 + c1))
 }
 
 fn pick_clear_corridor(orig: f64, blocked: &[(f64, f64)], jitter: f64) -> f64 {
