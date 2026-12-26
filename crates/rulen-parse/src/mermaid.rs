@@ -501,6 +501,7 @@ fn parse_mermaid_sequence(lines: &[(usize, &str)]) -> Result<Diagram, ParseError
         let low = line.to_ascii_lowercase();
 
         if low == "autonumber" {
+            diag.autonumber = true;
             continue;
         }
         if low == "end" {

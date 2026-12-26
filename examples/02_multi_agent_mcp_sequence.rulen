@@ -1,5 +1,6 @@
 diagram: sequence
 theme: stripe-light
+autonumber: true
 title: "多 Agent MCP 协同交互时序 · Multi-Agent MCP Workflow"
 subtitle: "Structured Planning · Parallel Tool Calls · Sandbox Verification Loop"
 
@@ -17,6 +18,8 @@ mcp -->> plan: "AST + layout contracts"
 plan -->>- orch: "Execution DAG (4 stages)"
 
 note over orch, coder: "Zero-dependency budget: release-lite <= 950 KB"
+
+== Autonomous Edit & Sandbox Verification ==
 
 orch ->>+ coder: "Execute Stage 1–3 patches"
 
@@ -41,4 +44,4 @@ loop "Autonomous Edit & Verify (max 6 rounds)" {
 }
 
 coder -->>- orch: "Verified commit + artifacts"
-orch -->>- dev: "Delivered v1.0.0 (637 KB binary)"
+orch -->>- dev: "Delivered v3.0 (sub-1MB binary)"

@@ -228,13 +228,13 @@ pub fn measure_node(node: &Node) -> NodeMeasure {
     let text_block_w = first_row_w.max(sub_w);
     let icon_reserve = if has_icon { 38.0 } else { 0.0 };
     let pad_x = 18.0;
-    let pad_y = 14.0;
+    let pad_y = if subtitle_lines.len() >= 2 { 17.0 } else { 14.0 };
 
     let title_h = (label_lines.len().max(1) as f64) * 18.0;
     let sub_h = if subtitle_lines.is_empty() {
         0.0
     } else {
-        5.0 + (subtitle_lines.len() as f64) * 15.0
+        5.0 + (subtitle_lines.len() as f64) * 15.5
     };
     let content_h = (title_h + sub_h).max(if has_icon { 28.0 } else { 20.0 });
 
@@ -335,9 +335,10 @@ fn measure_table_node(node: &Node) -> NodeMeasure {
 
 /// Measure an edge label pill box (with smart wrapping for very long labels).
 pub fn measure_edge_label(label: &str) -> (f64, f64, Vec<String>) {
-    let lines = wrap_text(label, 11.0, false, false, 165.0);
+    let lines = wrap_text(label, 11.0, false, false, 178.0);
     let max_w = max_lines_width(&lines, 11.0, false, false);
     let w = (max_w + 18.0).max(34.0).ceil();
-    let h = ((lines.len().max(1) as f64) * 14.5 + 8.0).ceil();
+    let extra_pad = if lines.len() > 1 { 12.0 } else { 9.0 };
+    let h = ((lines.len().max(1) as f64) * 15.0 + extra_pad).ceil();
     (w, h, lines)
 }

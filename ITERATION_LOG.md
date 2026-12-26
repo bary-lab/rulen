@@ -143,3 +143,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Added automatic monotonic **column-level ER port attachment** (`match_er_field_row`) snapping crow's-foot connectors directly onto matching `PK` and `FK` table rows (e.g. `orders.id` -> `payments.order_id`, `shipments.order_id`, `order_items.order_id`, `skus.id` -> `order_items.sku_id`) while preserving zero crossings!
 - Fixed `place_edge_labels` segment ranking (`sorted_rank` vs raw index) and added cross-edge wire collision + container-border straddle penalties, centering Raft rainbow back-edge labels along their top arches (`05`) and eliminating `BVH Intersection` branch label ambiguity (`03`).
 - Pixel-verified all 5 updated flagship HD PNGs (`01`, `03`, `04`, `05`, `06`) via `read_file`.
+
+## v2.6.0 — Sequence Diagram Studio Polish (`autonumber`, Phase Dividers, Dog-Ear Notes, Activation-Clear Pills)
+- Added `autonumber: true` (native DSL + Mermaid `autonumber`) rendering crisp circular step number badges (`1`, `2`, ...) inside sequence message pills in both SVG and pure-Rust PNG.
+- Added horizontal sequence phase dividers (`== Phase ==`), folded-corner dog-ear note callouts, matching footer participant icons + bottom accent caps, and full-span lifeline-avoiding fragment header/branch pill positioning (`label_x`/`divider_label_x`).
+- Increased vertical card/pill breathing room for wrapped 2-line subtitles and multi-line edge labels (`metrics.rs`).

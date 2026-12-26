@@ -28,6 +28,12 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
     if let Some(ref s) = diag.subtitle {
         let _ = writeln!(out, "subtitle: {}", quote(s));
     }
+    if diag.autonumber {
+        let _ = writeln!(out, "autonumber: true");
+    }
+    if diag.sketch {
+        let _ = writeln!(out, "sketch: true");
+    }
     out.push('\n');
 
     if diag.kind == DiagramKind::Sequence {
@@ -70,6 +76,9 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
                 SeqEvent::BlockEnd => {
                     indent = indent.saturating_sub(1);
                     let _ = writeln!(out, "{}}}", "  ".repeat(indent));
+                }
+                SeqEvent::Divider(lbl) => {
+                    let _ = writeln!(out, "{}== {lbl} ==", "  ".repeat(indent));
                 }
                 SeqEvent::Activate(who) => {
                     let _ = writeln!(out, "{}activate {who}", "  ".repeat(indent));

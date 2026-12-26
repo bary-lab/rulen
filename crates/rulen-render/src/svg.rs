@@ -108,6 +108,13 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
         }
         let _ = writeln!(s, "  </g>");
     }
+    if !scene.dividers.is_empty() {
+        let _ = writeln!(s, r#"  <g id="sequence-dividers">"#);
+        for d in &scene.dividers {
+            write_seq_divider(&mut s, d, theme);
+        }
+        let _ = writeln!(s, "  </g>");
+    }
     if !scene.notes.is_empty() {
         let _ = writeln!(s, r#"  <g id="notes">"#);
         for note in &scene.notes {
@@ -1169,14 +1176,36 @@ fn write_edge_label(s: &mut String, e: &LayoutEdge, r: Rect, theme: &Theme) {
         theme.edge_label_bg.to_hex(),
         border.to_css()
     );
-    let line_h = 14.5;
+    let mut text_cx = r.cx();
+    if let Some(num) = e.seq_num {
+        let bx = r.x + 12.0;
+        let by = r.cy();
+        let pal = theme.resolve_tone(if e.tone == Tone::Neutral {
+            Tone::Primary
+        } else {
+            e.tone
+        });
+        let _ = writeln!(
+            s,
+            r#"    <circle cx="{bx:.1}" cy="{by:.1}" r="8" fill="{}"/>"#,
+            pal.accent.to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <text x="{bx:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="8.8" font-weight="700" fill="{}">{num}</text>"#,
+            by + 3.0,
+            theme.font_mono,
+            if theme.is_dark { "#0B0E14" } else { "#FFFFFF" }
+        );
+        text_cx = r.x + 22.0 + (r.w - 22.0) * 0.5;
+    }
+    let line_h = 15.0;
     let total_h = (e.label_lines.len().max(1) as f64) * line_h;
-    let top_y = r.cy() - total_h * 0.5 + 11.0;
+    let top_y = r.cy() - total_h * 0.5 + 11.2;
     for (i, line) in e.label_lines.iter().enumerate() {
         let _ = writeln!(
             s,
-            r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" font-weight="500" fill="{}">{}</text>"#,
-            r.cx(),
+            r#"    <text x="{text_cx:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" font-weight="500" fill="{}">{}</text>"#,
             top_y + (i as f64) * line_h,
             theme.font_sans,
             theme.edge_label_text.to_hex(),
@@ -1216,32 +1245,31 @@ fn write_participant_box(
         tone_key(l.tone),
         pal.border.to_hex()
     );
-    // Top accent cap on participant header
-    if !compact {
-        let _ = writeln!(
-            s,
-            r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="3" rx="1.5" fill="{}"/>"#,
-            r.x + 12.0,
-            r.y + 1.0,
-            (r.w - 24.0).max(16.0),
-            pal.accent.to_hex()
-        );
-    }
+    // Accent cap on participant header (top) and footer (bottom)
+    let cap_y = if compact { r.bottom() - 4.0 } else { r.y + 1.0 };
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{cap_y:.1}" width="{:.1}" height="3" rx="1.5" fill="{}"/>"#,
+        r.x + 12.0,
+        (r.w - 24.0).max(16.0),
+        pal.accent.to_hex()
+    );
 
     let has_sub = !compact && l.subtitle.is_some();
-    if !compact
-        && let Some(ref ic) = l.icon
+    if let Some(ref ic) = l.icon
         && let Some(ops) = resolve_icon(ic)
     {
-        let chip = 24.0;
+        let chip = if compact { 20.0 } else { 24.0 };
         let cx = r.x + 12.0;
         let cy = r.cy() - chip * 0.5;
         let _ = writeln!(
             s,
-            r#"    <rect x="{cx:.1}" y="{cy:.1}" width="{chip:.1}" height="{chip:.1}" rx="6.5" fill="{}"/>"#,
+            r#"    <rect x="{cx:.1}" y="{cy:.1}" width="{chip:.1}" height="{chip:.1}" rx="6" fill="{}"/>"#,
             pal.badge_bg.to_hex()
         );
-        write_icon(s, ops, cx + 4.0, cy + 4.0, 16.0, pal.accent, 1.8);
+        let icon_s = if compact { 13.0 } else { 16.0 };
+        let icon_off = (chip - icon_s) * 0.5;
+        write_icon(s, ops, cx + icon_off, cy + icon_off, icon_s, pal.accent, 1.8);
         let tx = cx + chip + 9.0;
         let ty = if has_sub { r.cy() - 2.0 } else { r.cy() + 4.5 };
         let _ = writeln!(
@@ -1251,7 +1279,7 @@ fn write_participant_box(
             theme.text_primary.to_hex(),
             xml_esc(&l.label)
         );
-        if let Some(ref sub) = l.subtitle {
+        if has_sub && let Some(ref sub) = l.subtitle {
             let _ = writeln!(
                 s,
                 r#"    <text x="{tx:.1}" y="{:.1}" font-family="{}" font-size="10" fill="{}">{}</text>"#,
@@ -1354,7 +1382,7 @@ fn write_seq_block_labels(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
     if !b.label.is_empty() {
         let lbl = format!("[{}]", b.label);
         let lw = (lbl.chars().count() as f64 * 6.8 + 16.0).max(48.0);
-        let lx = t.right() + 6.0;
+        let lx = b.label_x;
         let ly = t.y + 2.0;
         let _ = writeln!(
             s,
@@ -1380,7 +1408,7 @@ fn write_seq_block_labels(s: &mut String, b: &LayoutSeqBlock, theme: &Theme) {
         if !dlbl.is_empty() {
             let lbl = format!("{div_kw} [{dlbl}]");
             let lw = (lbl.chars().count() as f64 * 6.5 + 16.0).max(48.0);
-            let lx = b.rect.x + 10.0;
+            let lx = b.divider_label_x;
             let ly = dy + 4.0;
             let _ = writeln!(
                 s,
@@ -1412,17 +1440,76 @@ fn seq_block_tone(kind: rulen_ast::SeqBlockKind) -> Tone {
     }
 }
 
+fn write_seq_divider(s: &mut String, d: &rulen_ast::LayoutDivider, theme: &Theme) {
+    let _ = writeln!(
+        s,
+        r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1" opacity="0.75"/>"#,
+        d.x0,
+        d.y - 2.0,
+        d.x1,
+        d.y - 2.0,
+        theme.divider.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1" opacity="0.75"/>"#,
+        d.x0,
+        d.y + 2.0,
+        d.x1,
+        d.y + 2.0,
+        theme.divider.to_hex()
+    );
+    let bw = (d.label.chars().count() as f64 * 7.2 + 28.0).max(110.0);
+    let cx = 0.5 * (d.x0 + d.x1);
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{bw:.1}" height="22" rx="11" fill="{}" stroke="{}" stroke-width="1.1"/>"#,
+        cx - bw * 0.5,
+        d.y - 11.0,
+        theme.edge_label_bg.to_hex(),
+        theme.primary.with_alpha(150).to_css()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <text x="{cx:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="10.5" font-weight="650" fill="{}">{}</text>"#,
+        d.y + 3.8,
+        theme.font_sans,
+        theme.primary.to_hex(),
+        xml_esc(&d.label)
+    );
+}
+
 fn write_seq_note(s: &mut String, note: &LayoutNote, theme: &Theme) {
     let pal = theme.resolve_tone(note.tone);
     let r = note.rect;
-    let _ = writeln!(
-        s,
-        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="8" fill="{}" stroke="{}" stroke-width="1.2" filter="url(#card-shadow)"/>"#,
+    let fold = 11.0;
+    let d = format!(
+        "M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} Z",
         r.x,
         r.y,
-        r.w,
-        r.h,
+        r.right() - fold,
+        r.y,
+        r.right(),
+        r.y + fold,
+        r.right(),
+        r.bottom(),
+        r.x,
+        r.bottom()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <path d="{d}" fill="{}" stroke="{}" stroke-width="1.2" stroke-linejoin="round" filter="url(#card-shadow)"/>"#,
         pal.fill_top.to_hex(),
+        pal.border.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <path d="M {:.1} {:.1} V {:.1} H {:.1} Z" fill="{}" stroke="{}" stroke-width="1" stroke-linejoin="round"/>"#,
+        r.right() - fold,
+        r.y,
+        r.y + fold,
+        r.right(),
+        pal.badge_bg.to_hex(),
         pal.border.to_hex()
     );
     let line_h = 15.5;
@@ -1432,7 +1519,7 @@ fn write_seq_note(s: &mut String, note: &LayoutNote, theme: &Theme) {
         let _ = writeln!(
             s,
             r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" fill="{}">{}</text>"#,
-            r.cx(),
+            r.cx() - 2.0,
             top_y + (i as f64) * line_h,
             theme.font_sans,
             theme.text_primary.to_hex(),

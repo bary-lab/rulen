@@ -84,6 +84,9 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
     for b in &scene.seq_blocks {
         draw_seq_block_labels(&mut c, b, theme);
     }
+    for d in &scene.dividers {
+        draw_seq_divider(&mut c, d, theme);
+    }
     for note in &scene.notes {
         draw_seq_note(&mut c, note, theme);
     }
@@ -1469,13 +1472,38 @@ fn draw_edge_label(c: &mut Canvas, e: &LayoutEdge, r: Rect, theme: &Theme) {
         Some((border, 1.0)),
         None,
     );
-    let line_h = 14.5;
+    let mut text_cx = r.cx();
+    if let Some(num) = e.seq_num {
+        let bx = (r.x + 12.0) as f32;
+        let by = r.cy() as f32;
+        let pal = theme.resolve_tone(if e.tone == Tone::Neutral {
+            Tone::Primary
+        } else {
+            e.tone
+        });
+        c.draw_circle(bx, by, 8.0, Some(pal.accent), None);
+        c.draw_text(
+            &num.to_string(),
+            bx,
+            by + 3.0,
+            8.8,
+            FontStyle::Mono,
+            TextAlign::Center,
+            if theme.is_dark {
+                Color::hex(0x0B0E14)
+            } else {
+                Color::hex(0xFFFFFF)
+            },
+        );
+        text_cx = r.x + 22.0 + (r.w - 22.0) * 0.5;
+    }
+    let line_h = 15.0;
     let total_h = (e.label_lines.len().max(1) as f64) * line_h;
-    let top_y = r.cy() - total_h * 0.5 + 11.0;
+    let top_y = r.cy() - total_h * 0.5 + 11.2;
     for (i, line) in e.label_lines.iter().enumerate() {
         c.draw_text(
             line,
-            r.cx() as f32,
+            text_cx as f32,
             (top_y + (i as f64) * line_h) as f32,
             11.0,
             FontStyle::Regular,
@@ -1496,24 +1524,24 @@ fn draw_participant_box(
     let rad = theme.card_radius as f32;
     c.draw_rrect_shadow(r, rad, theme.card_shadow, 6.0, 3.0);
     c.draw_rrect_grad(r, rad, pal.fill_top, pal.fill_bottom, Some((pal.border, 1.5)), None);
-    if !compact {
-        c.draw_rrect_fill(
-            Rect::new(r.x + 12.0, r.y + 1.0, (r.w - 24.0).max(16.0), 3.0),
-            1.5,
-            pal.accent,
-        );
-    }
+    let cap_y = if compact { r.bottom() - 4.0 } else { r.y + 1.0 };
+    c.draw_rrect_fill(
+        Rect::new(r.x + 12.0, cap_y, (r.w - 24.0).max(16.0), 3.0),
+        1.5,
+        pal.accent,
+    );
 
     let has_sub = !compact && l.subtitle.is_some();
-    if !compact
-        && let Some(ref ic) = l.icon
+    if let Some(ref ic) = l.icon
         && let Some(ops) = resolve_icon(ic)
     {
-        let chip = 24.0;
+        let chip = if compact { 20.0 } else { 24.0 };
         let cx = r.x + 12.0;
         let cy = r.cy() - chip * 0.5;
-        c.draw_rrect_fill(Rect::new(cx, cy, chip, chip), 6.5, pal.badge_bg);
-        draw_icon(c, ops, cx as f32 + 4.0, cy as f32 + 4.0, 16.0, pal.accent, 1.7);
+        c.draw_rrect_fill(Rect::new(cx, cy, chip, chip), 6.0, pal.badge_bg);
+        let icon_s = if compact { 13.0 } else { 16.0 };
+        let icon_off = ((chip - icon_s as f64) * 0.5) as f32;
+        draw_icon(c, ops, cx as f32 + icon_off, cy as f32 + icon_off, icon_s, pal.accent, 1.7);
         let tx = (cx + chip + 9.0) as f32;
         let ty = if has_sub { r.cy() - 2.0 } else { r.cy() + 4.5 };
         c.draw_text(
@@ -1525,7 +1553,7 @@ fn draw_participant_box(
             TextAlign::Left,
             theme.text_primary,
         );
-        if let Some(ref sub) = l.subtitle {
+        if has_sub && let Some(ref sub) = l.subtitle {
             c.draw_text(
                 sub,
                 tx,
@@ -1623,7 +1651,7 @@ fn draw_seq_block_labels(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
         let lbl = format!("[{}]", b.label);
         let tw = global_fonts().measure_width(&lbl, 11.0, FontStyle::Bold) as f64;
         let lw = (tw + 16.0).max(48.0);
-        let lx = t.right() + 6.0;
+        let lx = b.label_x;
         let ly = t.y + 2.0;
         c.draw_rrect_grad(
             Rect::new(lx, ly, lw, 19.0),
@@ -1652,7 +1680,7 @@ fn draw_seq_block_labels(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
             let lbl = format!("{div_kw} [{dlbl}]");
             let tw = global_fonts().measure_width(&lbl, 10.8, FontStyle::Bold) as f64;
             let lw = (tw + 16.0).max(48.0);
-            let lx = b.rect.x + 10.0;
+            let lx = b.divider_label_x;
             let ly = *dy + 4.0;
             c.draw_rrect_grad(
                 Rect::new(lx, ly, lw, 18.0),
@@ -1686,17 +1714,62 @@ fn png_seq_block_tone(kind: rulen_ast::SeqBlockKind) -> Tone {
     }
 }
 
+fn draw_seq_divider(c: &mut Canvas, d: &rulen_ast::LayoutDivider, theme: &Theme) {
+    let col = theme.divider.with_alpha(190);
+    c.draw_line(d.x0 as f32, (d.y - 2.0) as f32, d.x1 as f32, (d.y - 2.0) as f32, 1.0, col);
+    c.draw_line(d.x0 as f32, (d.y + 2.0) as f32, d.x1 as f32, (d.y + 2.0) as f32, 1.0, col);
+    let tw = global_fonts().measure_width(&d.label, 10.5, FontStyle::Bold) as f64;
+    let bw = (tw + 28.0).max(110.0);
+    let cx = 0.5 * (d.x0 + d.x1);
+    c.draw_rrect_grad(
+        Rect::new(cx - bw * 0.5, d.y - 11.0, bw, 22.0),
+        11.0,
+        theme.edge_label_bg,
+        theme.edge_label_bg,
+        Some((theme.primary.with_alpha(160), 1.1)),
+        None,
+    );
+    c.draw_text(
+        &d.label,
+        cx as f32,
+        (d.y + 3.8) as f32,
+        10.5,
+        FontStyle::Bold,
+        TextAlign::Center,
+        theme.primary,
+    );
+}
+
 fn draw_seq_note(c: &mut Canvas, note: &LayoutNote, theme: &Theme) {
     let pal = theme.resolve_tone(note.tone);
     let r = note.rect;
-    c.draw_rrect_shadow(r, 8.0, theme.card_shadow, 5.0, 2.5);
-    c.draw_rrect_grad(
-        r,
-        8.0,
-        pal.fill_top,
-        pal.fill_bottom,
-        Some((pal.border, 1.2)),
-        None,
+    let fold = 11.0;
+    c.draw_rrect_shadow(r, 4.0, theme.card_shadow, 5.0, 2.5);
+    let body = [
+        Point::new(r.x, r.y),
+        Point::new(r.right() - fold, r.y),
+        Point::new(r.right(), r.y + fold),
+        Point::new(r.right(), r.bottom()),
+        Point::new(r.x, r.bottom()),
+    ];
+    c.fill_polygon(&body, pal.fill_top, pal.fill_bottom);
+    let mut outline = body.to_vec();
+    outline.push(body[0]);
+    c.draw_polyline(&outline, 1.2, pal.border);
+    let ear = [
+        Point::new(r.right() - fold, r.y),
+        Point::new(r.right(), r.y + fold),
+        Point::new(r.right() - fold, r.y + fold),
+    ];
+    c.fill_polygon(&ear, pal.badge_bg, pal.badge_bg);
+    c.draw_polyline(
+        &[
+            Point::new(r.right() - fold, r.y),
+            Point::new(r.right() - fold, r.y + fold),
+            Point::new(r.right(), r.y + fold),
+        ],
+        1.0,
+        pal.border,
     );
     let line_h = 15.5;
     let total_h = (note.lines.len().max(1) as f64) * line_h;
@@ -1704,7 +1777,7 @@ fn draw_seq_note(c: &mut Canvas, note: &LayoutNote, theme: &Theme) {
     for (i, line) in note.lines.iter().enumerate() {
         c.draw_text(
             line,
-            r.cx() as f32,
+            (r.cx() - 2.0) as f32,
             (top_y + (i as f64) * line_h) as f32,
             11.0,
             FontStyle::Regular,

@@ -102,6 +102,17 @@ pub fn parse_native(input: &str) -> Result<Diagram, ParseError> {
         }
 
         if diag.kind == DiagramKind::Sequence {
+            if line.eq_ignore_ascii_case("autonumber") {
+                diag.autonumber = true;
+                continue;
+            }
+            if line.starts_with("==") && line.ends_with("==") && line.len() > 4 {
+                let lbl = line.trim_matches('=').trim().to_string();
+                if !lbl.is_empty() {
+                    diag.seq_events.push(SeqEvent::Divider(lbl));
+                    continue;
+                }
+            }
             if let Some(after) = strip_keyword(line, "activate") {
                 diag.seq_events
                     .push(SeqEvent::Activate(after.trim().to_string()));
@@ -218,8 +229,19 @@ fn try_parse_directive(diag: &mut Diagram, line: &str) -> Result<bool, ParseErro
     let key_lower = key.to_ascii_lowercase();
     if !matches!(
         key_lower.as_str(),
-        "diagram" | "kind" | "type" | "direction" | "dir" | "theme" | "title" | "subtitle"
-            | "routing" | "grid" | "cols"
+        "diagram"
+            | "kind"
+            | "type"
+            | "direction"
+            | "dir"
+            | "theme"
+            | "title"
+            | "subtitle"
+            | "routing"
+            | "grid"
+            | "cols"
+            | "autonumber"
+            | "sketch"
     ) {
         return Ok(false);
     }
@@ -256,6 +278,12 @@ fn try_parse_directive(diag: &mut Diagram, line: &str) -> Result<bool, ParseErro
             {
                 diag.grid_cols = Some(n);
             }
+        }
+        "autonumber" => {
+            diag.autonumber = matches!(val.to_ascii_lowercase().as_str(), "true" | "1" | "yes" | "on");
+        }
+        "sketch" => {
+            diag.sketch = matches!(val.to_ascii_lowercase().as_str(), "true" | "1" | "yes" | "on");
         }
         _ => {}
     }

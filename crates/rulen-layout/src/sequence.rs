@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use rulen_ast::{
-    ArrowKind, Diagram, DiagramKind, LayoutActivation, LayoutEdge, LayoutLifeline, LayoutNote,
-    LayoutScene, LayoutSeqBlock, NoteSide, Point, Rect, SeqBlockKind, SeqEvent, Tone,
+    ArrowKind, Diagram, DiagramKind, LayoutActivation, LayoutDivider, LayoutEdge, LayoutLifeline,
+    LayoutNote, LayoutScene, LayoutSeqBlock, NoteSide, Point, Rect, SeqBlockKind, SeqEvent, Tone,
 };
 
 use crate::metrics::{max_lines_width, measure_edge_label, measure_line, wrap_text};
@@ -104,6 +104,8 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
     let mut notes: Vec<LayoutNote> = Vec::new();
     let mut activations: Vec<LayoutActivation> = Vec::new();
     let mut seq_blocks: Vec<LayoutSeqBlock> = Vec::new();
+    let mut dividers: Vec<LayoutDivider> = Vec::new();
+    let mut msg_counter: usize = 0;
 
     // Open activation stack per participant: Vec<(start_y, tone)>
     let mut open_acts: HashMap<String, Vec<(f64, Tone)>> = HashMap::new();
@@ -188,6 +190,23 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                     let rect = Rect::new(bx0, blk.start_y, (bx1 - bx0).max(160.0), cur_y - blk.start_y);
                     let tab_w = measure_line(blk.kind.tag(), 10.0, true, true) + 22.0;
                     let tab_rect = Rect::new(rect.x, rect.y, tab_w, 22.0);
+                    // Ensure fragment header & branch pills cleanly clear any vertical lifeline activation bar!
+                    let hdr_pill_w = measure_line(&format!("[{}]", blk.label), 11.0, true, false) + 18.0;
+                    let max_div_w = blk
+                        .dividers
+                        .iter()
+                        .map(|(_, dl)| measure_line(&format!("else [{dl}]"), 10.8, true, false) + 18.0)
+                        .fold(64.0_f64, f64::max);
+                    let mut label_x = tab_rect.right() + 6.0;
+                    let mut divider_label_x = rect.x + 10.0;
+                    for &lx in &xs {
+                        if label_x < lx + 12.0 && label_x + hdr_pill_w > lx - 12.0 {
+                            label_x = lx + 16.0;
+                        }
+                        if divider_label_x < lx + 12.0 && divider_label_x + max_div_w > lx - 12.0 {
+                            divider_label_x = lx + 16.0;
+                        }
+                    }
 
                     // Propagate span to parent block
                     if let Some(parent) = block_stack.last_mut() {
@@ -202,10 +221,22 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         label: blk.label,
                         rect,
                         tab_rect,
+                        label_x,
+                        divider_label_x,
                         dividers: blk.dividers,
                     });
                 }
                 cur_y += 16.0;
+            }
+            SeqEvent::Divider(label) => {
+                cur_y += 14.0;
+                dividers.push(LayoutDivider {
+                    y: cur_y + 12.0,
+                    x0: xs[0] - box_w[0] * 0.45,
+                    x1: xs[p_count - 1] + box_w[p_count - 1] * 0.45,
+                    label: label.clone(),
+                });
+                cur_y += 38.0;
             }
             SeqEvent::Note {
                 side,
@@ -264,10 +295,18 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                 else {
                     continue;
                 };
+                msg_counter += 1;
+                let seq_num = diag.autonumber.then_some(msg_counter);
+                let num_extra_w = if seq_num.is_some() { 22.0 } else { 0.0 };
                 let (lw, lh, lines) = if label.is_empty() {
-                    (0.0, 0.0, Vec::new())
+                    if seq_num.is_some() {
+                        (26.0, 22.0, Vec::new())
+                    } else {
+                        (0.0, 0.0, Vec::new())
+                    }
                 } else {
-                    measure_edge_label(label)
+                    let (w, h, ls) = measure_edge_label(label);
+                    (w + num_extra_w, h.max(24.0), ls)
                 };
 
                 let from_depth = open_acts.get(from).map(|s| s.len()).unwrap_or(0);
@@ -314,6 +353,7 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         corner_radius: 8.0,
                         is_self_loop: true,
                         is_back_edge: false,
+                        seq_num,
                     });
                     cur_y += loop_h + 24.0;
                 } else {
@@ -360,6 +400,7 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         corner_radius: 0.0,
                         is_self_loop: false,
                         is_back_edge: !going_right,
+                        seq_num,
                     });
 
                     if *activate_target {
@@ -428,6 +469,12 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
         for b in &mut seq_blocks {
             b.rect.x += shift_x;
             b.tab_rect.x += shift_x;
+            b.label_x += shift_x;
+            b.divider_label_x += shift_x;
+        }
+        for d in &mut dividers {
+            d.x0 += shift_x;
+            d.x1 += shift_x;
         }
         for n in &mut notes {
             n.rect.x += shift_x;
@@ -480,12 +527,14 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
         width,
         height,
         header_height,
+        sketch: diag.sketch,
         groups: Vec::new(),
         nodes: Vec::new(),
         edges,
         lifelines,
         activations,
         seq_blocks,
+        dividers,
         notes,
         seed_used: seed,
     }

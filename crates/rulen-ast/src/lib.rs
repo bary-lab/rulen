@@ -401,6 +401,7 @@ pub enum SeqEvent {
         label: String,
     },
     BlockEnd,
+    Divider(String),
 }
 
 /// Complete parsed diagram IR.
@@ -413,6 +414,8 @@ pub struct Diagram {
     pub routing: RoutingMode,
     pub theme: Option<String>,
     pub grid_cols: Option<usize>,
+    pub autonumber: bool,
+    pub sketch: bool,
     pub nodes: Vec<Node>,
     pub groups: Vec<Group>,
     pub edges: Vec<Edge>,
@@ -595,6 +598,7 @@ pub struct LayoutEdge {
     pub corner_radius: f64,
     pub is_self_loop: bool,
     pub is_back_edge: bool,
+    pub seq_num: Option<usize>,
 }
 
 /// Sequence lifeline geometry.
@@ -629,7 +633,18 @@ pub struct LayoutSeqBlock {
     pub label: String,
     pub rect: Rect,
     pub tab_rect: Rect,
+    pub label_x: f64,
+    pub divider_label_x: f64,
     pub dividers: Vec<(f64, String)>,
+}
+
+/// Sequence horizontal phase divider banner (`== Phase ==`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutDivider {
+    pub y: f64,
+    pub x0: f64,
+    pub x1: f64,
+    pub label: String,
 }
 
 /// Sequence note callout geometry.
@@ -649,12 +664,14 @@ pub struct LayoutScene {
     pub width: f64,
     pub height: f64,
     pub header_height: f64,
+    pub sketch: bool,
     pub groups: Vec<LayoutGroup>,
     pub nodes: Vec<LayoutNode>,
     pub edges: Vec<LayoutEdge>,
     pub lifelines: Vec<LayoutLifeline>,
     pub activations: Vec<LayoutActivation>,
     pub seq_blocks: Vec<LayoutSeqBlock>,
+    pub dividers: Vec<LayoutDivider>,
     pub notes: Vec<LayoutNote>,
     pub seed_used: u64,
 }
