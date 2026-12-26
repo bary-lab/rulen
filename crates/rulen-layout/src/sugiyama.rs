@@ -242,11 +242,31 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
         rank_main_size[r] = max_s.max(24.0);
     }
 
-    // Extra spacing between ranks when nested container membership changes
+    // Compute max edge label extent crossing each inter-rank gap so LR edge labels sit cleanly on-wire!
+    let mut rank_label_gap = vec![0.0_f64; num_ranks];
+    for &(eidx, u, v, _) in &dag_edges {
+        if let Some(ref lbl) = diag.edges[eidx].label {
+            let (lw, lh, _) = crate::metrics::measure_edge_label(lbl);
+            let r_lo = vnodes[u].rank.min(vnodes[v].rank);
+            let r_hi = vnodes[u].rank.max(vnodes[v].rank);
+            if r_hi == r_lo + 1 {
+                let needed = if horizontal {
+                    (lw + 32.0).min(138.0)
+                } else {
+                    (lh + 34.0).min(96.0)
+                };
+                if needed > rank_label_gap[r_lo] {
+                    rank_label_gap[r_lo] = needed;
+                }
+            }
+        }
+    }
+
+    // Extra spacing between ranks when nested container membership changes or wide labels sit between ranks
     let mut cursor = 0.0;
     for r in 0..num_ranks {
         rank_main_pos[r] = cursor;
-        let mut gap = cfg.rank_sep;
+        let mut gap = cfg.rank_sep.max(rank_label_gap[r]);
         if r + 1 < num_ranks && rank_crosses_group_boundary(&layers[r], &layers[r + 1], &vnodes) {
             gap += 26.0;
         }

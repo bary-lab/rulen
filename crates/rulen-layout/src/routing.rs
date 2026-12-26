@@ -438,6 +438,26 @@ pub fn shape_port_point(node: &LayoutNode, side: Side, t: f64) -> Point {
                 Side::Right => Point::new(r.right(), r.cy()),
             }
         }
+        NodeShape::Queue => {
+            let sk = 14.0;
+            match side {
+                Side::Top => Point::new(r.x + sk + (r.w - sk) * t, r.y),
+                Side::Bottom => Point::new(r.x + (r.w - sk) * t, r.bottom()),
+                Side::Left => Point::new(r.x + sk * (1.0 - t), r.y + r.h * t),
+                Side::Right => Point::new(r.right() - sk * t, r.y + r.h * t),
+            }
+        }
+        NodeShape::Cylinder => {
+            let ry = 10.0_f64.min(r.h * 0.16);
+            let u = (2.0 * t - 1.0).clamp(-0.92, 0.92);
+            let arc = (1.0 - u * u).sqrt();
+            match side {
+                Side::Top => Point::new(r.x + r.w * t, r.y + ry * (1.0 - arc)),
+                Side::Bottom => Point::new(r.x + r.w * t, r.bottom() - ry * (1.0 - arc)),
+                Side::Left => Point::new(r.x, r.y + ry + (r.h - 2.0 * ry) * t),
+                Side::Right => Point::new(r.right(), r.y + ry + (r.h - 2.0 * ry) * t),
+            }
+        }
         _ => match side {
             Side::Top => Point::new(r.x + r.w * t, r.y),
             Side::Bottom => Point::new(r.x + r.w * t, r.bottom()),

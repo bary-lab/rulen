@@ -102,3 +102,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Added architectural corner registration ticks on `Blueprint` canvas framing.
 - Reversed opposing skip-tier exit-rail staggering to eliminate double crossings on `06_layered_system_architecture`.
 - Added `examples/07_mermaid_compat.mmd` demonstrating zero-migration Mermaid compatibility and rendered full 5-theme visual gallery.
+
+## v1.6.0 — Visual Craft Sprint 6: Exact Queue/Cylinder Perimeter Attachment & Label-Aware Rank Spacing
+- Implemented exact slanted-edge port geometry for `NodeShape::Queue` (parallelogram) and curved-rim ellipse port attachment for `NodeShape::Cylinder` in `rulen-layout::routing::shape_port_point` so arrowheads kiss the exact slanted/curved perimeter flush.
+- Added label-aware inter-rank gap expansion in `rulen-layout::sugiyama` so horizontal LR edge labels (e.g., `"HTTPS TLS 1.3"`, `"TraceRayEXT"`) fit cleanly centered on their own wires without vertical displacement.

@@ -65,21 +65,21 @@
     <polygon points="845.2,716.0 840.8,706.5 845.2,708.6 849.8,706.5" fill="#64748B"/>
     <path d="M 880.2 642.0 L 880.2 679.0 Q 880.2 689.0 890.2 689.0 L 1135.2 689.0 Q 1145.2 689.0 1145.2 699.0 L 1145.2 716.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="1145.2,716.0 1140.8,706.5 1145.2,708.6 1149.8,706.5" fill="#64748B"/>
-    <path d="M 1420.2 782.0 L 1420.2 822.0 Q 1420.2 832.0 1410.2 832.0 L 1357.8 832.0 Q 1347.8 832.0 1347.8 842.0 L 1347.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="1347.8,882.0 1343.3,872.5 1347.8,874.6 1352.3,872.5" fill="#64748B"/>
-    <path d="M 785.8 642.0 L 785.8 675.0 Q 785.8 685.0 775.8 685.0 L 711.2 685.0 Q 701.2 685.0 701.2 695.0 L 701.2 829.2 Q 701.2 838.0 692.5 838.0 L 690.6 838.0 Q 681.8 838.0 681.8 846.8 L 681.8 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="681.8,882.0 677.3,872.5 681.8,874.6 686.3,872.5" fill="#64748B"/>
-    <path d="M 919.4 782.0 L 919.4 832.0 Q 919.4 842.0 909.4 842.0 L 817.2 842.0 Q 807.2 842.0 807.2 852.0 L 807.2 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="807.2,882.0 802.7,872.5 807.2,874.6 811.7,872.5" fill="#64748B"/>
-    <path d="M 738.6 642.0 L 738.6 675.0 Q 738.6 685.0 728.6 685.0 L 627.5 685.0 Q 617.5 685.0 617.5 695.0 L 617.5 917.5 Q 617.5 927.5 607.5 927.5 L 434.8 927.5 Q 424.8 927.5 424.8 917.5 L 424.8 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="424.8,891.0 429.3,900.5 424.8,898.4 420.3,900.5" fill="#FBBF24"/>
-    <path d="M 771.1 782.0 L 771.1 826.5 Q 771.1 836.5 761.1 836.5 L 560.2 836.5 Q 550.2 836.5 550.2 846.5 L 550.2 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="550.2,891.0 545.7,881.5 550.2,883.6 554.7,881.5" fill="#FBBF24"/>
-    <path d="M 1145.2 782.0 L 1145.2 812.0 Q 1145.2 822.0 1155.2 822.0 L 1207.7 822.0 Q 1217.7 822.0 1217.7 832.0 L 1217.7 882.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
-    <polygon points="1217.7,882.0 1213.2,872.5 1217.7,874.6 1222.2,872.5" fill="#64748B"/>
-    <path d="M 550.2 957.0 L 550.2 1001.5 Q 550.2 1011.5 540.2 1011.5 L 497.5 1011.5 Q 487.5 1011.5 487.5 1021.5 L 487.5 1066.0" stroke="#22D3EE" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 1420.2 782.0 L 1420.2 823.0 Q 1420.2 833.0 1410.2 833.0 L 1357.8 833.0 Q 1347.8 833.0 1347.8 843.0 L 1347.8 884.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="1347.8,884.0 1343.3,874.5 1347.8,876.6 1352.3,874.5" fill="#64748B"/>
+    <path d="M 785.8 642.0 L 785.8 675.0 Q 785.8 685.0 775.8 685.0 L 711.2 685.0 Q 701.2 685.0 701.2 695.0 L 701.2 830.2 Q 701.2 839.0 692.5 839.0 L 690.6 839.0 Q 681.8 839.0 681.8 847.8 L 681.8 884.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="681.8,884.0 677.3,874.5 681.8,876.6 686.3,874.5" fill="#64748B"/>
+    <path d="M 919.4 782.0 L 919.4 833.0 Q 919.4 843.0 909.4 843.0 L 817.2 843.0 Q 807.2 843.0 807.2 853.0 L 807.2 884.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="807.2,884.0 802.7,874.5 807.2,876.6 811.7,874.5" fill="#64748B"/>
+    <path d="M 738.6 642.0 L 738.6 675.0 Q 738.6 685.0 728.6 685.0 L 627.5 685.0 Q 617.5 685.0 617.5 695.0 L 617.5 917.5 Q 617.5 927.5 607.5 927.5 L 446.0 927.5 Q 436.0 927.5 436.0 917.5 L 436.0 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="436.0,891.0 440.5,900.5 436.0,898.4 431.5,900.5" fill="#FBBF24"/>
+    <path d="M 771.1 782.0 L 771.1 826.5 Q 771.1 836.5 761.1 836.5 L 563.0 836.5 Q 553.0 836.5 553.0 846.5 L 553.0 891.0" stroke="#FBBF24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="553.0,891.0 548.5,881.5 553.0,883.6 557.5,881.5" fill="#FBBF24"/>
+    <path d="M 1145.2 782.0 L 1145.2 813.0 Q 1145.2 823.0 1155.2 823.0 L 1207.7 823.0 Q 1217.7 823.0 1217.7 833.0 L 1217.7 884.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+    <polygon points="1217.7,884.0 1213.2,874.5 1217.7,876.6 1222.2,874.5" fill="#64748B"/>
+    <path d="M 539.0 957.0 L 539.0 1001.5 Q 539.0 1011.5 529.0 1011.5 L 497.5 1011.5 Q 487.5 1011.5 487.5 1021.5 L 487.5 1066.0" stroke="#22D3EE" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     <polygon points="487.5,1066.0 483.0,1056.5 487.5,1058.6 492.0,1056.5" fill="#22D3EE"/>
-    <path d="M 424.8 957.0 L 424.8 1006.0 Q 424.8 1016.0 414.8 1016.0 L 107.8 1016.0 Q 97.8 1016.0 97.8 1026.0 L 97.8 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+    <path d="M 422.0 957.0 L 422.0 1006.0 Q 422.0 1016.0 412.0 1016.0 L 107.8 1016.0 Q 97.8 1016.0 97.8 1026.0 L 97.8 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
     <polygon points="97.8,1075.0 93.3,1065.5 97.8,1067.6 102.3,1065.5" fill="#64748B"/>
     <path d="M 732.8 476.0 L 732.8 522.0 Q 732.8 532.0 722.8 532.0 L 619.5 532.0 Q 609.5 532.0 609.5 542.0 L 609.5 1103.2 Q 609.5 1111.5 601.2 1111.5 L 599.4 1111.5 Q 591.1 1111.5 591.1 1119.8 L 591.1 1167.0 Q 591.1 1177.0 581.1 1177.0 L 383.1 1177.0 Q 373.1 1177.0 373.1 1167.0 L 373.1 1121.5 Q 373.1 1111.5 363.1 1111.5 L 269.2 1111.5 Q 259.2 1111.5 259.2 1101.5 L 259.2 1075.0" stroke="#64748B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
     <polygon points="259.2,1075.0 263.7,1084.5 259.2,1082.4 254.7,1084.5" fill="#64748B"/>
@@ -278,22 +278,22 @@
     <text x="833.0" y="669.4" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Authorize Charge</text>
     <rect x="965.7" y="677.5" width="94.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="1012.7" y="692.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Reserve Stock</text>
-    <rect x="1370.2" y="795.5" width="100.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="1420.2" y="810.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Session Lookup</text>
+    <rect x="1370.2" y="796.0" width="100.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="1420.2" y="811.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Session Lookup</text>
     <rect x="694.2" y="673.5" width="75.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="731.7" y="688.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">ACID Write</text>
-    <rect x="871.9" y="800.5" width="95.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="919.4" y="815.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Ledger Commit</text>
+    <rect x="871.9" y="801.0" width="95.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="919.4" y="816.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Ledger Commit</text>
     <rect x="574.0" y="794.8" width="87.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
     <text x="617.5" y="810.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">OrderCreated</text>
     <rect x="720.6" y="797.8" width="101.0" height="23.0" rx="6" fill="#131824" stroke="rgba(251,191,36,0.686)" stroke-width="1"/>
     <text x="771.1" y="813.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">PaymentSettled</text>
-    <rect x="1099.2" y="796.1" width="92.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="1145.2" y="811.4" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Stock Counter</text>
-    <rect x="501.7" y="972.8" width="97.0" height="23.0" rx="6" fill="#131824" stroke="rgba(34,211,238,0.686)" stroke-width="1"/>
-    <text x="550.2" y="988.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Streaming Sink</text>
-    <rect x="382.3" y="975.0" width="85.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
-    <text x="424.8" y="990.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Audit Events</text>
+    <rect x="1099.2" y="796.7" width="92.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="1145.2" y="812.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Stock Counter</text>
+    <rect x="490.5" y="972.8" width="97.0" height="23.0" rx="6" fill="#131824" stroke="rgba(34,211,238,0.686)" stroke-width="1"/>
+    <text x="539.0" y="988.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Streaming Sink</text>
+    <rect x="379.5" y="975.0" width="85.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
+    <text x="422.0" y="990.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">Audit Events</text>
     <rect x="439.1" y="1165.5" width="86.0" height="23.0" rx="6" fill="#131824" stroke="#2B354B" stroke-width="1"/>
     <text x="482.1" y="1180.8" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11" font-weight="500" fill="#CBD5E1">OTLP Traces</text>
   </g>
