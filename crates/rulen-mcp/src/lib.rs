@@ -7,13 +7,13 @@ use std::io::{self, BufRead, BufReader, Write};
 use rulen_ast::LayoutEval;
 use rulen_layout::{evaluate_scene, layout, layout_autofix};
 use rulen_parse::{parse, to_rulen_dsl};
-use rulen_render::{render_ascii, render_png, render_svg, render_unicode};
+use rulen_render::{render_ascii, render_html, render_png, render_svg, render_unicode};
 use rulen_theme::{icons::all_icon_names, Theme};
 
 use crate::json::{escape_json_str, parse_json, Json};
 
 /// Compact MCP `tools/list` schema JSON (strictly < 1,000 tokens!).
-pub const TOOLS_LIST_JSON: &str = r#"{"tools":[{"name":"render_diagram","description":"Render Rulen DSL or Mermaid diagram to SVG, PNG, Unicode, or ASCII with optional multi-seed layout autofix and hand-drawn sketch mode.","inputSchema":{"type":"object","properties":{"source":{"type":"string","description":"Rulen DSL or Mermaid source"},"format":{"type":"string","enum":["svg","png","unicode","ascii"]},"theme":{"type":"string","enum":["linear-dark","stripe-light","blueprint","notion","nord","vercel-mono"]},"autofix":{"type":"boolean"},"sketch":{"type":"boolean"},"scale":{"type":"number"},"output_path":{"type":"string","description":"Optional file path to save output"}},"required":["source"]}},{"name":"eval_layout","description":"Score diagram layout quality (crossings, overlaps, edge length, aspect ratio) and optionally optimize across seeds.","inputSchema":{"type":"object","properties":{"source":{"type":"string"},"autofix":{"type":"boolean"},"seeds":{"type":"integer"}},"required":["source"]}},{"name":"convert_mermaid","description":"Convert Mermaid flowchart/sequence/state/er source to native Rulen DSL.","inputSchema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}},{"name":"list_capabilities","description":"List available themes, diagram types, shapes, and built-in vector icons.","inputSchema":{"type":"object","properties":{}}}]}"#;
+pub const TOOLS_LIST_JSON: &str = r#"{"tools":[{"name":"render_diagram","description":"Render Rulen DSL or Mermaid diagram to SVG, PNG, HTML, Unicode, or ASCII with optional multi-seed layout autofix and sketch mode.","inputSchema":{"type":"object","properties":{"source":{"type":"string","description":"Rulen DSL or Mermaid source"},"format":{"type":"string","enum":["svg","png","html","unicode","ascii"]},"theme":{"type":"string","enum":["linear-dark","stripe-light","blueprint","notion","nord","vercel-mono"]},"autofix":{"type":"boolean"},"sketch":{"type":"boolean"},"scale":{"type":"number"},"output_path":{"type":"string","description":"Optional file path to save output"}},"required":["source"]}},{"name":"eval_layout","description":"Score diagram layout quality (crossings, overlaps, edge length, aspect ratio) and optionally optimize across seeds.","inputSchema":{"type":"object","properties":{"source":{"type":"string"},"autofix":{"type":"boolean"},"seeds":{"type":"integer"}},"required":["source"]}},{"name":"convert_mermaid","description":"Convert Mermaid flowchart/sequence/state/er source to native Rulen DSL.","inputSchema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}},{"name":"list_capabilities","description":"List available themes, diagram types, shapes, and built-in vector icons.","inputSchema":{"type":"object","properties":{}}}]}"#;
 
 /// Run the MCP stdio JSON-RPC 2.0 event loop (supports both line-delimited JSON and Content-Length framing).
 pub fn run_stdio() -> io::Result<()> {
@@ -189,6 +189,24 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                             false,
                         )
                     }
+                }
+                "html" => {
+                    let out = render_html(&scene, &theme);
+                    if let Some(path) = output_path {
+                        if let Err(e) = std::fs::write(path, &out) {
+                            return (format!("failed writing {path}: {e}"), true);
+                        }
+                        return (
+                            format!(
+                                r#"{{"ok":true,"format":"html","path":{},"bytes":{},"eval":{}}}"#,
+                                escape_json_str(path),
+                                out.len(),
+                                eval_to_json(&eval)
+                            ),
+                            false,
+                        );
+                    }
+                    (out, false)
                 }
                 "unicode" => {
                     let out = render_unicode(&scene);

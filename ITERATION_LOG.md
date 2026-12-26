@@ -160,3 +160,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Slashed cold CLI PNG launch time from **`71.71 ms` down to `37.94 ms`** on CJK+Latin 12-service microservices (`2.15×` faster than Graphviz C/Cairo!) and **`17.32 ms`** on Latin diagrams!
 - Added Windows & Apple TrueType Format-0 `kern` pair kerning and zero-`sqrt` axis-aligned fast paths in `Canvas::draw_line` (`png.rs`).
 - Verified `release-lite` binary size: **`686 KB` (`702,480 bytes`, well below `950 KB`)**.
+
+## v2.9.0 — Standalone Interactive HTML5 Viewer (`--format html`), Live `rulen watch` & Mermaid `style` Colors
+- Added zero-dependency self-contained HTML5 viewer (`rulen-render::html`, `--format html` / `.html` auto-detect, also exposed in MCP `render_diagram`) featuring smooth pan/zoom, live node search (`/`), click-to-inspect metadata & connection drawer, and one-click SVG download.
+- Added zero-dependency live hot-reload `rulen watch <input> -o <output>` printing real-time render latency and layout quality score on every save.
+- Upgraded Mermaid flowchart parser to preserve custom `style <node> fill:#...,stroke:#...` hex colors and tones.

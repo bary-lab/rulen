@@ -155,7 +155,27 @@ fn parse_mermaid_flowchart(
                 }
                 continue;
             }
-            if low.starts_with("style ") || low.starts_with("linkstyle ") || low.starts_with("click ") {
+            if low.starts_with("style ") {
+                let mut parts = stmt.split_whitespace();
+                let _ = parts.next();
+                if let Some(nid) = parts.next() {
+                    let css: String = parts.collect::<Vec<_>>().join(" ");
+                    let (fill_hex, stroke_hex) = extract_css_colors(&css);
+                    let tone = infer_tone_from_css(&css);
+                    let idx = diag.ensure_node(nid, group_stack.last().map(String::as_str));
+                    if let Some(f) = fill_hex {
+                        diag.nodes[idx].custom_fill = Some(f);
+                    }
+                    if let Some(s) = stroke_hex {
+                        diag.nodes[idx].custom_stroke = Some(s);
+                    }
+                    if diag.nodes[idx].tone == Tone::Neutral {
+                        diag.nodes[idx].tone = tone;
+                    }
+                }
+                continue;
+            }
+            if low.starts_with("linkstyle ") || low.starts_with("click ") {
                 continue;
             }
 
@@ -937,6 +957,26 @@ fn split_unbracketed(s: &str, delim: char) -> Vec<&str> {
     }
     out.push(&s[start..]);
     out
+}
+
+fn extract_css_colors(css: &str) -> (Option<String>, Option<String>) {
+    let mut fill = None;
+    let mut stroke = None;
+    for part in css.split(',') {
+        let p = part.trim();
+        if let Some((k, v)) = p.split_once(':') {
+            let key = k.trim().to_ascii_lowercase();
+            let val = v.trim();
+            if val.starts_with('#') && (val.len() == 4 || val.len() == 7 || val.len() == 9) {
+                if key == "fill" {
+                    fill = Some(val.to_string());
+                } else if key == "stroke" {
+                    stroke = Some(val.to_string());
+                }
+            }
+        }
+    }
+    (fill, stroke)
 }
 
 fn infer_tone_from_css(css: &str) -> Tone {

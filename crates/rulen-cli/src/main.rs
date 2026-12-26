@@ -7,7 +7,7 @@ use std::time::Instant;
 use rulen_layout::{evaluate_scene, layout, layout_autofix};
 use rulen_mcp::eval_to_json;
 use rulen_parse::{parse, to_rulen_dsl};
-use rulen_render::{render_ascii, render_png, render_svg, render_unicode};
+use rulen_render::{render_ascii, render_html, render_png, render_svg, render_unicode};
 use rulen_theme::{icons::all_icon_names, Theme};
 
 fn main() {
@@ -19,6 +19,7 @@ fn main() {
 
     let code = match args[0].as_str() {
         "render" => cmd_render(&args[1..]),
+        "watch" => cmd_watch(&args[1..]),
         "eval" => cmd_eval(&args[1..]),
         "convert" | "fmt" => cmd_convert(&args[1..]),
         "bench" => cmd_bench(&args[1..]),
@@ -69,8 +70,9 @@ fn print_help() {
         "rulen {} — Sub-1MB pure-Rust modern architecture & flowchart engine
 
 USAGE:
-  rulen render <input|-> [-o <output>] [--format svg|png|unicode|ascii]
+  rulen render <input|-> [-o <output>] [--format svg|png|html|unicode|ascii]
                          [--theme <name>] [--scale <f>] [--sketch] [--autofix] [--seeds <n>] [--seed <n>]
+  rulen watch  <input> -o <output> [--theme <name>] [--scale <f>] [--sketch] [--autofix]
   rulen eval   <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
   rulen convert <input|-> [-o <output>]
   rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
@@ -101,6 +103,9 @@ fn infer_format(explicit: Option<&str>, out_path: Option<&str>) -> String {
         let low = p.to_ascii_lowercase();
         if low.ends_with(".png") {
             return "png".to_string();
+        }
+        if low.ends_with(".html") || low.ends_with(".htm") {
+            return "html".to_string();
         }
         if low.ends_with(".txt") || low.ends_with(".ansi") {
             return "unicode".to_string();
@@ -215,6 +220,13 @@ fn cmd_render(args: &[String]) -> i32 {
                 return 1;
             }
         }
+        "html" => {
+            let html = render_html(&scene, &theme);
+            if let Err(e) = emit_text(output.as_deref(), &html) {
+                eprintln!("{e}");
+                return 1;
+            }
+        }
         "unicode" => {
             let text = render_unicode(&scene);
             if let Err(e) = emit_text(output.as_deref(), &text) {
@@ -325,6 +337,7 @@ fn cmd_eval(args: &[String]) -> i32 {
         let fmt = infer_format(None, Some(out_path));
         let res = match fmt.as_str() {
             "png" => write_output_bytes(out_path, &render_png(&scene, &theme, scale)),
+            "html" => emit_text(Some(out_path), &render_html(&scene, &theme)),
             "unicode" => emit_text(Some(out_path), &render_unicode(&scene)),
             "ascii" => emit_text(Some(out_path), &render_ascii(&scene)),
             _ => emit_text(Some(out_path), &render_svg(&scene, &theme)),
@@ -428,6 +441,100 @@ fn cmd_convert(args: &[String]) -> i32 {
         return 1;
     }
     0
+}
+
+fn cmd_watch(args: &[String]) -> i32 {
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut theme_override: Option<String> = None;
+    let mut scale: f64 = 2.0;
+    let mut autofix = false;
+    let mut sketch = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--output" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            "-t" | "--theme" => {
+                i += 1;
+                theme_override = args.get(i).cloned();
+            }
+            "--scale" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    scale = v;
+                }
+            }
+            "--autofix" => autofix = true,
+            "--sketch" => sketch = true,
+            val if input.is_none() => input = Some(val.to_string()),
+            other => {
+                eprintln!("unrecognized option: {other}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    let (Some(inp), Some(out_path)) = (input, output) else {
+        eprintln!("usage: rulen watch <input> -o <output> [--theme <name>] [--autofix] [--sketch]");
+        return 2;
+    };
+
+    let fmt = infer_format(None, Some(&out_path));
+    println!("Watching '{inp}' -> '{out_path}' ({fmt}) ... press Ctrl+C to stop");
+    let mut last_mtime = None;
+
+    loop {
+        let mtime = std::fs::metadata(&inp).and_then(|m| m.modified()).ok();
+        if mtime != last_mtime {
+            last_mtime = mtime;
+            let t0 = Instant::now();
+            match std::fs::read_to_string(&inp) {
+                Ok(src) => match parse(&src) {
+                    Ok(mut diag) => {
+                        if sketch {
+                            diag.sketch = true;
+                        }
+                        let (scene, eval) = if autofix {
+                            let (s, e, _) = layout_autofix(&diag, 12);
+                            (s, e)
+                        } else {
+                            let s = layout(&diag, 0);
+                            let e = evaluate_scene(&s);
+                            (s, e)
+                        };
+                        let theme_name = theme_override
+                            .as_deref()
+                            .or(diag.theme.as_deref())
+                            .unwrap_or("linear-dark");
+                        let theme = Theme::by_name(theme_name);
+                        let res = match fmt.as_str() {
+                            "png" => write_output_bytes(&out_path, &render_png(&scene, &theme, scale)),
+                            "html" => emit_text(Some(&out_path), &render_html(&scene, &theme)),
+                            "unicode" => emit_text(Some(&out_path), &render_unicode(&scene)),
+                            "ascii" => emit_text(Some(&out_path), &render_ascii(&scene)),
+                            _ => emit_text(Some(&out_path), &render_svg(&scene, &theme)),
+                        };
+                        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+                        match res {
+                            Ok(()) => println!(
+                                "[ok] rendered '{out_path}' in {ms:.2}ms (score={:.1}/100, crossings={})",
+                                eval.score, eval.edge_crossings
+                            ),
+                            Err(e) => eprintln!("[err] write failed: {e}"),
+                        }
+                    }
+                    Err(e) => eprintln!("[err] parse error: {e}"),
+                },
+                Err(e) => eprintln!("[err] read failed: {e}"),
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
 }
 
 fn cmd_bench(args: &[String]) -> i32 {
