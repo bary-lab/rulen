@@ -106,3 +106,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v1.6.0 — Visual Craft Sprint 6: Exact Queue/Cylinder Perimeter Attachment & Label-Aware Rank Spacing
 - Implemented exact slanted-edge port geometry for `NodeShape::Queue` (parallelogram) and curved-rim ellipse port attachment for `NodeShape::Cylinder` in `rulen-layout::routing::shape_port_point` so arrowheads kiss the exact slanted/curved perimeter flush.
 - Added label-aware inter-rank gap expansion in `rulen-layout::sugiyama` so horizontal LR edge labels (e.g., `"HTTPS TLS 1.3"`, `"TraceRayEXT"`) fit cleanly centered on their own wires without vertical displacement.
+
+## v1.7.0 — Visual Craft Sprint 7: Bitmask-Resolved Unicode/ASCII Terminal Renderer
+- Rebuilt `rulen-render::terminal` with 4-bit directional wire junction masks (`╭╮╰╯├┤┬┴┼`), protected node box bounds (preventing edge labels or wires from overwriting card borders), and crisp external arrowheads (`▶◀▲▼`).

@@ -1,20 +1,33 @@
-//! Terminal Unicode box-drawing and pure 7-bit ASCII diagram renderer for `rulen`.
+//! Terminal Unicode box-drawing and pure 7-bit ASCII diagram renderer for `rulen`
+//! with 4-bit junction mask resolution (`┌┐└┘├┤┬┴┼`), clean arrowheads, and box-safe edge labels.
 
 use rulen_ast::{ArrowKind, EdgeStyle, LayoutScene, NodeShape, Rect};
+
+const DIR_UP: u8 = 1;
+const DIR_DOWN: u8 = 2;
+const DIR_LEFT: u8 = 4;
+const DIR_RIGHT: u8 = 8;
 
 struct CharGrid {
     w: usize,
     h: usize,
     cells: Vec<char>,
+    wire_mask: Vec<u8>,
+    wire_dashed: Vec<bool>,
+    protected: Vec<bool>,
     ascii: bool,
 }
 
 impl CharGrid {
     fn new(w: usize, h: usize, ascii: bool) -> Self {
+        let len = w.max(1) * h.max(1);
         Self {
             w: w.max(1),
             h: h.max(1),
-            cells: vec![' '; w.max(1) * h.max(1)],
+            cells: vec![' '; len],
+            wire_mask: vec![0; len],
+            wire_dashed: vec![false; len],
+            protected: vec![false; len],
             ascii,
         }
     }
@@ -40,30 +53,105 @@ impl CharGrid {
         }
     }
 
-    fn get(&self, x: usize, y: usize) -> char {
+    fn set_protected(&mut self, x: usize, y: usize, ch: char) {
         if x < self.w && y < self.h {
-            self.cells[y * self.w + x]
-        } else {
-            ' '
+            self.set(x, y, ch);
+            self.protected[y * self.w + x] = true;
         }
     }
 
-    fn put_text_centered(&mut self, cx: usize, y: usize, text: &str, max_cols: usize) {
+    fn is_protected(&self, x: usize, y: usize) -> bool {
+        x < self.w && y < self.h && self.protected[y * self.w + x]
+    }
+
+    fn add_wire_bits(&mut self, x: usize, y: usize, bits: u8, dashed: bool) {
+        if x < self.w && y < self.h {
+            let idx = y * self.w + x;
+            self.wire_mask[idx] |= bits;
+            if dashed && self.wire_mask[idx] == bits {
+                self.wire_dashed[idx] = true;
+            } else if !dashed {
+                self.wire_dashed[idx] = false;
+            }
+        }
+    }
+
+    fn flush_wires(&mut self) {
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let idx = y * self.w + x;
+                let m = self.wire_mask[idx];
+                if m == 0 || self.protected[idx] {
+                    continue;
+                }
+                let dashed = self.wire_dashed[idx];
+                let ch = mask_to_char(m, dashed, self.ascii);
+                self.set(x, y, ch);
+            }
+        }
+    }
+
+    fn put_text_centered(&mut self, cx: usize, y: usize, text: &str, max_cols: usize, protect: bool) {
         let chars: Vec<char> = text.chars().collect();
         let vis = chars.len().min(max_cols);
         let start_x = cx.saturating_sub(vis / 2);
         for (i, &ch) in chars.iter().take(vis).enumerate() {
-            self.set(start_x + i, y, ch);
+            if protect {
+                self.set_protected(start_x + i, y, ch);
+            } else {
+                self.set(start_x + i, y, ch);
+            }
         }
     }
 
-    fn put_text_left(&mut self, x: usize, y: usize, text: &str, max_cols: usize) {
+    fn put_text_left(&mut self, x: usize, y: usize, text: &str, max_cols: usize, protect: bool) {
         for (i, ch) in text.chars().take(max_cols).enumerate() {
-            self.set(x + i, y, ch);
+            if protect {
+                self.set_protected(x + i, y, ch);
+            } else {
+                self.set(x + i, y, ch);
+            }
         }
     }
 
-    fn draw_box(&mut self, x0: usize, y0: usize, x1: usize, y1: usize, rounded: bool, dashed: bool) {
+    fn put_label_unobstructed(&mut self, cx: usize, cy: usize, text: &str) {
+        let chars: Vec<char> = text.chars().collect();
+        let len = chars.len().min(28);
+        if len == 0 {
+            return;
+        }
+        // Try cy, cy-1, cy+1 to avoid colliding with any protected node box
+        for dy in [0isize, -1, 1, -2, 2] {
+            let y_i = cy as isize + dy;
+            if y_i < 0 || y_i >= self.h as isize {
+                continue;
+            }
+            let y = y_i as usize;
+            let sx = cx.saturating_sub(len / 2);
+            if sx + len >= self.w {
+                continue;
+            }
+            let clear = (sx..sx + len).all(|x| !self.is_protected(x, y));
+            if clear {
+                for (i, &ch) in chars.iter().take(len).enumerate() {
+                    self.set(sx + i, y, ch);
+                }
+                return;
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_box(
+        &mut self,
+        x0: usize,
+        y0: usize,
+        x1: usize,
+        y1: usize,
+        rounded: bool,
+        dashed: bool,
+        protect: bool,
+    ) {
         if x1 <= x0 || y1 <= y0 {
             return;
         }
@@ -77,69 +165,60 @@ impl CharGrid {
             ('┌', '┐', '└', '┘', '─', '│')
         };
 
-        self.set(x0, y0, tl);
-        self.set(x1, y0, tr);
-        self.set(x0, y1, bl);
-        self.set(x1, y1, br);
+        let mut put = |x: usize, y: usize, c: char| {
+            if protect {
+                self.set_protected(x, y, c);
+            } else {
+                self.set(x, y, c);
+            }
+        };
+
+        put(x0, y0, tl);
+        put(x1, y0, tr);
+        put(x0, y1, bl);
+        put(x1, y1, br);
         for x in (x0 + 1)..x1 {
-            self.set(x, y0, hz);
-            self.set(x, y1, hz);
+            put(x, y0, hz);
+            put(x, y1, hz);
         }
         for y in (y0 + 1)..y1 {
-            self.set(x0, y, vt);
-            self.set(x1, y, vt);
+            put(x0, y, vt);
+            put(x1, y, vt);
         }
     }
 
     fn draw_wire_seg(&mut self, x0: usize, y0: usize, x1: usize, y1: usize, dashed: bool) {
-        let hz = if self.ascii {
-            if dashed { '.' } else { '-' }
-        } else if dashed {
-            '┄'
-        } else {
-            '─'
-        };
-        let vt = if self.ascii {
-            if dashed { ':' } else { '|' }
-        } else if dashed {
-            '┆'
-        } else {
-            '│'
-        };
-
         if y0 == y1 {
+            if x0 == x1 {
+                return;
+            }
             let (lo, hi) = if x0 <= x1 { (x0, x1) } else { (x1, x0) };
             for x in lo..=hi {
-                let prev = self.get(x, y0);
-                let ch = if prev == ' ' {
-                    hz
-                } else if matches!(prev, '│' | '┆' | '|') {
-                    if self.ascii { '+' } else { '┼' }
-                } else {
-                    prev
-                };
-                self.set(x, y0, ch);
+                let mut bits = 0u8;
+                if x > lo {
+                    bits |= DIR_LEFT;
+                }
+                if x < hi {
+                    bits |= DIR_RIGHT;
+                }
+                self.add_wire_bits(x, y0, bits, dashed);
             }
         } else if x0 == x1 {
             let (lo, hi) = if y0 <= y1 { (y0, y1) } else { (y1, y0) };
             for y in lo..=hi {
-                let prev = self.get(x0, y);
-                let ch = if prev == ' ' {
-                    vt
-                } else if matches!(prev, '─' | '┄' | '-') {
-                    if self.ascii { '+' } else { '┼' }
-                } else {
-                    prev
-                };
-                self.set(x0, y, ch);
+                let mut bits = 0u8;
+                if y > lo {
+                    bits |= DIR_UP;
+                }
+                if y < hi {
+                    bits |= DIR_DOWN;
+                }
+                self.add_wire_bits(x0, y, bits, dashed);
             }
         } else {
-            // Manhattan elbow fallback
+            // Orthogonal L-elbow
             self.draw_wire_seg(x0, y0, x1, y0, dashed);
             self.draw_wire_seg(x1, y0, x1, y1, dashed);
-            if !self.ascii {
-                self.set(x1, y0, '┼');
-            }
         }
     }
 
@@ -151,38 +230,67 @@ impl CharGrid {
             out.push_str(line.trim_end());
             out.push('\n');
         }
-        out.trim_end_matches('\n').to_string() + "\n"
+        out.trim_matches('\n').to_string() + "\n"
+    }
+}
+
+fn mask_to_char(m: u8, dashed: bool, ascii: bool) -> char {
+    if ascii {
+        let h = m & (DIR_LEFT | DIR_RIGHT) != 0;
+        let v = m & (DIR_UP | DIR_DOWN) != 0;
+        return match (h, v) {
+            (true, true) => '+',
+            (true, false) => if dashed { '.' } else { '-' },
+            (false, true) => if dashed { ':' } else { '|' },
+            _ => ' ',
+        };
+    }
+    match m {
+        x if x == DIR_LEFT || x == DIR_RIGHT || x == (DIR_LEFT | DIR_RIGHT) => {
+            if dashed { '┄' } else { '─' }
+        }
+        x if x == DIR_UP || x == DIR_DOWN || x == (DIR_UP | DIR_DOWN) => {
+            if dashed { '┆' } else { '│' }
+        }
+        x if x == (DIR_DOWN | DIR_RIGHT) => '╭',
+        x if x == (DIR_DOWN | DIR_LEFT) => '╮',
+        x if x == (DIR_UP | DIR_RIGHT) => '╰',
+        x if x == (DIR_UP | DIR_LEFT) => '╯',
+        x if x == (DIR_UP | DIR_DOWN | DIR_RIGHT) => '├',
+        x if x == (DIR_UP | DIR_DOWN | DIR_LEFT) => '┤',
+        x if x == (DIR_LEFT | DIR_RIGHT | DIR_DOWN) => '┬',
+        x if x == (DIR_LEFT | DIR_RIGHT | DIR_UP) => '┴',
+        _ => '┼',
     }
 }
 
 pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
-    let sx = 1.0 / 9.5;
-    let sy = 1.0 / 18.5;
+    let sx = 1.0 / 8.0;
+    let sy = 1.0 / 17.5;
 
-    let cols = ((scene.width * sx).ceil() as usize + 6).clamp(36, 220);
-    let rows = ((scene.height * sy).ceil() as usize + 4).clamp(12, 160);
+    let cols = ((scene.width * sx).ceil() as usize + 8).clamp(40, 260);
+    let rows = ((scene.height * sy).ceil() as usize + 4).clamp(12, 180);
     let mut grid = CharGrid::new(cols, rows, ascii);
 
     let to_x = |x: f64| -> usize { ((x * sx).round() as isize).clamp(0, cols as isize - 1) as usize };
     let to_y = |y: f64| -> usize { ((y * sy).round() as isize).clamp(0, rows as isize - 1) as usize };
 
-    // Title banner
     if let Some(ref title) = scene.title {
-        grid.put_text_left(2, 0, title, cols.saturating_sub(4));
+        grid.put_text_left(2, 0, title, cols.saturating_sub(4), true);
     }
 
-    // 1. Containers & Sequence blocks
+    // 1. Containers & Sequence blocks (non-protected background frames)
     for g in &scene.groups {
         let (x0, y0, x1, y1) = rect_to_grid(g.rect, to_x, to_y);
-        grid.draw_box(x0, y0, x1, y1, false, true);
+        grid.draw_box(x0, y0, x1, y1, false, true, false);
         let tag = format!(" {} ", g.label);
-        grid.put_text_left(x0 + 2, y0, &tag, x1.saturating_sub(x0 + 3));
+        grid.put_text_left(x0 + 2, y0, &tag, x1.saturating_sub(x0 + 3), true);
     }
     for b in &scene.seq_blocks {
         let (x0, y0, x1, y1) = rect_to_grid(b.rect, to_x, to_y);
-        grid.draw_box(x0, y0, x1, y1, false, true);
+        grid.draw_box(x0, y0, x1, y1, false, true, false);
         let tag = format!(" [{}] {} ", b.kind.tag(), b.label);
-        grid.put_text_left(x0 + 1, y0, &tag, x1.saturating_sub(x0 + 2));
+        grid.put_text_left(x0 + 1, y0, &tag, x1.saturating_sub(x0 + 2), true);
     }
 
     // 2. Sequence lifelines
@@ -193,7 +301,7 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
         grid.draw_wire_seg(lx, y0, lx, y1, true);
     }
 
-    // 3. Edges & arrowheads
+    // 3. Accumulate edge wire masks
     for e in &scene.edges {
         if e.points.len() < 2 {
             continue;
@@ -206,32 +314,9 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
             let y1 = to_y(e.points[i + 1].y);
             grid.draw_wire_seg(x0, y0, x1, y1, dashed);
         }
-        if e.end_arrow != ArrowKind::None {
-            let n = e.points.len();
-            let a = e.points[n - 2];
-            let b = e.points[n - 1];
-            let dx = b.x - a.x;
-            let dy = b.y - a.y;
-            let arrow_ch = if dx.abs() >= dy.abs() {
-                if dx >= 0.0 {
-                    if ascii { '>' } else { '▶' }
-                } else if ascii {
-                    '<'
-                } else {
-                    '◀'
-                }
-            } else if dy >= 0.0 {
-                if ascii { 'v' } else { '▼' }
-            } else if ascii {
-                '^'
-            } else {
-                '▲'
-            };
-            grid.set(to_x(b.x), to_y(b.y), arrow_ch);
-        }
     }
 
-    // 4. Nodes & Sequence participant boxes (drawn over wire endpoints cleanly)
+    // 4. Nodes & Sequence participant boxes (protected so wires & labels never overwrite them!)
     for n in &scene.nodes {
         let (x0, y0, x1, y1) = rect_to_grid(n.rect, to_x, to_y);
         if matches!(n.shape, NodeShape::Initial | NodeShape::Final) {
@@ -242,20 +327,19 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
             } else {
                 '◎'
             };
-            grid.set((x0 + x1) / 2, (y0 + y1) / 2, ch);
+            grid.set_protected((x0 + x1) / 2, (y0 + y1) / 2, ch);
             continue;
         }
-        // Clear interior so wires behind never bleed into card text
         for y in y0..=y1 {
             for x in x0..=x1 {
-                grid.set(x, y, ' ');
+                grid.set_protected(x, y, ' ');
             }
         }
-        grid.draw_box(x0, y0, x1, y1, true, false);
+        grid.draw_box(x0, y0, x1, y1, true, false, true);
         let inner_w = x1.saturating_sub(x0 + 1);
         let cx = (x0 + x1) / 2;
         if n.shape == NodeShape::Table {
-            grid.put_text_centered(cx, y0 + 1, &n.label, inner_w);
+            grid.put_text_centered(cx, y0 + 1, &n.label, inner_w, true);
             for (i, f) in n.fields.iter().enumerate() {
                 let row_y = y0 + 2 + i;
                 if row_y >= y1 {
@@ -269,15 +353,15 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
                     "   "
                 };
                 let text = format!("{tag}{}: {}", f.name, f.ty);
-                grid.put_text_left(x0 + 1, row_y, &text, inner_w);
+                grid.put_text_left(x0 + 1, row_y, &text, inner_w, true);
             }
         } else {
             let mid_y = (y0 + y1) / 2;
-            grid.put_text_centered(cx, mid_y, &n.label, inner_w);
+            grid.put_text_centered(cx, mid_y, &n.label, inner_w, true);
             if let Some(ref sub) = n.subtitle
                 && mid_y + 1 < y1
             {
-                grid.put_text_centered(cx, mid_y + 1, sub, inner_w);
+                grid.put_text_centered(cx, mid_y + 1, sub, inner_w, true);
             }
         }
     }
@@ -287,21 +371,66 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
             let (x0, y0, x1, y1) = rect_to_grid(rect, to_x, to_y);
             for y in y0..=y1 {
                 for x in x0..=x1 {
-                    grid.set(x, y, ' ');
+                    grid.set_protected(x, y, ' ');
                 }
             }
-            grid.draw_box(x0, y0, x1, y1, true, false);
-            grid.put_text_centered((x0 + x1) / 2, (y0 + y1) / 2, &l.label, x1.saturating_sub(x0 + 1));
+            grid.draw_box(x0, y0, x1, y1, true, false, true);
+            grid.put_text_centered(
+                (x0 + x1) / 2,
+                (y0 + y1) / 2,
+                &l.label,
+                x1.saturating_sub(x0 + 1),
+                true,
+            );
         }
     }
 
-    // 5. Edge labels
+    // Flush resolved Unicode/ASCII wire junctions around protected boxes
+    grid.flush_wires();
+
+    // 5. Stamp crisp arrowheads just outside the destination box boundary
+    for e in &scene.edges {
+        if e.points.len() < 2 || e.end_arrow == ArrowKind::None {
+            continue;
+        }
+        let n = e.points.len();
+        let a = e.points[n - 2];
+        let b = e.points[n - 1];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let (bx, by) = (to_x(b.x), to_y(b.y));
+        let (arrow_ch, step_x, step_y) = if dx.abs() >= dy.abs() {
+            if dx >= 0.0 {
+                (if ascii { '>' } else { '▶' }, -1isize, 0isize)
+            } else {
+                (if ascii { '<' } else { '◀' }, 1, 0)
+            }
+        } else if dy >= 0.0 {
+            (if ascii { 'v' } else { '▼' }, 0, -1)
+        } else {
+            (if ascii { '^' } else { '▲' }, 0, 1)
+        };
+        // Step back 1 cell if tip landed directly on box wall so arrow kisses outside!
+        let (ax, ay) = if grid.is_protected(bx, by) {
+            (
+                (bx as isize + step_x).clamp(0, cols as isize - 1) as usize,
+                (by as isize + step_y).clamp(0, rows as isize - 1) as usize,
+            )
+        } else {
+            (bx, by)
+        };
+        if !grid.is_protected(ax, ay) {
+            grid.set(ax, ay, arrow_ch);
+        }
+    }
+
+    // 6. Box-safe edge labels
     for e in &scene.edges {
         if let (Some(lbl), Some(lr)) = (&e.label, e.label_rect) {
             let cx = to_x(lr.cx());
             let cy = to_y(lr.cy());
             let compact = format!(" {lbl} ");
-            grid.put_text_centered(cx, cy, &compact, 26);
+            grid.put_label_unobstructed(cx, cy, &compact);
         }
     }
 
