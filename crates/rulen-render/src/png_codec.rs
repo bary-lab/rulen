@@ -51,13 +51,18 @@ fn write_chunk(out: &mut Vec<u8>, chunk_type: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&(!crc).to_be_bytes());
 }
 
+const CRC32_NIBBLE: [u32; 16] = [
+    0x0000_0000, 0x1DB7_1064, 0x3B6E_20C8, 0x26D9_30AC,
+    0x76DC_4190, 0x6B6B_51F4, 0x4DB2_6158, 0x5005_713C,
+    0xEDB8_8320, 0xF00F_9344, 0xD6D6_A3E8, 0xCB61_B38C,
+    0x9B64_C2B0, 0x86D3_D2D4, 0xA00A_E278, 0xBDBDF21C,
+];
+
 fn crc32_update(mut crc: u32, data: &[u8]) -> u32 {
     for &b in data {
         crc ^= b as u32;
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
+        crc = (crc >> 4) ^ CRC32_NIBBLE[(crc & 0xF) as usize];
+        crc = (crc >> 4) ^ CRC32_NIBBLE[(crc & 0xF) as usize];
     }
     crc
 }
@@ -242,13 +247,14 @@ fn zlib_compress_fixed(data: &[u8]) -> Vec<u8> {
             if best_len >= 3 {
                 encode_length(&mut bw, best_len);
                 encode_distance(&mut bw, best_dist);
-                // Update hash entries sparsely inside matched span
-                let step = if best_len > 32 { 4 } else { 1 };
-                let mut k = 1;
-                while k < best_len && pos + k + 2 < len {
-                    let hk = hash3(pos + k);
-                    head[hk] = (pos + k) as u32;
-                    k += step;
+                if best_dist > 4 {
+                    let step = if best_len > 16 { 4 } else { 2 };
+                    let mut k = 1;
+                    while k < best_len && pos + k + 2 < len {
+                        let hk = hash3(pos + k);
+                        head[hk] = (pos + k) as u32;
+                        k += step;
+                    }
                 }
                 pos += best_len;
                 continue;

@@ -109,3 +109,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 
 ## v1.7.0 — Visual Craft Sprint 7: Bitmask-Resolved Unicode/ASCII Terminal Renderer
 - Rebuilt `rulen-render::terminal` with 4-bit directional wire junction masks (`╭╮╰╯├┤┬┴┼`), protected node box bounds (preventing edge labels or wires from overwriting card borders), and crisp external arrowheads (`▶◀▲▼`).
+
+## v1.8.0 — Pure-Rust PNG Rasterizer & DEFLATE Hot-Loop Acceleration
+- Added zero-sqrt interior scanline fast paths for rounded rectangles & containers and card-occluded shadow interior skipping in `rulen-render::png`.
+- Replaced bit-by-bit CRC32 with compact 16-entry nibble LUT and skipped redundant hash updates on flat Sub-filtered RLE spans in `rulen-render::png_codec`.

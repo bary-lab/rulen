@@ -124,7 +124,7 @@ impl Canvas {
         self.buf[idx + 3] = 255;
     }
 
-    /// Soft analytical SDF drop shadow beneath a rounded rectangle (fast & silky smooth!).
+    /// Soft analytical SDF drop shadow beneath a rounded rectangle (skips card-occluded interior!).
     fn draw_rrect_shadow(&mut self, r: Rect, rad: f32, color: Color, blur: f32, dy: f32) {
         let s = self.scale;
         let cx = (r.cx() as f32) * s;
@@ -133,19 +133,36 @@ impl Canvas {
         let hh = (r.h as f32 * 0.5) * s;
         let rr = (rad * s).min(hw).min(hh);
         let sigma = (blur * s).max(1.0);
-        let pad = (sigma * 2.4).ceil() as i32;
+        let pad = (sigma * 2.3).ceil() as i32;
 
         let x0 = ((cx - hw).floor() as i32 - pad).max(0);
         let y0 = ((cy - hh).floor() as i32 - pad).max(0);
         let x1 = ((cx + hw).ceil() as i32 + pad).min(self.w as i32 - 1);
         let y1 = ((cy + hh).ceil() as i32 + pad).min(self.h as i32 - 1);
 
+        // Card-occluded inner rect (will be completely overwritten by opaque card right after)
+        let card_x0 = ((r.x as f32) * s + rr + 2.0).ceil() as i32;
+        let card_x1 = ((r.right() as f32) * s - rr - 2.0).floor() as i32;
+        let card_y0 = ((r.y as f32) * s + rr + 2.0).ceil() as i32;
+        let card_y1 = ((r.bottom() as f32) * s - rr - 2.0).floor() as i32;
+
         let inv_2sig2 = 0.5 / (sigma * sigma);
         for py in y0..=y1 {
-            let qy = ((py as f32 + 0.5 - cy).abs() - (hh - rr)).max(0.0);
-            for px in x0..=x1 {
+            let fy = py as f32 + 0.5;
+            let qy = ((fy - cy).abs() - (hh - rr)).max(0.0);
+            let skip_inner = py >= card_y0 && py <= card_y1 && card_x0 < card_x1;
+            let mut px = x0;
+            while px <= x1 {
+                if skip_inner && px == card_x0 {
+                    px = card_x1;
+                    continue;
+                }
                 let qx = ((px as f32 + 0.5 - cx).abs() - (hw - rr)).max(0.0);
-                let d = (qx * qx + qy * qy).sqrt() - rr;
+                let d = if qx == 0.0 && qy == 0.0 {
+                    -1.0
+                } else {
+                    (qx * qx + qy * qy).sqrt() - rr
+                };
                 if d <= 0.0 {
                     self.blend_px(px, py, color, 0.85);
                 } else {
@@ -154,11 +171,13 @@ impl Canvas {
                         self.blend_px(px, py, color, falloff);
                     }
                 }
+                px += 1;
             }
         }
     }
 
-    /// Anti-aliased rounded rectangle with vertical linear gradient fill and optional stroke.
+    /// Anti-aliased rounded rectangle with vertical linear gradient fill, optional stroke,
+    /// and zero-sqrt scanline fast path for flat interior spans.
     #[allow(clippy::too_many_arguments)]
     fn draw_rrect_grad(
         &mut self,
@@ -193,29 +212,102 @@ impl Canvas {
 
         let top_px = (r.y as f32) * s;
         let inv_h = 1.0 / ((r.h as f32 * s).max(1.0));
+        let inset = half_sw + 1.5;
+        let inner_y0 = ((cy - hh + rr.max(inset)).ceil() as i32).max(y0);
+        let inner_y1 = ((cy + hh - rr.max(inset)).floor() as i32).min(y1);
+        let inner_x0 = ((cx - hw + rr.max(inset)).ceil() as i32).max(x0);
+        let inner_x1 = ((cx + hw - rr.max(inset)).floor() as i32).min(x1);
+        let has_fast_inner = inner_x0 < inner_x1 && inner_y0 <= inner_y1;
 
         for py in y0..=y1 {
             let fy = py as f32 + 0.5;
             let t = ((fy - top_px) * inv_h).clamp(0.0, 1.0);
-            let fill_c = top.lerp(bot, t as f64);
+            let fill_c = if top == bot {
+                top
+            } else {
+                top.lerp(bot, t as f64)
+            };
             let dy = (fy - cy).abs() - (hh - rr);
-            for px in x0..=x1 {
-                let fx = px as f32 + 0.5;
-                let dx = (fx - cx).abs() - (hw - rr);
-                let out_d = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
-                let in_d = dx.max(dy).min(0.0);
-                let sdf = out_d + in_d - rr;
 
-                if fill_c.a > 0 {
-                    let fill_cov = (0.5 - sdf).clamp(0.0, 1.0);
-                    if fill_cov > 0.002 {
-                        self.blend_px(px, py, fill_c, fill_cov);
+            if has_fast_inner && py >= inner_y0 && py <= inner_y1 {
+                // Left edge strip (exact SDF)
+                for px in x0..inner_x0 {
+                    let dx = (px as f32 + 0.5 - cx).abs() - (hw - rr);
+                    let sdf = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - rr;
+                    if fill_c.a > 0 {
+                        let cov = (0.5 - sdf).clamp(0.0, 1.0);
+                        if cov > 0.002 {
+                            self.blend_px(px, py, fill_c, cov);
+                        }
+                    }
+                    if let Some((sc, _)) = stroke {
+                        let cov = (half_sw + 0.5 - sdf.abs()).clamp(0.0, 1.0);
+                        if cov > 0.002 {
+                            self.blend_px(px, py, sc, cov);
+                        }
                     }
                 }
-                if let Some((sc, _)) = stroke {
-                    let stroke_cov = (half_sw + 0.5 - sdf.abs()).clamp(0.0, 1.0);
-                    if stroke_cov > 0.002 {
-                        self.blend_px(px, py, sc, stroke_cov);
+                // Fast interior horizontal span (ZERO sqrt, ZERO stroke check!)
+                if fill_c.a == 255 {
+                    let row_base = (py as usize) * (self.w as usize) * 4;
+                    let start = row_base + (inner_x0 as usize) * 4;
+                    let end = row_base + (inner_x1 as usize) * 4;
+                    for px in self.buf[start..end].as_chunks_mut::<4>().0 {
+                        px[0] = fill_c.r;
+                        px[1] = fill_c.g;
+                        px[2] = fill_c.b;
+                        px[3] = 255;
+                    }
+                } else if fill_c.a > 0 {
+                    let a = fill_c.a as f32 / 255.0;
+                    let inv = 1.0 - a;
+                    let fr = fill_c.r as f32 * a + 0.5;
+                    let fg = fill_c.g as f32 * a + 0.5;
+                    let fb = fill_c.b as f32 * a + 0.5;
+                    let row_base = (py as usize) * (self.w as usize) * 4;
+                    let start = row_base + (inner_x0 as usize) * 4;
+                    let end = row_base + (inner_x1 as usize) * 4;
+                    for px in self.buf[start..end].as_chunks_mut::<4>().0 {
+                        px[0] = (fr + px[0] as f32 * inv) as u8;
+                        px[1] = (fg + px[1] as f32 * inv) as u8;
+                        px[2] = (fb + px[2] as f32 * inv) as u8;
+                    }
+                }
+                // Right edge strip (exact SDF)
+                for px in inner_x1..=x1 {
+                    let dx = (px as f32 + 0.5 - cx).abs() - (hw - rr);
+                    let sdf = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - rr;
+                    if fill_c.a > 0 {
+                        let cov = (0.5 - sdf).clamp(0.0, 1.0);
+                        if cov > 0.002 {
+                            self.blend_px(px, py, fill_c, cov);
+                        }
+                    }
+                    if let Some((sc, _)) = stroke {
+                        let cov = (half_sw + 0.5 - sdf.abs()).clamp(0.0, 1.0);
+                        if cov > 0.002 {
+                            self.blend_px(px, py, sc, cov);
+                        }
+                    }
+                }
+            } else {
+                for px in x0..=x1 {
+                    let dx = (px as f32 + 0.5 - cx).abs() - (hw - rr);
+                    let out_d = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
+                    let in_d = dx.max(dy).min(0.0);
+                    let sdf = out_d + in_d - rr;
+
+                    if fill_c.a > 0 {
+                        let fill_cov = (0.5 - sdf).clamp(0.0, 1.0);
+                        if fill_cov > 0.002 {
+                            self.blend_px(px, py, fill_c, fill_cov);
+                        }
+                    }
+                    if let Some((sc, _)) = stroke {
+                        let stroke_cov = (half_sw + 0.5 - sdf.abs()).clamp(0.0, 1.0);
+                        if stroke_cov > 0.002 {
+                            self.blend_px(px, py, sc, stroke_cov);
+                        }
                     }
                 }
             }
