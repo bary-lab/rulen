@@ -150,7 +150,10 @@ func makeBoard(
     print("Wrote \(outPath) (\(data.count / 1024) KB)")
 }
 
-let root = "/Users/shuai/Desktop/FE/WorkSpace/rulen"
+let root = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .deletingLastPathComponent()
+    .path
 
 makeBoard(
     outPath: "\(root)/renders/comparison_board.png",

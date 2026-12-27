@@ -9,11 +9,11 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path("/Users/shuai/Desktop/FE/WorkSpace/rulen")
+ROOT = Path(__file__).resolve().parent.parent
 RULEN = ROOT / "target/release-lite/rulen"
-DOT = Path("/opt/homebrew/bin/dot")
-MMDC_DIR = Path("/Users/shuai/.gemini/antigravity/brain/3fbf914b-5196-4668-abb3-9a4536e1f863/scratch/mmdc-bench")
-MMDC = MMDC_DIR / "node_modules/.bin/mmdc"
+DOT = Path(shutil.which("dot") or "/opt/homebrew/bin/dot")
+MMDC_DIR = Path(os.environ.get("MMDC_DIR", str(ROOT / "bench/mmdc-bench")))
+MMDC = Path(shutil.which("mmdc") or str(MMDC_DIR / "node_modules/.bin/mmdc"))
 
 OUT_DIR = ROOT / "renders/bench"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
