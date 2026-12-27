@@ -13,7 +13,32 @@ use rulen_theme::{icons::all_icon_names, Theme};
 use crate::json::{escape_json_str, parse_json, Json};
 
 /// Compact MCP `tools/list` schema JSON (strictly < 1,000 tokens!).
-pub const TOOLS_LIST_JSON: &str = r#"{"tools":[{"name":"render_diagram","description":"Render Rulen DSL or Mermaid diagram to SVG, PNG, HTML, Unicode, or ASCII with optional multi-seed layout autofix and sketch mode.","inputSchema":{"type":"object","properties":{"source":{"type":"string","description":"Rulen DSL or Mermaid source"},"format":{"type":"string","enum":["svg","png","html","unicode","ascii"]},"theme":{"type":"string","enum":["linear-dark","stripe-light","blueprint","notion","nord","vercel-mono"]},"autofix":{"type":"boolean"},"sketch":{"type":"boolean"},"scale":{"type":"number"},"output_path":{"type":"string","description":"Optional file path to save output"}},"required":["source"]}},{"name":"eval_layout","description":"Score diagram layout quality (crossings, overlaps, edge length, aspect ratio) and optionally optimize across seeds.","inputSchema":{"type":"object","properties":{"source":{"type":"string"},"autofix":{"type":"boolean"},"seeds":{"type":"integer"}},"required":["source"]}},{"name":"convert_mermaid","description":"Convert Mermaid flowchart/sequence/state/er source to native Rulen DSL.","inputSchema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}},{"name":"list_capabilities","description":"List available themes, diagram types, shapes, and built-in vector icons.","inputSchema":{"type":"object","properties":{}}}]}"#;
+pub const TOOLS_LIST_JSON: &str = r#"{"tools":[{"name":"render_diagram","description":"Render Rulen DSL, Mermaid, DOT, or JSON diagram to SVG, multimodal PNG (returns image block), interactive HTML, Unicode, or ASCII with autofix and sketch mode.","inputSchema":{"type":"object","properties":{"source":{"type":"string","description":"Rulen DSL, Mermaid, DOT, or JSON graph source"},"format":{"type":"string","enum":["svg","png","html","unicode","ascii"]},"theme":{"type":"string","enum":["linear-dark","stripe-light","blueprint","notion","nord","vercel-mono"]},"autofix":{"type":"boolean"},"sketch":{"type":"boolean"},"legend":{"type":"boolean"},"scale":{"type":"number"},"output_path":{"type":"string","description":"Optional file path to save output"}},"required":["source"]}},{"name":"eval_layout","description":"Score diagram layout quality (crossings, overlaps, edge length, aspect ratio) and optionally optimize across seeds.","inputSchema":{"type":"object","properties":{"source":{"type":"string"},"autofix":{"type":"boolean"},"seeds":{"type":"integer"}},"required":["source"]}},{"name":"convert_mermaid","description":"Convert Mermaid, Graphviz DOT, or JSON graph into clean native Rulen DSL.","inputSchema":{"type":"object","properties":{"source":{"type":"string"}},"required":["source"]}},{"name":"list_capabilities","description":"List themes, icons, formats, and a compact Rulen DSL syntax cheat sheet.","inputSchema":{"type":"object","properties":{}}}]}"#;
+
+/// Compact (~250 tokens) AI-native Rulen DSL cheat sheet exposed via MCP `prompts/get`, `list_capabilities`, and `rulen guide`.
+pub const SYNTAX_GUIDE: &str = r#"# rulen DSL Quick Sheet (also accepts Mermaid, Graphviz DOT, and JSON IR)
+Directives:
+  diagram: arch|flow|sequence|state|er|grid
+  direction: TB|LR|BT|RL
+  theme: linear-dark|stripe-light|blueprint|notion|nord|vercel-mono
+  title: "..."  |  subtitle: "..."  |  sketch: true  |  legend: auto  |  autonumber: true
+
+Nodes & Containers:
+  id: "Label" [shape=card|cylinder|diamond|queue|pill|circle|hexagon|cloud, icon=server|db|cache|queue|gpu|llm|router|k8s|shield|globe|mesh|tensor|memory, sub="Detail", badge="TAG", tone=primary|accent|success|warning|danger|info|muted]
+  group vpc "AWS VPC" [icon=cloud, badge="us-east-1", tone=primary] { ... }
+  tier t1 "Tier 1" [icon=layers, tone=info] { ... }
+
+Edges:
+  a -> b: "solid"  |  a --> b: "dashed" [tone=warning]  |  a ..> b: "dotted"  |  a ==> b: "thick"
+
+Sequence:
+  actor u "User" [icon=user]  |  participant s "API" [icon=server]
+  u ->>+ s: "call"  |  s -->>- u: "reply"  |  == Phase ==  |  note over u, s: "..."
+  loop "Retry" { ... }  |  par "A" { ... } and "B" { ... }  |  alt "Ok" { ... } else "Err" { ... }
+
+ER:
+  entity orders "orders" [tone=accent] { id: uuid [pk] ; user_id: uuid [fk] }
+  users ||--o{ orders: "places""#;
 
 /// Run the MCP stdio JSON-RPC 2.0 event loop (supports both line-delimited JSON and Content-Length framing).
 pub fn run_stdio() -> io::Result<()> {
@@ -88,12 +113,19 @@ pub fn handle_jsonrpc_message(raw: &str) -> Option<String> {
 
     match method {
         "initialize" => Some(format!(
-            r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{"protocolVersion":"2024-11-05","capabilities":{{"tools":{{}}}},"serverInfo":{{"name":"rulen","version":"{}"}}}}}}"#,
+            r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{"protocolVersion":"2024-11-05","capabilities":{{"tools":{{}},"prompts":{{}}}},"serverInfo":{{"name":"rulen","version":"{}"}}}}}}"#,
             env!("CARGO_PKG_VERSION")
         )),
         "ping" => Some(format!(r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{}}}}"#)),
         "tools/list" => Some(format!(
             r#"{{"jsonrpc":"2.0","id":{id_json},"result":{TOOLS_LIST_JSON}}}"#
+        )),
+        "prompts/list" => Some(format!(
+            r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{"prompts":[{{"name":"rulen_syntax_guide","description":"Compact ~250-token Rulen DSL syntax cheat sheet for first-shot diagram generation."}}]}}}}"#
+        )),
+        "prompts/get" => Some(format!(
+            r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{"description":"Rulen DSL Quick Sheet","messages":[{{"role":"user","content":{{"type":"text","text":{}}}}}]}}}}"#,
+            escape_json_str(SYNTAX_GUIDE)
         )),
         "tools/call" => {
             let params = req.get("params");
@@ -102,10 +134,9 @@ pub fn handle_jsonrpc_message(raw: &str) -> Option<String> {
                 .and_then(Json::as_str)
                 .unwrap_or("");
             let args = params.and_then(|p| p.get("arguments"));
-            let (text, is_err) = dispatch_tool(name, args);
+            let (content_json, is_err) = dispatch_tool(name, args);
             Some(format!(
-                r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{"content":[{{"type":"text","text":{}}}],"isError":{is_err}}}}}"#,
-                escape_json_str(&text)
+                r#"{{"jsonrpc":"2.0","id":{id_json},"result":{{"content":{content_json},"isError":{is_err}}}}}"#
             ))
         }
         _ => Some(format!(
@@ -115,15 +146,19 @@ pub fn handle_jsonrpc_message(raw: &str) -> Option<String> {
     }
 }
 
+fn text_content(text: &str) -> String {
+    format!(r#"[{{"type":"text","text":{}}}]"#, escape_json_str(text))
+}
+
 fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
     match name {
         "render_diagram" => {
             let Some(source) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
-                return ("missing required argument 'source'".to_string(), true);
+                return (text_content("missing required argument 'source'"), true);
             };
             let mut diag = match parse(source) {
                 Ok(d) => d,
-                Err(e) => return (format!("parse error: {e}"), true),
+                Err(e) => return (text_content(&format!("parse error: {e}")), true),
             };
             if args
                 .and_then(|a| a.get("sketch"))
@@ -148,7 +183,7 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
             let scale = args
                 .and_then(|a| a.get("scale"))
                 .and_then(Json::as_f64)
-                .unwrap_or(2.0);
+                .unwrap_or(1.5);
             let output_path = args
                 .and_then(|a| a.get("output_path"))
                 .and_then(Json::as_str);
@@ -166,93 +201,91 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
             match format {
                 "png" => {
                     let bytes = render_png(&scene, &theme, scale);
+                    let mut saved_field = String::new();
                     if let Some(path) = output_path {
                         if let Err(e) = std::fs::write(path, &bytes) {
-                            return (format!("failed writing {path}: {e}"), true);
+                            return (text_content(&format!("failed writing {path}: {e}")), true);
                         }
-                        (
-                            format!(
-                                r#"{{"ok":true,"format":"png","path":{},"bytes":{},"eval":{}}}"#,
-                                escape_json_str(path),
-                                bytes.len(),
-                                eval_to_json(&eval)
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            format!(
-                                r#"{{"ok":true,"format":"png","bytes":{},"note":"pass output_path to save PNG file","eval":{}}}"#,
-                                bytes.len(),
-                                eval_to_json(&eval)
-                            ),
-                            false,
-                        )
+                        saved_field = format!(r#","path":{}"#, escape_json_str(path));
                     }
+                    let meta = format!(
+                        r#"{{"ok":true,"format":"png"{saved_field},"bytes":{},"eval":{}}}"#,
+                        bytes.len(),
+                        eval_to_json(&eval)
+                    );
+                    let b64 = encode_base64(&bytes);
+                    // Return BOTH structured eval JSON text AND native MCP multimodal PNG image block!
+                    (
+                        format!(
+                            r#"[{{"type":"text","text":{}}},{{"type":"image","data":"{b64}","mimeType":"image/png"}}]"#,
+                            escape_json_str(&meta)
+                        ),
+                        false,
+                    )
                 }
                 "html" => {
                     let out = render_html(&scene, &theme);
                     if let Some(path) = output_path {
                         if let Err(e) = std::fs::write(path, &out) {
-                            return (format!("failed writing {path}: {e}"), true);
+                            return (text_content(&format!("failed writing {path}: {e}")), true);
                         }
                         return (
-                            format!(
+                            text_content(&format!(
                                 r#"{{"ok":true,"format":"html","path":{},"bytes":{},"eval":{}}}"#,
                                 escape_json_str(path),
                                 out.len(),
                                 eval_to_json(&eval)
-                            ),
+                            )),
                             false,
                         );
                     }
-                    (out, false)
+                    (text_content(&out), false)
                 }
                 "unicode" => {
                     let out = render_unicode(&scene);
                     if let Some(path) = output_path
                         && let Err(e) = std::fs::write(path, &out)
                     {
-                        return (format!("failed writing {path}: {e}"), true);
+                        return (text_content(&format!("failed writing {path}: {e}")), true);
                     }
-                    (out, false)
+                    (text_content(&out), false)
                 }
                 "ascii" => {
                     let out = render_ascii(&scene);
                     if let Some(path) = output_path
                         && let Err(e) = std::fs::write(path, &out)
                     {
-                        return (format!("failed writing {path}: {e}"), true);
+                        return (text_content(&format!("failed writing {path}: {e}")), true);
                     }
-                    (out, false)
+                    (text_content(&out), false)
                 }
                 _ => {
                     let out = render_svg(&scene, &theme);
                     if let Some(path) = output_path {
                         if let Err(e) = std::fs::write(path, &out) {
-                            return (format!("failed writing {path}: {e}"), true);
+                            return (text_content(&format!("failed writing {path}: {e}")), true);
                         }
                         return (
-                            format!(
+                            text_content(&format!(
                                 r#"{{"ok":true,"format":"svg","path":{},"bytes":{},"eval":{}}}"#,
                                 escape_json_str(path),
                                 out.len(),
                                 eval_to_json(&eval)
-                            ),
+                            )),
                             false,
                         );
                     }
-                    (out, false)
+                    (text_content(&out), false)
                 }
             }
         }
         "eval_layout" => {
             let Some(source) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
-                return ("missing required argument 'source'".to_string(), true);
+                return (text_content("missing required argument 'source'"), true);
             };
             let mut diag = match parse(source) {
                 Ok(d) => d,
-                Err(e) => return (format!("parse error: {e}"), true),
+                Err(e) => return (text_content(&format!("parse error: {e}")), true),
             };
             if args
                 .and_then(|a| a.get("sketch"))
@@ -273,26 +306,26 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
             if autofix {
                 let (_, best, base) = layout_autofix(&diag, seeds);
                 (
-                    format!(
+                    text_content(&format!(
                         r#"{{"baseline":{},"optimized":{}}}"#,
                         eval_to_json(&base),
                         eval_to_json(&best)
-                    ),
+                    )),
                     false,
                 )
             } else {
                 let scene = layout(&diag, 0);
                 let ev = evaluate_scene(&scene);
-                (eval_to_json(&ev), false)
+                (text_content(&eval_to_json(&ev)), false)
             }
         }
         "convert_mermaid" => {
             let Some(source) = args.and_then(|a| a.get("source")).and_then(Json::as_str) else {
-                return ("missing required argument 'source'".to_string(), true);
+                return (text_content("missing required argument 'source'"), true);
             };
             match parse(source) {
-                Ok(d) => (to_rulen_dsl(&d), false),
-                Err(e) => (format!("parse error: {e}"), true),
+                Ok(d) => (text_content(&to_rulen_dsl(&d)), false),
+                Err(e) => (text_content(&format!("parse error: {e}")), true),
             }
         }
         "list_capabilities" => {
@@ -305,16 +338,42 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                 .map(|s| escape_json_str(s))
                 .collect();
             (
-                format!(
-                    r#"{{"diagrams":["flow","sequence","state","er","grid"],"themes":[{}],"icons":[{}],"formats":["svg","png","unicode","ascii"]}}"#,
+                text_content(&format!(
+                    r#"{{"diagrams":["arch","flow","sequence","state","er","grid","class"],"inputs":["rulen","mermaid","dot","json"],"themes":[{}],"icons":[{}],"formats":["svg","png","html","unicode","ascii"],"features":["autofix","sketch","autonumber","legend","multimodal_png"],"syntax_guide":{}}}"#,
                     themes.join(","),
-                    icons.join(",")
-                ),
+                    icons.join(","),
+                    escape_json_str(SYNTAX_GUIDE)
+                )),
                 false,
             )
         }
-        other => (format!("unknown tool: {other}"), true),
+        other => (text_content(&format!("unknown tool: {other}")), true),
     }
+}
+
+/// Zero-dependency pure-Rust Base64 encoder for MCP multimodal `image/png` blocks.
+pub fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
 
 pub fn eval_to_json(ev: &LayoutEval) -> String {
@@ -361,10 +420,26 @@ mod tests {
         assert!(list.contains("render_diagram"));
 
         let call = handle_jsonrpc_message(
-            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"eval_layout","arguments":{"source":"a -> b: \"hello\"","autofix":true}}}"#,
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"eval_layout","arguments":{"source":"```rulen\na -> b: \"hello\"\n```","autofix":true}}}"#,
         )
         .unwrap();
         assert!(call.contains("\"isError\":false"));
         assert!(call.contains("score"));
+
+        // Verify multimodal MCP `type: "image"` Base64 PNG output (PNG magic `iVBORw0KGgo`)
+        let png_call = handle_jsonrpc_message(
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"render_diagram","arguments":{"source":"a -> b: \"ping\"","format":"png","scale":1.0}}}"#,
+        )
+        .unwrap();
+        assert!(png_call.contains("\"type\":\"image\""));
+        assert!(png_call.contains("\"mimeType\":\"image/png\""));
+        assert!(png_call.contains("iVBORw0KGgo"));
+
+        // Verify MCP prompt cheat sheet
+        let prompt = handle_jsonrpc_message(
+            r#"{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"rulen_syntax_guide"}}"#,
+        )
+        .unwrap();
+        assert!(prompt.contains("rulen DSL Quick Sheet"));
     }
 }

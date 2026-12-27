@@ -1,11 +1,11 @@
 //! `rulen` CLI — sub-1MB pure-Rust modern architecture & flowchart engine.
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Instant;
 
 use rulen_layout::{evaluate_scene, layout, layout_autofix};
-use rulen_mcp::eval_to_json;
+use rulen_mcp::{eval_to_json, SYNTAX_GUIDE};
 use rulen_parse::{parse, to_rulen_dsl};
 use rulen_render::{render_ascii, render_html, render_png, render_svg, render_unicode};
 use rulen_theme::{icons::all_icon_names, Theme};
@@ -39,6 +39,10 @@ fn main() {
         }
         "icons" => {
             println!("{}", all_icon_names().join(", "));
+            0
+        }
+        "guide" | "cheatsheet" => {
+            println!("{SYNTAX_GUIDE}");
             0
         }
         "-V" | "--version" | "version" => {
@@ -76,7 +80,8 @@ USAGE:
   rulen eval   <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
   rulen convert <input|-> [-o <output>]
   rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
-  rulen mcp              Start slim AI-native MCP stdio server (< 1,000 schema tokens)
+  rulen mcp              Start slim AI-native MCP stdio server (< 1,000 schema tokens, multimodal PNG)
+  rulen guide            Print compact ~250-token DSL cheat sheet for humans & AI agents
   rulen themes           List curated design-system themes
   rulen icons            List built-in 24x24 vector tech icons",
         env!("CARGO_PKG_VERSION")
@@ -211,13 +216,19 @@ fn cmd_render(args: &[String]) -> i32 {
     match fmt.as_str() {
         "png" => {
             let bytes = render_png(&scene, &theme, scale);
-            let Some(out_path) = output else {
-                eprintln!("PNG output requires `-o <path.png>`");
-                return 2;
-            };
-            if let Err(e) = write_output_bytes(&out_path, &bytes) {
-                eprintln!("{e}");
-                return 1;
+            match output.as_deref() {
+                None | Some("-") => {
+                    if let Err(e) = std::io::stdout().write_all(&bytes) {
+                        eprintln!("failed writing PNG to stdout: {e}");
+                        return 1;
+                    }
+                }
+                Some(out_path) => {
+                    if let Err(e) = write_output_bytes(out_path, &bytes) {
+                        eprintln!("{e}");
+                        return 1;
+                    }
+                }
             }
         }
         "html" => {

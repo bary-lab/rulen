@@ -179,3 +179,8 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
   - Batch 100 SVGs (in-process): **`47.38 ms`** (`0.474 ms/diagram` — **`132.9×` faster than `dot`**, **`1,118×` faster than `mmdc`**).
   - Average `--autofix` layout score across all 9 diagrams: **`95.1 / 100`** (7 of 9 diagrams at **0 crossings**; **0 overlaps** and **0 edge-through-node hits** across all 9).
 - Regenerated and pixel-verified `renders/comparison_board.png` and 9-panel `renders/flagship_gallery.png` via `read_file`, updated `BENCHMARK_REPORT.md`, `README.md`, and `README_ZH.md`, and locked strictly local repository (36 local version tags `v0.1.0`..`v3.1.0`, 0 remotes).
+
+## v3.2.0 — AI-Native Multimodal MCP (`image/png`), Fence Stripping, Self-Healing Diagnostics & `rulen guide`
+- Added pure-Rust zero-dependency Base64 encoder in `rulen-mcp` so `render_diagram(format="png")` returns BOTH structured JSON metrics AND a native MCP multimodal `{"type":"image","data":"<base64>","mimeType":"image/png"}` block for Vision-capable coding agents!
+- Added automatic Markdown code-fence (` ```mermaid `, ` ```rulen `, ` ```dot `, ` ```json `) & UTF-8 BOM stripping plus contextual self-healing `ParseError` messages (`snippet` + actionable `hint`) in `rulen-parse`.
+- Added ~250-token `SYNTAX_GUIDE` exposed via MCP `prompts/list` + `prompts/get`, `list_capabilities` (now listing `html`, `sketch`, `legend`, `multimodal_png`), and `rulen guide` CLI, plus raw PNG stdout streaming (`-o -`).
