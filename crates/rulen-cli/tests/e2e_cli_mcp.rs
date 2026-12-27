@@ -39,6 +39,8 @@ fn all_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
         "examples/13_product_roadmap_gantt.mmd",
         "examples/14_architecture_timeline.mmd",
         "examples/15_ai_platform_mindmap.mmd",
+        "examples/17_mermaid_quadrant.mmd",
+        "examples/18_mermaid_pie.mmd",
     ];
 
     for rel in files {
@@ -515,4 +517,106 @@ fn cli_serve_port_zero_live_studio_http_api_and_hot_reload() {
         .contains("Client Updated"));
 
     let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn cli_diff_cross_dialect_svg_png_html_and_json_report() {
+    let root = repo_root();
+    let v1 = root.join("examples").join("16_arch_v1.rulen");
+    let v2 = root.join("examples").join("16_arch_v2.rulen");
+
+    let base = std::env::temp_dir().join(format!("rulen_diff_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).expect("create temp dir");
+    let out_png = base.join("diff.png");
+    let out_svg = base.join("diff.svg");
+    let out_html = base.join("diff.html");
+
+    // 1. Visual PNG + structured JSON diff report
+    let run = Command::new(bin_path())
+        .arg("diff")
+        .arg(&v1)
+        .arg(&v2)
+        .args(["--scale", "1.0", "--json", "-o"])
+        .arg(&out_png)
+        .output()
+        .expect("run rulen diff");
+    assert!(
+        run.status.success(),
+        "rulen diff failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let json_text = String::from_utf8_lossy(&run.stdout);
+    let parsed = rulen_mcp::json::parse_json(&json_text)
+        .unwrap_or_else(|e| panic!("invalid diff JSON ({e}): {json_text}"));
+    let sum = parsed.get("summary").expect("summary object");
+    assert_eq!(sum.get("nodes_added").and_then(|v| v.as_f64()), Some(3.0));
+    assert_eq!(sum.get("nodes_removed").and_then(|v| v.as_f64()), Some(1.0));
+    assert_eq!(sum.get("nodes_modified").and_then(|v| v.as_f64()), Some(3.0));
+    assert_eq!(sum.get("nodes_unchanged").and_then(|v| v.as_f64()), Some(1.0));
+    assert_eq!(sum.get("edges_added").and_then(|v| v.as_f64()), Some(3.0));
+    assert_eq!(sum.get("edges_removed").and_then(|v| v.as_f64()), Some(1.0));
+    assert_eq!(sum.get("edges_modified").and_then(|v| v.as_f64()), Some(1.0));
+
+    let png_bytes = std::fs::read(&out_png).expect("read diff png");
+    assert!(png_bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+
+    // 2. SVG + HTML diff output with automatic Diff Legend
+    let run_svg = Command::new(bin_path())
+        .arg("diff")
+        .arg(&v1)
+        .arg(&v2)
+        .args(["--theme", "stripe-light", "-o"])
+        .arg(&out_svg)
+        .output()
+        .expect("run rulen diff svg");
+    assert!(run_svg.status.success());
+    let svg = std::fs::read_to_string(&out_svg).expect("read diff svg");
+    assert!(svg.starts_with("<svg") && svg.contains("+ Added") && svg.contains("- Removed"));
+
+    // 3. Cross-dialect diff: Mermaid flowchart vs Rulen DSL -> HTML5
+    let mmd_old = base.join("old.mmd");
+    std::fs::write(&mmd_old, "flowchart LR\n  cli([Web & Mobile SDK]) --> gw[Old Proxy]\n")
+        .expect("write mmd");
+    let run_html = Command::new(bin_path())
+        .arg("diff")
+        .arg(&mmd_old)
+        .arg(&v2)
+        .arg("-o")
+        .arg(&out_html)
+        .output()
+        .expect("run cross-dialect diff");
+    assert!(run_html.status.success());
+    let html = std::fs::read_to_string(&out_html).expect("read diff html");
+    assert!(html.starts_with("<!DOCTYPE html>") && html.contains("<svg"));
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn installer_scripts_exist_and_pass_syntax_smoke_check() {
+    let root = repo_root();
+    let sh_path = root.join("install.sh");
+    let ps1_path = root.join("install.ps1");
+    let sh_src = std::fs::read_to_string(&sh_path).expect("read install.sh");
+    let ps1_src = std::fs::read_to_string(&ps1_path).expect("read install.ps1");
+
+    assert!(sh_src.starts_with("#!/bin/sh"));
+    assert!(sh_src.contains("bary-lab/rulen") && sh_src.contains("SHA256SUMS.txt"));
+    assert!(ps1_src.contains("bary-lab/rulen") && ps1_src.contains("SHA256SUMS.txt"));
+    assert!(ps1_src.contains("Get-FileHash"));
+
+    #[cfg(unix)]
+    {
+        let out = Command::new("sh")
+            .arg("-n")
+            .arg(&sh_path)
+            .output()
+            .expect("run sh -n install.sh");
+        assert!(
+            out.status.success(),
+            "sh -n install.sh failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
 }

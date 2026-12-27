@@ -4,13 +4,21 @@
 [![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**亚 1MB（`865 KB`）、零外部依赖、内置浏览器实时 Studio 的纯 Rust AI 原生现代架构图、思维导图与流程图引擎。**
+**亚 1MB（`914 KB`）、零外部依赖、内置语义架构 Diff 与浏览器实时 Studio 的纯 Rust AI 原生架构图、图表与流程图引擎。**
+
+```bash
+# 一键 SHA-256 校验安装（macOS arm64 / Linux x86_64）
+curl -fsSL https://raw.githubusercontent.com/bary-lab/rulen/main/install.sh | sh
+
+# Windows x86_64 (PowerShell)
+irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
+```
 
 [English README](README.md) · [实测性能报告](BENCHMARK_REPORT.md) · [竞品深度拆解](COMPETITOR_ANALYSIS.md) · [版本迭代日志](ITERATION_LOG.md)
 
 ---
 
-`rulen` 自动识别并编译 **4 种主流图表方言**（原生 `.rulen` DSL、**GitHub 级全特性 Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap` 含 `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`、**Graphviz `.dot`** 以及 **AI 结构化 JSON Graph IR**），一键输出**现代设计系统级矢量 SVG**、**纯 Rust 抗锯齿高清 PNG**（无需 Chromium / Puppeteer / Cairo / Pango / JVM，冷启动比 Graphviz C/Cairo **快 2.19×**）、**零依赖交互式 HTML5 视图**、**内置浏览器分屏 Live Studio（`rulen serve`）**、**Markdown 围栏批量提取器（`rulen extract`）**、**Excalidraw 白板手绘 `--sketch` 模式**以及**终端 Unicode/ASCII 字符图** —— 单二进制仅 **865 KB**，零第三方依赖，单图 SVG 渲染耗时 **0.48 ms**。
+`rulen` 自动识别并编译 **4 种主流图表方言**（原生 `.rulen` DSL、**GitHub 级全特性 Mermaid 8 大子方言** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart` 含 `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`、**Graphviz `.dot`** 以及 **AI 结构化 JSON Graph IR**），一键输出**现代设计系统级矢量 SVG**、**纯 Rust 抗锯齿高清 PNG**（无需 Chromium / Puppeteer / Cairo / Pango / JVM，冷启动比 Graphviz C/Cairo **快 2.19×**）、**零依赖交互式 HTML5 视图**、**可视化语义架构 Diff（`rulen diff`）**、**内置浏览器分屏 Live Studio（`rulen serve`）**、**Markdown 围栏批量提取器（`rulen extract`）**、**Excalidraw 白板手绘 `--sketch` 模式**以及**终端 Unicode/ASCII 字符图** —— 单二进制仅 **914 KB**，零第三方依赖，单图 SVG 渲染耗时 **0.48 ms**。
 
 为**新时代 AI Agent** 深度重构：内置 `<1,000` tokens 极简 stdio MCP 服务，调用 `render_diagram(format="png")` 时**原生返回多模态 `image/png` Base64 图像块 + 布局量化评分**，让 Vision 大模型可直接"看见"自己画的架构图并自我纠偏；支持 LLM Structured Output 零语法错误 **JSON IR**、自动剥离 Markdown 代码围栏、附带代码上下文与修复建议的自愈诊断、~250 tokens `rulen guide` / MCP `prompts/get` 速查，并提供零依赖 **`rulen-wasm`** 浏览器/边缘运行库。
 
@@ -24,7 +32,7 @@
 | **冷启动单图 SVG** | **`3.76 ms`** | `58.54 ms` | `572.38 ms` |
 | **冷启动单图 PNG** | **`37.20 ms`** *(中英)* / **`17.2 ms`** *(纯英)* | `81.54 ms` *(Cairo C)* | `591.23 ms` *(无头 Chrome)* |
 | **批量 100 张图 SVG** | **`51.03 ms`** (`48.13 ms` = **`0.481 ms/张`**) | `6,142.28 ms` | `55,696.82 ms`* |
-| **输入方言兼容** | **原生 `.rulen` + GitHub Mermaid (`classDef`/`timeline`/`gantt`/`mindmap`/`classDiagram`) + Graphviz `.dot` + JSON IR** | 仅 `.dot` | 仅 Mermaid |
+| **输入方言兼容** | **原生 `.rulen` + GitHub Mermaid (`classDef`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart`/`classDiagram`) + Graphviz `.dot` + JSON IR** | 仅 `.dot` | 仅 Mermaid |
 | **默认视觉审美** | **6 套现代主题 + 36 图标 + `--sketch` + 自动图例 + 跳线光晕** | 1995 年黑白方块 | 扁平连线，箭头频繁穿标题 |
 | **AI / Vision Agent 闭环** | **`<1,000` tok MCP + 多模态 `image/png` + `prompts/get` + `eval --autofix`** | 无 | 无 |
 
@@ -57,7 +65,7 @@
 
 - **四方言自动识别，存量与 AI 零迁移门槛**：
   - **原生 `.rulen` DSL**：紧凑声明式语法（`group`/`tier`/`entity`/`participant`/`autonumber`/`legend: auto`/`sketch: true`）。
-  - **GitHub 级全特性 Mermaid 兼容**：自动识别 `flowchart`/`graph`（完整支持 `classDef`/`class`/`:::cls`/`style`/`linkStyle <idx|default>`/`%%{init:...}%%`、hex/`rgb()`/`rgba()`/CSS 具名配色与自动对比度文字）、`sequenceDiagram`、`stateDiagram-v2`、`erDiagram`、**`classDiagram`**、**`timeline` / `gantt` 路线图**，以及 **`mindmap` 思维导图**。
+  - **GitHub 级全特性 Mermaid 兼容（8 大方言）**：自动识别 `flowchart`/`graph`（完整支持 `classDef`/`class`/`:::cls`/`style`/`linkStyle <idx|default>`/`%%{init:...}%%`、hex/`rgb()`/`rgba()`/CSS 具名配色与自动对比度文字）、`sequenceDiagram`、`stateDiagram-v2`、`erDiagram`、**`classDiagram`**、**`timeline` / `gantt` 路线图**、**`mindmap` 思维导图**，以及 **`pie` 环形图 / `quadrantChart` 四象限矩阵**。
   - **Graphviz DOT 兼容**：直接解析 `digraph`/`graph`、`rankdir`、多层 `subgraph cluster_*`、形状样式与 `\n` 副标题拆分，并自动映射语义图标与色调。
   - **结构化 JSON Graph IR**：纯 Rust 零依赖 JSON 图输入解析器，让 LLM 结合 Structured Output 做到 100% 零语法错误。
   - **大模型容错预处理**：自动剥离 Markdown 代码围栏（` ```rulen ` / ` ```mermaid ` / ` ```dot ` / ` ```json `）与 BOM，解析报错附带源码片段与可操作 `hint` 供 Agent 自愈重试。
@@ -72,6 +80,7 @@
   - **终端 Unicode / ASCII 字符图**（4-bit 位掩码平滑拐角与十字交叉）
   - **`rulen-wasm` 零依赖 WASM 包**：C-ABI 线性内存导出 + 45 行无依赖 ESM 封装（`crates/rulen-wasm/rulen.mjs`），开箱嵌入网页、Obsidian、VS Code 与 Edge Worker。
 - **内置浏览器实时 Studio & GitHub Markdown 文档批量提取**：
+  - `rulen diff <old> <new> [-o diff.png|svg|html] [--json]`：跨方言语义架构 Diff（支持 `.rulen` / Mermaid / DOT / JSON），自动用翠绿 `+`（新增）、珊瑚红虚线 `-`（删除）、琥珀 `~`（变更）、弱化灰（未变）高亮架构演进差异，附带自动 Diff 图例与 `--json` 结构化差异报告。
   - `rulen serve [file] [--port 4172]`：纯标准库零依赖分屏浏览器 Studio IDE，支持 `.rulen`/Mermaid/DOT/JSON 自动识别编辑、`<2ms` 实时 SVG 预览、6 套主题与 `--sketch`/`--autofix` 实时切换、布局量化评分读数、本地文件保存自动热刷新，以及一键导出 SVG / HD PNG / HTML5。
   - `rulen extract <file.md> --out <dir> [--format svg|png] [--manifest json]`：自动扫描任意 Markdown 文档中的 `mermaid` / `dot` / `graphviz` / `rulen` 代码块并批量编译为编号命名图片 + 结构化 JSON Manifest，单块报错自动隔离不中断批处理。
 - **AI 多模态视觉闭环 & 实时开发体验**：
@@ -83,46 +92,44 @@
 
 ## 快速开始
 
-### 下载预编译单二进制（[GitHub Releases](https://github.com/bary-lab/rulen/releases)）
+### 一键 SHA-256 校验安装（[GitHub Releases](https://github.com/bary-lab/rulen/releases)）
 每个正式版本均提供 macOS (`arm64`)、Linux (`x86_64`)、Windows (`x86_64`) 亚 1MB 预编译包与 `SHA256SUMS.txt` 校验文件：
 
 ```bash
-# macOS (Apple Silicon)
-curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.3.0-macos-arm64.tar.gz | tar -xz
-sudo mv rulen-v4.3.0-macos-arm64/rulen /usr/local/bin/
-
-# Linux (x86_64)
-curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.3.0-linux-x86_64.tar.gz | tar -xz
-sudo mv rulen-v4.3.0-linux-x86_64/rulen /usr/local/bin/
+# macOS (Apple Silicon) & Linux (x86_64) — 自动核验 SHA256SUMS.txt
+curl -fsSL https://raw.githubusercontent.com/bary-lab/rulen/main/install.sh | sh
 ```
 
 ```powershell
-# Windows (x86_64 PowerShell)
-Invoke-WebRequest -Uri https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.3.0-windows-x86_64.zip -OutFile rulen.zip
-Expand-Archive rulen.zip -DestinationPath .
-.\rulen-v4.3.0-windows-x86_64\rulen.exe --version
+# Windows (x86_64 PowerShell) — 自动通过 Get-FileHash 核验 SHA-256
+irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
 ```
 
 ### 从源码构建亚 1MB 单二进制
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 仅 865 KB (886,128 B)!
+ls -lh target/release-lite/rulen   # 仅 914 KB (936,000 B)!
 ```
 
 ### 常用命令
 ```bash
+# 语义架构图 Diff 可视化 + 结构化 JSON 报告（支持跨方言比对！）
+rulen diff examples/16_arch_v1.rulen examples/16_arch_v2.rulen --json -o arch_diff.png
+
 # 启动零依赖分屏浏览器实时 Studio IDE（实时预览、6 主题、手绘切换、一键导出 SVG/PNG/HTML5）
 rulen serve examples/15_ai_platform_mindmap.mmd --port 4172
 
 # 自动提取并编译 Markdown 中的全部 mermaid / dot / rulen 代码块，输出 JSON Manifest
 rulen extract docs/architecture.md --out docs/diagrams --format svg --manifest json
 
-# 直接渲染 .rulen、GitHub Mermaid (classDef/timeline/gantt/mindmap/classDiagram)、Graphviz .dot 或 JSON IR
+# 直接渲染 .rulen、GitHub Mermaid (8 大方言含 pie / quadrantChart)、Graphviz .dot 或 JSON IR
 rulen render examples/01_cloud_microservices.rulen --autofix -o arch.svg
 rulen render examples/12_mermaid_github_styled.mmd --autofix --scale 2.0 -o styled_mermaid.png
 rulen render examples/13_product_roadmap_gantt.mmd --scale 2.0 -o roadmap_gantt.png
 rulen render examples/14_architecture_timeline.mmd --scale 2.0 -o timeline.png
 rulen render examples/15_ai_platform_mindmap.mmd --scale 2.0 -o mindmap.png
+rulen render examples/17_mermaid_quadrant.mmd --scale 2.0 -o quadrant.png
+rulen render examples/18_mermaid_pie.mmd --scale 2.0 -o pie.png
 rulen render bench/microservices.dot --autofix --theme linear-dark --scale 2.0 -o dot_upgraded.png
 rulen render examples/10_uml_class_architecture.mmd --autofix -o uml.png
 rulen render examples/11_json_graph_agent.json --autofix --legend -o ai_pipeline.png

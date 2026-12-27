@@ -1,0 +1,19 @@
+diagram: arch
+direction: LR
+theme: linear-dark
+title: "Payments Platform Architecture"
+
+cli: "Web & Mobile SDK" [shape=pill, icon=globe, tone=info]
+
+group core "Core Compute" [icon=server, tone=primary] {
+  gw: "NGINX Reverse Proxy" [icon=router, tone=primary, sub="TLS 1.2"]
+  mono: "Monolith Payments API" [icon=server, tone=accent, sub="REST · Sync"]
+  legacy_cache: "Legacy Memcached" [shape=cylinder, icon=cache, tone=warning, sub="Single Node"]
+}
+
+db: "PostgreSQL 14" [shape=cylinder, icon=db, tone=success, sub="Primary"]
+
+cli -> gw: "HTTPS"
+gw -> mono: "HTTP/1.1"
+mono -> legacy_cache: "Lookup"
+mono -> db: "SQL Write"

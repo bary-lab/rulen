@@ -269,3 +269,20 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - **Sub-900KB Zero-Dependency Release Verification (`v4.3.0`)**:
   - `target/release-lite/rulen`: **`865 KB` (`886,128 bytes`, strictly `< 900 KB`)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
   - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`50` tests) pass with 0 warnings.
+
+## v4.4.0 — Semantic Architecture Diff (`rulen diff`), Mermaid `pie` & `quadrantChart` Dialects & Verified Installers (`install.sh` / `install.ps1`)
+- **Semantic Architecture Diff (`rulen diff <old> <new> [-o out.svg|png|html] [--json]`)**:
+  - Added pure-Rust structural diff engine (`crates/rulen-layout/src/diff.rs`) comparing any two diagrams (including cross-dialect `.rulen`, Mermaid, Graphviz DOT, and JSON IR) across node identity/label/shape/group/style and edge topology/labels/styles.
+  - Synthesizes unified visual diff diagrams with emerald `+` added nodes/edges, coral-red dashed `-` removed nodes/edges (including dashed cylinder strokes in both SVG and pure-Rust PNG!), amber `~` modified nodes/edges (`was:` / `old → new`), subtly dimmed unchanged topology, automatic 4-item frosted **Diff Legend**, and structured `--json` diff reports.
+- **7th & 8th Mermaid Dialects: `pie` & `quadrantChart` (`rulen-parse`, `rulen-layout/src/charts.rs`, `rulen-render`)**:
+  - Added Mermaid `pie [showData] [title ...]` parser, studio donut/pie layout engine, analytical SDF anti-aliased annular wedge rasterizer in pure-Rust PNG, SVG arc donut wedges, auto-contrast percentage callouts, right-hand tabular legend card, HTML5 inspector integration, and Unicode/ASCII horizontal bar charts.
+  - Added Mermaid `quadrantChart` (`title`, `x-axis`, `y-axis`, `quadrant-1..4`, `[x, y]` points with optional `radius` & `color`) parser, 4-quadrant studio layout with multi-ring 8-direction anti-overlap label placement + leader lines, SVG/PNG/HTML5/terminal rendering, and label-overlap scoring in `eval.rs`.
+- **One-Command SHA-256 Verified Installers (`install.sh` & `install.ps1`)**:
+  - Added POSIX `install.sh` (auto-detects `macos-arm64` / `linux-x86_64`, resolves latest or `RULEN_VERSION`, verifies `SHA256SUMS.txt` via `sha256sum`/`shasum -a 256`, installs to `${RULEN_INSTALL_DIR:-$HOME/.local/bin}`, verified via `sh -n install.sh`) and Windows PowerShell `install.ps1` (`Get-FileHash -Algorithm SHA256`, installs to `%USERPROFILE%\.local\bin`).
+  - Showcased 1-line verified install commands at the top of `README.md` & `README_ZH.md`.
+- **New Flagship Examples, Renders & Expanded Tests (`56` workspace tests)**:
+  - Added `examples/16_arch_v1.rulen` + `examples/16_arch_v2.rulen` (`renders/latest/16_architecture_diff.png`, **100.0/100**), `examples/17_mermaid_quadrant.mmd` (`renders/latest/17_mermaid_quadrant.png`, **100.0/100**), and `examples/18_mermaid_pie.mmd` (`renders/latest/18_mermaid_pie.png`, **100.0/100**).
+  - Added 6 new unit & cross-platform integration tests covering `rulen diff` (SVG/PNG/HTML/JSON + cross-dialect), `pie`, `quadrantChart` (including clustered anti-overlap & fontless PNG), and `install.sh` / `install.ps1` smoke checks.
+- **Sub-950KB Zero-Dependency Release Verification (`v4.4.0`)**:
+  - `target/release-lite/rulen`: **`914 KB` (`936,000 bytes`, strictly `< 950 KB`)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
+  - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`56` tests) pass with 0 warnings.

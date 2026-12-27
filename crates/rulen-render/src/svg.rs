@@ -4,8 +4,8 @@ use std::fmt::Write;
 
 use rulen_ast::{
     ArrowKind, EdgeStyle, GanttStatus, LayoutActivation, LayoutEdge, LayoutGanttChart, LayoutGroup,
-    LayoutLifeline, LayoutNode, LayoutNote, LayoutScene, LayoutSeqBlock, NodeShape, Point, Rect,
-    Tone,
+    LayoutLifeline, LayoutNode, LayoutNote, LayoutPieChart, LayoutPieSlice, LayoutQuadrantChart,
+    LayoutScene, LayoutSeqBlock, NodeShape, Point, Rect, Tone,
 };
 use rulen_theme::icons::{resolve_icon, IconOp};
 use rulen_theme::{Color, GridPattern, Theme};
@@ -138,6 +138,12 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
     }
     if let Some(ref gantt) = scene.gantt {
         write_gantt(&mut s, gantt, theme, scene.sketch);
+    }
+    if let Some(ref pie) = scene.pie {
+        write_pie(&mut s, pie, theme);
+    }
+    if let Some(ref quad) = scene.quadrant {
+        write_quadrant(&mut s, quad, theme);
     }
 
     if !scene.legend_items.is_empty() {
@@ -2396,4 +2402,437 @@ pub(crate) fn sample_cubic_bezier(
         pts.push(Point::new(x, y));
     }
     pts
+}
+
+pub(crate) fn pie_slice_color(theme: &Theme, slice: &LayoutPieSlice) -> Color {
+    let base = theme.tone_color(slice.tone);
+    match slice.palette_idx / 6 {
+        0 => base,
+        1 => base.lerp(Color::hex(0xFFFFFF), if theme.is_dark { 0.28 } else { 0.20 }),
+        _ => base.lerp(theme.accent, 0.35),
+    }
+}
+
+pub(crate) fn format_chart_num(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-4 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{v:.1}")
+    }
+}
+
+fn write_pie(s: &mut String, pie: &LayoutPieChart, theme: &Theme) {
+    let _ = writeln!(s, r#"  <g id="pie-chart">"#);
+    let c = pie.center;
+
+    // Subtle outer ambient donut ring backdrop
+    let _ = writeln!(
+        s,
+        r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" stroke="{}" stroke-width="1" filter="url(#card-shadow)"/>"#,
+        c.x,
+        c.y,
+        pie.outer_r + 3.0,
+        theme.card_top.to_hex(),
+        theme.card_border.to_hex()
+    );
+
+    for slice in &pie.slices {
+        let col = pie_slice_color(theme, slice);
+        let sweep = slice.end_angle - slice.start_angle;
+        if sweep >= std::f64::consts::TAU - 1e-3 {
+            let mid_r = (pie.outer_r + pie.inner_r) * 0.5;
+            let ring_w = pie.outer_r - pie.inner_r;
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{:.1}" r="{mid_r:.1}" fill="none" stroke="{}" stroke-width="{ring_w:.1}"/>"#,
+                c.x,
+                c.y,
+                col.to_hex()
+            );
+        } else if sweep > 1e-4 {
+            let ox0 = c.x + pie.outer_r * slice.start_angle.cos();
+            let oy0 = c.y + pie.outer_r * slice.start_angle.sin();
+            let ox1 = c.x + pie.outer_r * slice.end_angle.cos();
+            let oy1 = c.y + pie.outer_r * slice.end_angle.sin();
+            let ix1 = c.x + pie.inner_r * slice.end_angle.cos();
+            let iy1 = c.y + pie.inner_r * slice.end_angle.sin();
+            let ix0 = c.x + pie.inner_r * slice.start_angle.cos();
+            let iy0 = c.y + pie.inner_r * slice.start_angle.sin();
+            let large = if sweep > std::f64::consts::PI { 1 } else { 0 };
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {ox0:.1} {oy0:.1} A {:.1} {:.1} 0 {large} 1 {ox1:.1} {oy1:.1} L {ix1:.1} {iy1:.1} A {:.1} {:.1} 0 {large} 0 {ix0:.1} {iy0:.1} Z" fill="{}" stroke="{}" stroke-width="2" stroke-linejoin="round"/>"#,
+                pie.outer_r,
+                pie.outer_r,
+                pie.inner_r,
+                pie.inner_r,
+                col.to_hex(),
+                theme.bg.to_hex()
+            );
+        }
+
+        if slice.percent >= 6.0 {
+            let ink = if col.luminance() > 155.0 {
+                "#0F172A"
+            } else {
+                "#F8FAFC"
+            };
+            let _ = writeln!(
+                s,
+                r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" font-weight="700" fill="{ink}">{:.0}%</text>"#,
+                slice.label_pos.x,
+                slice.label_pos.y + 4.0,
+                theme.font_mono,
+                slice.percent
+            );
+        }
+    }
+
+    // Center donut hole & total readout
+    let _ = writeln!(
+        s,
+        r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" stroke="{}" stroke-width="1"/>"#,
+        c.x,
+        c.y,
+        pie.inner_r - 1.0,
+        theme.bg.to_hex(),
+        theme.divider.to_hex()
+    );
+    let (top_tag, main_val) = if pie.show_data {
+        ("TOTAL", format_chart_num(pie.total))
+    } else {
+        ("SLICES", format!("{}", pie.slices.len()))
+    };
+    let _ = writeln!(
+        s,
+        r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="10" font-weight="700" letter-spacing="1.2" fill="{}">{top_tag}</text>"#,
+        c.x,
+        c.y - 8.0,
+        theme.font_mono,
+        theme.text_muted.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="21" font-weight="700" fill="{}">{}</text>"#,
+        c.x,
+        c.y + 16.0,
+        theme.font_sans,
+        theme.text_primary.to_hex(),
+        xml_esc(&main_val)
+    );
+
+    // Right-hand Studio Legend Card
+    let lb = pie.legend_box;
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="12" fill="{}" stroke="{}" stroke-width="1.3" filter="url(#card-shadow)"/>"#,
+        lb.x,
+        lb.y,
+        lb.w,
+        lb.h,
+        theme.card_top.to_hex(),
+        theme.card_border.to_hex()
+    );
+    for (idx, slice) in pie.slices.iter().enumerate() {
+        let lr = slice.legend_rect;
+        let col = pie_slice_color(theme, slice);
+        if idx > 0 {
+            let _ = writeln!(
+                s,
+                r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="0.8" opacity="0.6"/>"#,
+                lr.x,
+                lr.y,
+                lr.right(),
+                lr.y,
+                theme.divider.to_hex()
+            );
+        }
+        let _ = writeln!(
+            s,
+            r#"    <circle cx="{:.1}" cy="{:.1}" r="5.5" fill="{}"/>"#,
+            lr.x + 8.0,
+            lr.cy(),
+            col.to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="12" font-weight="600" fill="{}">{}</text>"#,
+            lr.x + 22.0,
+            lr.cy() + 4.2,
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(&slice.label)
+        );
+        let pct_str = if pie.show_data {
+            format!("{} ({:.1}%)", format_chart_num(slice.value), slice.percent)
+        } else {
+            format!("{:.1}%", slice.percent)
+        };
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" text-anchor="end" font-family="{}" font-size="11" font-weight="600" fill="{}">{}</text>"#,
+            lr.right() - 2.0,
+            lr.cy() + 4.0,
+            theme.font_mono,
+            theme.text_secondary.to_hex(),
+            xml_esc(&pct_str)
+        );
+    }
+
+    let _ = writeln!(s, "  </g>");
+}
+
+fn write_quadrant(s: &mut String, q: &LayoutQuadrantChart, theme: &Theme) {
+    let _ = writeln!(s, r#"  <g id="quadrant-chart">"#);
+    let pr = q.plot_rect;
+    let mx = pr.cx();
+    let my = pr.cy();
+    let hw = pr.w * 0.5;
+    let hh = pr.h * 0.5;
+
+    let _ = writeln!(
+        s,
+        r#"    <defs><clipPath id="quad-clip"><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="12"/></clipPath></defs>"#,
+        pr.x, pr.y, pr.w, pr.h
+    );
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="12" fill="{}" filter="url(#card-shadow)"/>"#,
+        pr.x,
+        pr.y,
+        pr.w,
+        pr.h,
+        theme.card_top.to_hex()
+    );
+
+    // 4 tinted quadrant backgrounds inside rounded clip
+    let tint_t = if theme.is_dark { 0.12 } else { 0.07 };
+    let quads = [
+        (Rect::new(pr.x, pr.y, hw, hh), Tone::Info, &q.q2, false, true),
+        (Rect::new(mx, pr.y, hw, hh), Tone::Success, &q.q1, true, true),
+        (Rect::new(pr.x, my, hw, hh), Tone::Muted, &q.q3, false, false),
+        (Rect::new(mx, my, hw, hh), Tone::Warning, &q.q4, true, false),
+    ];
+
+    let _ = writeln!(s, r#"    <g clip-path="url(#quad-clip)">"#);
+    for &(qr, tone, _, _, _) in &quads {
+        let bg = theme.card_top.lerp(theme.tone_color(tone), tint_t);
+        let _ = writeln!(
+            s,
+            r#"      <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}"/>"#,
+            qr.x,
+            qr.y,
+            qr.w,
+            qr.h,
+            bg.to_hex()
+        );
+    }
+
+    // Subtle 25% & 75% dashed sub-gridlines
+    for frac in [0.25, 0.75] {
+        let gx = pr.x + pr.w * frac;
+        let gy = pr.y + pr.h * frac;
+        let _ = writeln!(
+            s,
+            r#"      <line x1="{gx:.1}" y1="{:.1}" x2="{gx:.1}" y2="{:.1}" stroke="{}" stroke-width="0.9" stroke-dasharray="4 4" opacity="0.55"/>"#,
+            pr.y,
+            pr.bottom(),
+            theme.divider.to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"      <line x1="{:.1}" y1="{gy:.1}" x2="{:.1}" y2="{gy:.1}" stroke="{}" stroke-width="0.9" stroke-dasharray="4 4" opacity="0.55"/>"#,
+            pr.x,
+            pr.right(),
+            theme.divider.to_hex()
+        );
+    }
+    // Crisp 50% center crosshair
+    let _ = writeln!(
+        s,
+        r#"      <line x1="{mx:.1}" y1="{:.1}" x2="{mx:.1}" y2="{:.1}" stroke="{}" stroke-width="1.4"/>"#,
+        pr.y,
+        pr.bottom(),
+        theme.card_border.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"      <line x1="{:.1}" y1="{my:.1}" x2="{:.1}" y2="{my:.1}" stroke="{}" stroke-width="1.4"/>"#,
+        pr.x,
+        pr.right(),
+        theme.card_border.to_hex()
+    );
+    let _ = writeln!(s, "    </g>");
+
+    // Outer frame border
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="12" fill="none" stroke="{}" stroke-width="1.4"/>"#,
+        pr.x,
+        pr.y,
+        pr.w,
+        pr.h,
+        theme.card_border.to_hex()
+    );
+
+    // Quadrant corner titles
+    for &(_, tone, title, is_right, is_top) in &quads {
+        if title.is_empty() {
+            continue;
+        }
+        let tx = if is_right { pr.right() - 14.0 } else { pr.x + 14.0 };
+        let ty = if is_top { pr.y + 24.0 } else { pr.bottom() - 14.0 };
+        let anchor = if is_right { "end" } else { "start" };
+        let pal = theme.resolve_tone(tone);
+        let _ = writeln!(
+            s,
+            r#"    <text x="{tx:.1}" y="{ty:.1}" text-anchor="{anchor}" font-family="{}" font-size="11.5" font-weight="700" fill="{}" opacity="0.9">{}</text>"#,
+            theme.font_sans,
+            pal.badge_text.to_hex(),
+            xml_esc(title)
+        );
+    }
+
+    // X-axis bottom pole labels + arrow
+    let axis_y = pr.bottom() + 26.0;
+    if !q.x_low.is_empty() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{axis_y:.1}" text-anchor="start" font-family="{}" font-size="11.5" font-weight="600" fill="{}">{}</text>"#,
+            pr.x + 4.0,
+            theme.font_sans,
+            theme.text_secondary.to_hex(),
+            xml_esc(&q.x_low)
+        );
+    }
+    if !q.x_high.is_empty() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{axis_y:.1}" text-anchor="end" font-family="{}" font-size="11.5" font-weight="600" fill="{}">{}</text>"#,
+            pr.right() - 4.0,
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(&q.x_high)
+        );
+    }
+    let _ = writeln!(
+        s,
+        r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.3"/>"#,
+        mx - 44.0,
+        axis_y - 4.0,
+        mx + 44.0,
+        axis_y - 4.0,
+        theme.text_muted.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" stroke="{}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        mx + 39.0,
+        axis_y - 8.0,
+        mx + 44.0,
+        axis_y - 4.0,
+        mx + 39.0,
+        axis_y,
+        theme.text_muted.to_hex()
+    );
+
+    // Y-axis left pole labels + vertical arrow
+    let y_lbl_x = pr.x - 14.0;
+    if !q.y_high.is_empty() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{y_lbl_x:.1}" y="{:.1}" text-anchor="end" font-family="{}" font-size="11.5" font-weight="600" fill="{}">{}</text>"#,
+            pr.y + 18.0,
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(&q.y_high)
+        );
+    }
+    if !q.y_low.is_empty() {
+        let _ = writeln!(
+            s,
+            r#"    <text x="{y_lbl_x:.1}" y="{:.1}" text-anchor="end" font-family="{}" font-size="11.5" font-weight="600" fill="{}">{}</text>"#,
+            pr.bottom() - 8.0,
+            theme.font_sans,
+            theme.text_secondary.to_hex(),
+            xml_esc(&q.y_low)
+        );
+    }
+    let vy_x = pr.x - 24.0;
+    let _ = writeln!(
+        s,
+        r#"    <line x1="{vy_x:.1}" y1="{:.1}" x2="{vy_x:.1}" y2="{:.1}" stroke="{}" stroke-width="1.3"/>"#,
+        my + 42.0,
+        my - 42.0,
+        theme.text_muted.to_hex()
+    );
+    let _ = writeln!(
+        s,
+        r#"    <path d="M {:.1} {:.1} L {vy_x:.1} {:.1} L {:.1} {:.1}" stroke="{}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>"#,
+        vy_x - 4.0,
+        my - 37.0,
+        my - 42.0,
+        vy_x + 4.0,
+        my - 37.0,
+        theme.text_muted.to_hex()
+    );
+
+    // Plotted points + optional leader lines + frosted label pills
+    for pt in &q.points {
+        let col = pt
+            .custom_color
+            .as_deref()
+            .and_then(Color::parse_css)
+            .unwrap_or_else(|| theme.tone_color(pt.tone));
+        if pt.leader_needed {
+            let _ = writeln!(
+                s,
+                r#"    <line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1" opacity="0.65"/>"#,
+                pt.pos.x,
+                pt.pos.y,
+                pt.label_rect.cx(),
+                pt.label_rect.cy(),
+                col.to_hex()
+            );
+        }
+        let _ = writeln!(
+            s,
+            r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" opacity="0.24"/>"#,
+            pt.pos.x,
+            pt.pos.y,
+            pt.radius + 5.0,
+            col.to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="{}" stroke="{}" stroke-width="1.8"/>"#,
+            pt.pos.x,
+            pt.pos.y,
+            pt.radius,
+            col.to_hex(),
+            theme.bg.to_hex()
+        );
+        let lr = pt.label_rect;
+        let _ = writeln!(
+            s,
+            r#"    <rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="6" fill="{}" fill-opacity="0.90" stroke="{}" stroke-width="1"/>"#,
+            lr.x,
+            lr.y,
+            lr.w,
+            lr.h,
+            theme.edge_label_bg.to_hex(),
+            col.lerp(theme.card_border, 0.45).to_hex()
+        );
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="11" font-weight="600" fill="{}">{}</text>"#,
+            lr.cx(),
+            lr.cy() + 3.8,
+            theme.font_sans,
+            theme.text_primary.to_hex(),
+            xml_esc(&pt.label)
+        );
+    }
+
+    let _ = writeln!(s, "  </g>");
 }

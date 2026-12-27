@@ -79,6 +79,46 @@ pub fn render_html(scene: &LayoutScene, theme: &Theme) -> String {
             );
         }
     }
+    if let Some(ref pie) = scene.pie {
+        for (i, sl) in pie.slices.iter().enumerate() {
+            if item_count > 0 {
+                nodes_json.push(',');
+            }
+            item_count += 1;
+            let _ = write!(
+                nodes_json,
+                r#"{{"id":{},"label":{},"sub":{},"badge":{},"x":{:.1},"y":{:.1},"w":{:.1},"h":{:.1}}}"#,
+                js_str(&format!("pie_{i}")),
+                js_str(&sl.label),
+                js_str(&format!("Value: {:.1}", sl.value)),
+                js_str(&format!("{:.1}%", sl.percent)),
+                sl.legend_rect.x,
+                sl.legend_rect.y,
+                sl.legend_rect.w,
+                sl.legend_rect.h
+            );
+        }
+    }
+    if let Some(ref quad) = scene.quadrant {
+        for (i, pt) in quad.points.iter().enumerate() {
+            if item_count > 0 {
+                nodes_json.push(',');
+            }
+            item_count += 1;
+            let _ = write!(
+                nodes_json,
+                r#"{{"id":{},"label":{},"sub":{},"badge":{},"x":{:.1},"y":{:.1},"w":{:.1},"h":{:.1}}}"#,
+                js_str(&format!("q_{i}")),
+                js_str(&pt.label),
+                js_str(&format!("x={:.2}, y={:.2}", pt.x_norm, pt.y_norm)),
+                js_str("Point"),
+                pt.label_rect.x,
+                pt.label_rect.y,
+                pt.label_rect.w,
+                pt.label_rect.h
+            );
+        }
+    }
     nodes_json.push(']');
 
     let mut edges_json = String::from("[");

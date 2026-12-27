@@ -372,7 +372,7 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                 .collect();
             (
                 text_content(&format!(
-                    r#"{{"diagrams":["arch","flow","sequence","state","er","grid","class","timeline","gantt","mindmap"],"inputs":["rulen","mermaid","dot","json"],"themes":[{}],"icons":[{}],"formats":["svg","png","html","unicode","ascii"],"features":["autofix","sketch","autonumber","legend","multimodal_png"],"syntax_guide":{}}}"#,
+                    r#"{{"diagrams":["arch","flow","sequence","state","er","grid","class","timeline","gantt","mindmap","pie","quadrant"],"inputs":["rulen","mermaid","dot","json"],"themes":[{}],"icons":[{}],"formats":["svg","png","html","unicode","ascii"],"features":["autofix","sketch","autonumber","legend","multimodal_png"],"syntax_guide":{}}}"#,
                     themes.join(","),
                     icons.join(","),
                     escape_json_str(SYNTAX_GUIDE)

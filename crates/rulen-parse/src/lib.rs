@@ -49,7 +49,7 @@ impl ParseError {
             } else if msg.contains("expected '{'") {
                 Some("append '{' at the end of the header line, e.g. `group vpc \"AWS VPC\" {`")
             } else if msg.contains("unrecognized mermaid") {
-                Some("start Mermaid input with `flowchart LR`, `sequenceDiagram`, `stateDiagram-v2`, `erDiagram`, `classDiagram`, `timeline`, `gantt`, or `mindmap`")
+                Some("start Mermaid input with `flowchart LR`, `sequenceDiagram`, `stateDiagram-v2`, `erDiagram`, `classDiagram`, `timeline`, `gantt`, `mindmap`, `pie`, or `quadrantChart`")
             } else {
                 Some("check node syntax `id: \"Label\" [icon=server, tone=primary]` or edge syntax `a -> b: \"label\"`")
             };

@@ -4,8 +4,8 @@
 
 use rulen_ast::{
     ArrowKind, EdgeStyle, GanttStatus, LayoutActivation, LayoutEdge, LayoutGanttChart, LayoutGroup,
-    LayoutLifeline, LayoutNode, LayoutNote, LayoutScene, LayoutSeqBlock, NodeShape, Point, Rect,
-    Tone,
+    LayoutLifeline, LayoutNode, LayoutNote, LayoutPieChart, LayoutQuadrantChart, LayoutScene,
+    LayoutSeqBlock, NodeShape, Point, Rect, Tone,
 };
 use rulen_theme::icons::{resolve_icon, IconOp};
 use rulen_theme::{Color, GridPattern, Theme};
@@ -112,6 +112,12 @@ pub fn render_png_with_fonts(
     }
     if let Some(ref gantt) = scene.gantt {
         draw_gantt(&mut c, gantt, theme);
+    }
+    if let Some(ref pie) = scene.pie {
+        draw_pie(&mut c, pie, theme);
+    }
+    if let Some(ref quad) = scene.quadrant {
+        draw_quadrant(&mut c, quad, theme);
     }
     if !scene.legend_items.is_empty() {
         draw_legend_bar(&mut c, scene, logical_w, logical_h, theme);
@@ -1158,16 +1164,35 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
             }
             body.push(Point::new(r.right(), top_y));
             c.fill_polygon(&body, fill_top, fill_bot);
-            c.draw_polyline(&body, sw, stroke);
-            // Top cap ellipse
-            c.draw_ellipse(
-                r.cx() as f32,
-                top_y as f32,
-                rx as f32,
-                ry as f32,
-                Some(cap_fill),
-                Some((stroke, sw)),
-            );
+            if n.custom_dashed {
+                c.draw_dashed_polyline(&body, sw, stroke, 5.0, 4.0);
+                // Top cap fill + dashed ellipse outline
+                c.draw_ellipse(
+                    r.cx() as f32,
+                    top_y as f32,
+                    rx as f32,
+                    ry as f32,
+                    Some(cap_fill),
+                    None,
+                );
+                let mut cap_pts = Vec::with_capacity(49);
+                for i in 0..=48 {
+                    let a = (i as f64) * std::f64::consts::TAU / 48.0;
+                    cap_pts.push(Point::new(r.cx() + rx * a.cos(), top_y + ry * a.sin()));
+                }
+                c.draw_dashed_polyline(&cap_pts, sw, stroke, 5.0, 4.0);
+            } else {
+                c.draw_polyline(&body, sw, stroke);
+                // Top cap ellipse
+                c.draw_ellipse(
+                    r.cx() as f32,
+                    top_y as f32,
+                    rx as f32,
+                    ry as f32,
+                    Some(cap_fill),
+                    Some((stroke, sw)),
+                );
+            }
         }
         NodeShape::Circle => {
             let rad = (r.w.min(r.h) * 0.5) as f32;
@@ -2523,6 +2548,393 @@ fn draw_gantt(c: &mut Canvas, gantt: &LayoutGanttChart, theme: &Theme) {
         Some((theme.card_border, 1.4)),
         None,
     );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_donut_wedge(
+    c: &mut Canvas,
+    cx: f32,
+    cy: f32,
+    inner_r: f32,
+    outer_r: f32,
+    start_a: f32,
+    end_a: f32,
+    color: Color,
+) {
+    let s = c.scale;
+    let scx = cx * s;
+    let scy = cy * s;
+    let sir = inner_r * s;
+    let sor = outer_r * s;
+    let sweep = end_a - start_a;
+    let full = sweep >= std::f32::consts::TAU - 1e-3;
+    let pad = 2;
+    let x0 = ((scx - sor).floor() as i32 - pad).max(0);
+    let y0 = ((scy - sor).floor() as i32 - pad).max(0);
+    let x1 = ((scx + sor).ceil() as i32 + pad).min(c.w as i32 - 1);
+    let y1 = ((scy + sor).ceil() as i32 + pad).min(c.h as i32 - 1);
+
+    for py in y0..=y1 {
+        let dy = py as f32 + 0.5 - scy;
+        for px in x0..=x1 {
+            let dx = px as f32 + 0.5 - scx;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist > sor + 1.0 || dist < sir - 1.0 {
+                continue;
+            }
+            let cov_out = (sor - dist + 0.5).clamp(0.0, 1.0);
+            let cov_in = (dist - sir + 0.5).clamp(0.0, 1.0);
+            let mut cov = cov_out * cov_in;
+            if cov <= 0.002 {
+                continue;
+            }
+            if !full {
+                let mut rel = dy.atan2(dx) - start_a;
+                while rel < 0.0 {
+                    rel += std::f32::consts::TAU;
+                }
+                while rel >= std::f32::consts::TAU {
+                    rel -= std::f32::consts::TAU;
+                }
+                // Crisp 1.0px radial seam gap between adjacent slices
+                let seam = 0.85 * s;
+                let d_start = rel * dist;
+                let d_end = (sweep - rel) * dist;
+                let cov_a = (d_start - seam + 0.5).clamp(0.0, 1.0)
+                    * (d_end - seam + 0.5).clamp(0.0, 1.0);
+                cov *= cov_a;
+            }
+            if cov > 0.002 {
+                c.blend_px(px, py, color, cov);
+            }
+        }
+    }
+}
+
+fn draw_pie(c: &mut Canvas, pie: &LayoutPieChart, theme: &Theme) {
+    let ctr = pie.center;
+    c.draw_circle(
+        ctr.x as f32,
+        ctr.y as f32,
+        (pie.outer_r + 3.0) as f32,
+        Some(theme.card_top),
+        Some((theme.card_border, 1.0)),
+    );
+
+    for slice in &pie.slices {
+        let col = crate::svg::pie_slice_color(theme, slice);
+        draw_donut_wedge(
+            c,
+            ctr.x as f32,
+            ctr.y as f32,
+            pie.inner_r as f32,
+            pie.outer_r as f32,
+            slice.start_angle as f32,
+            slice.end_angle as f32,
+            col,
+        );
+        if slice.percent >= 6.0 {
+            let ink = if col.luminance() > 155.0 {
+                Color::hex(0x0F172A)
+            } else {
+                Color::hex(0xF8FAFC)
+            };
+            c.draw_text(
+                &format!("{:.0}%", slice.percent),
+                slice.label_pos.x as f32,
+                (slice.label_pos.y + 4.0) as f32,
+                11.0,
+                FontStyle::Mono,
+                TextAlign::Center,
+                ink,
+            );
+        }
+    }
+
+    // Center hole & readout
+    c.draw_circle(
+        ctr.x as f32,
+        ctr.y as f32,
+        (pie.inner_r - 1.0) as f32,
+        Some(theme.bg),
+        Some((theme.divider, 1.0)),
+    );
+    let (top_tag, main_val) = if pie.show_data {
+        ("TOTAL", crate::svg::format_chart_num(pie.total))
+    } else {
+        ("SLICES", format!("{}", pie.slices.len()))
+    };
+    c.draw_text(
+        top_tag,
+        ctr.x as f32,
+        (ctr.y - 8.0) as f32,
+        10.0,
+        FontStyle::Mono,
+        TextAlign::Center,
+        theme.text_muted,
+    );
+    c.draw_text(
+        &main_val,
+        ctr.x as f32,
+        (ctr.y + 16.0) as f32,
+        20.0,
+        FontStyle::Bold,
+        TextAlign::Center,
+        theme.text_primary,
+    );
+
+    // Legend card
+    let lb = pie.legend_box;
+    c.draw_rrect_shadow(lb, 12.0, theme.card_shadow, 7.0, 3.0);
+    c.draw_rrect_grad(
+        lb,
+        12.0,
+        theme.card_top,
+        theme.card_bottom,
+        Some((theme.card_border, 1.3)),
+        None,
+    );
+    for (idx, slice) in pie.slices.iter().enumerate() {
+        let lr = slice.legend_rect;
+        let col = crate::svg::pie_slice_color(theme, slice);
+        if idx > 0 {
+            c.draw_line(
+                lr.x as f32,
+                lr.y as f32,
+                lr.right() as f32,
+                lr.y as f32,
+                0.8,
+                theme.divider.with_alpha(150),
+            );
+        }
+        c.draw_circle((lr.x + 8.0) as f32, lr.cy() as f32, 5.5, Some(col), None);
+        c.draw_text(
+            &slice.label,
+            (lr.x + 22.0) as f32,
+            (lr.cy() + 4.2) as f32,
+            12.0,
+            FontStyle::Bold,
+            TextAlign::Left,
+            theme.text_primary,
+        );
+        let pct_str = if pie.show_data {
+            format!(
+                "{} ({:.1}%)",
+                crate::svg::format_chart_num(slice.value),
+                slice.percent
+            )
+        } else {
+            format!("{:.1}%", slice.percent)
+        };
+        c.draw_text(
+            &pct_str,
+            (lr.right() - 2.0) as f32,
+            (lr.cy() + 4.0) as f32,
+            11.0,
+            FontStyle::Mono,
+            TextAlign::Right,
+            theme.text_secondary,
+        );
+    }
+}
+
+fn draw_quadrant(c: &mut Canvas, q: &LayoutQuadrantChart, theme: &Theme) {
+    let pr = q.plot_rect;
+    let mx = pr.cx();
+    let my = pr.cy();
+    let hw = pr.w * 0.5;
+    let hh = pr.h * 0.5;
+
+    c.draw_rrect_shadow(pr, 12.0, theme.card_shadow, 7.0, 3.5);
+    c.draw_rrect_fill(pr, 12.0, theme.card_top);
+
+    let tint_t = if theme.is_dark { 0.12 } else { 0.07 };
+    let quads = [
+        (Rect::new(pr.x, pr.y, hw, hh), Tone::Info, &q.q2, false, true),
+        (Rect::new(mx, pr.y, hw, hh), Tone::Success, &q.q1, true, true),
+        (Rect::new(pr.x, my, hw, hh), Tone::Muted, &q.q3, false, false),
+        (Rect::new(mx, my, hw, hh), Tone::Warning, &q.q4, true, false),
+    ];
+
+    for &(qr, tone, _, _, _) in &quads {
+        let bg = theme.card_top.lerp(theme.tone_color(tone), tint_t);
+        c.draw_rrect_grad(pr, 12.0, bg, bg, None, Some(qr));
+    }
+
+    for frac in [0.25, 0.75] {
+        let gx = (pr.x + pr.w * frac) as f32;
+        let gy = (pr.y + pr.h * frac) as f32;
+        c.draw_dashed_line(
+            gx,
+            pr.y as f32,
+            gx,
+            pr.bottom() as f32,
+            0.9,
+            theme.divider.with_alpha(145),
+            4.0,
+            4.0,
+        );
+        c.draw_dashed_line(
+            pr.x as f32,
+            gy,
+            pr.right() as f32,
+            gy,
+            0.9,
+            theme.divider.with_alpha(145),
+            4.0,
+            4.0,
+        );
+    }
+    c.draw_line(
+        mx as f32,
+        pr.y as f32,
+        mx as f32,
+        pr.bottom() as f32,
+        1.4,
+        theme.card_border,
+    );
+    c.draw_line(
+        pr.x as f32,
+        my as f32,
+        pr.right() as f32,
+        my as f32,
+        1.4,
+        theme.card_border,
+    );
+
+    // Outer frame border
+    c.draw_rrect_grad(
+        pr,
+        12.0,
+        Color::rgba(0, 0, 0, 0),
+        Color::rgba(0, 0, 0, 0),
+        Some((theme.card_border, 1.4)),
+        None,
+    );
+
+    // Quadrant corner titles
+    for &(_, tone, title, is_right, is_top) in &quads {
+        if title.is_empty() {
+            continue;
+        }
+        let tx = if is_right { pr.right() - 14.0 } else { pr.x + 14.0 };
+        let ty = if is_top { pr.y + 24.0 } else { pr.bottom() - 14.0 };
+        let align = if is_right { TextAlign::Right } else { TextAlign::Left };
+        let pal = theme.resolve_tone(tone);
+        c.draw_text(
+            title,
+            tx as f32,
+            ty as f32,
+            11.5,
+            FontStyle::Bold,
+            align,
+            pal.badge_text,
+        );
+    }
+
+    // X-axis poles & arrow
+    let axis_y = pr.bottom() + 26.0;
+    if !q.x_low.is_empty() {
+        c.draw_text(
+            &q.x_low,
+            (pr.x + 4.0) as f32,
+            axis_y as f32,
+            11.5,
+            FontStyle::Bold,
+            TextAlign::Left,
+            theme.text_secondary,
+        );
+    }
+    if !q.x_high.is_empty() {
+        c.draw_text(
+            &q.x_high,
+            (pr.right() - 4.0) as f32,
+            axis_y as f32,
+            11.5,
+            FontStyle::Bold,
+            TextAlign::Right,
+            theme.text_primary,
+        );
+    }
+    let ay = (axis_y - 4.0) as f32;
+    c.draw_line((mx - 44.0) as f32, ay, (mx + 44.0) as f32, ay, 1.3, theme.text_muted);
+    c.draw_line((mx + 39.0) as f32, ay - 4.0, (mx + 44.0) as f32, ay, 1.3, theme.text_muted);
+    c.draw_line((mx + 39.0) as f32, ay + 4.0, (mx + 44.0) as f32, ay, 1.3, theme.text_muted);
+
+    // Y-axis poles & arrow
+    let y_lbl_x = (pr.x - 14.0) as f32;
+    if !q.y_high.is_empty() {
+        c.draw_text(
+            &q.y_high,
+            y_lbl_x,
+            (pr.y + 18.0) as f32,
+            11.5,
+            FontStyle::Bold,
+            TextAlign::Right,
+            theme.text_primary,
+        );
+    }
+    if !q.y_low.is_empty() {
+        c.draw_text(
+            &q.y_low,
+            y_lbl_x,
+            (pr.bottom() - 8.0) as f32,
+            11.5,
+            FontStyle::Bold,
+            TextAlign::Right,
+            theme.text_secondary,
+        );
+    }
+    let vy_x = (pr.x - 24.0) as f32;
+    c.draw_line(vy_x, (my + 42.0) as f32, vy_x, (my - 42.0) as f32, 1.3, theme.text_muted);
+    c.draw_line(vy_x - 4.0, (my - 37.0) as f32, vy_x, (my - 42.0) as f32, 1.3, theme.text_muted);
+    c.draw_line(vy_x + 4.0, (my - 37.0) as f32, vy_x, (my - 42.0) as f32, 1.3, theme.text_muted);
+
+    // Plotted points & anti-overlap frosted labels
+    for pt in &q.points {
+        let col = pt
+            .custom_color
+            .as_deref()
+            .and_then(Color::parse_css)
+            .unwrap_or_else(|| theme.tone_color(pt.tone));
+        if pt.leader_needed {
+            c.draw_line(
+                pt.pos.x as f32,
+                pt.pos.y as f32,
+                pt.label_rect.cx() as f32,
+                pt.label_rect.cy() as f32,
+                1.0,
+                col.with_alpha(165),
+            );
+        }
+        c.draw_circle(
+            pt.pos.x as f32,
+            pt.pos.y as f32,
+            (pt.radius + 5.0) as f32,
+            Some(col.with_alpha(62)),
+            None,
+        );
+        c.draw_circle(
+            pt.pos.x as f32,
+            pt.pos.y as f32,
+            pt.radius as f32,
+            Some(col),
+            Some((theme.bg, 1.8)),
+        );
+        let lr = pt.label_rect;
+        let bg = theme.edge_label_bg.with_alpha(232);
+        let bd = col.lerp(theme.card_border, 0.45);
+        c.draw_rrect_grad(lr, 6.0, bg, bg, Some((bd, 1.0)), None);
+        c.draw_text(
+            &pt.label,
+            lr.cx() as f32,
+            (lr.cy() + 3.8) as f32,
+            11.0,
+            FontStyle::Bold,
+            TextAlign::Center,
+            theme.text_primary,
+        );
+    }
 }
 
 #[cfg(test)]

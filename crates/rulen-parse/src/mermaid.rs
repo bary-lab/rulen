@@ -1,13 +1,13 @@
 //! Mermaid compatibility parser (`flowchart`/`graph`, `sequenceDiagram`, `stateDiagram-v2`,
-//! `erDiagram`, `classDiagram`, `timeline`, `gantt`, `mindmap`) with full GitHub Mermaid CSS styling
-//! (`classDef`, `class`, `:::cls`, `style`, `linkStyle`) and `%%{init:...}%%` directives.
+//! `erDiagram`, `classDiagram`, `timeline`, `gantt`, `mindmap`, `pie`, `quadrantChart`) with full
+//! GitHub Mermaid CSS styling (`classDef`, `class`, `:::cls`, `style`, `linkStyle`) and `%%{init:...}%%`.
 
 use std::collections::{BTreeMap, HashMap};
 
 use rulen_ast::{
     ArrowKind, Cardinality, Diagram, DiagramKind, Direction, Edge, EdgeStyle, GanttStatus,
-    GanttTask, Group, NodeShape, NoteSide, SeqBlockKind, SeqEvent, SeqParticipant, TableField,
-    TimelinePeriod, Tone,
+    GanttTask, Group, NodeShape, NoteSide, PieSlice, QuadrantPoint, QuadrantSpec, SeqBlockKind,
+    SeqEvent, SeqParticipant, TableField, TimelinePeriod, Tone,
 };
 
 use crate::native::unquote;
@@ -154,7 +154,11 @@ pub fn is_mermaid(input: &str) -> bool {
             || low == "gantt"
             || low.starts_with("gantt ")
             || low == "mindmap"
-            || low.starts_with("mindmap ");
+            || low.starts_with("mindmap ")
+            || low == "pie"
+            || low.starts_with("pie ")
+            || low == "quadrantchart"
+            || low.starts_with("quadrantchart ");
     }
     false
 }
@@ -201,6 +205,10 @@ pub fn parse_mermaid(input: &str) -> Result<Diagram, ParseError> {
         parse_mermaid_gantt(&rest)?
     } else if low == "mindmap" || low.starts_with("mindmap ") {
         parse_mermaid_mindmap(&rest)?
+    } else if low == "pie" || low.starts_with("pie ") {
+        parse_mermaid_pie(header_line, &rest)?
+    } else if low == "quadrantchart" || low.starts_with("quadrantchart ") {
+        parse_mermaid_quadrant(&rest)?
     } else {
         return Err(ParseError::new(
             header_idx + 1,
@@ -2180,6 +2188,192 @@ fn map_mindmap_icon(raw: &str) -> Option<&'static str> {
     None
 }
 
+fn parse_mermaid_pie(header: &str, lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
+    let mut diag = Diagram {
+        kind: DiagramKind::Pie,
+        ..Diagram::default()
+    };
+
+    // Header may be: `pie`, `pie showData`, `pie title My Chart`, `pie showData title My Chart`
+    let after_pie = header
+        .get(3..)
+        .unwrap_or("")
+        .trim();
+    let mut rest_hdr = after_pie;
+    if let Some(r) = strip_prefix_ci(rest_hdr, "showdata") {
+        diag.pie_show_data = true;
+        rest_hdr = r.trim();
+    }
+    if let Some(r) = strip_prefix_ci(rest_hdr, "title ") {
+        let t = unquote(r.trim());
+        if !t.is_empty() {
+            diag.title = Some(t);
+        }
+    }
+
+    for &(_, raw) in lines {
+        let line = strip_mmd_comment(raw).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line.eq_ignore_ascii_case("showdata") {
+            diag.pie_show_data = true;
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "title ") {
+            let t = unquote(rest.trim());
+            if !t.is_empty() {
+                diag.title = Some(t);
+            }
+            continue;
+        }
+        if strip_prefix_ci(line, "acctitle:").is_some()
+            || strip_prefix_ci(line, "accdescr:").is_some()
+        {
+            continue;
+        }
+        if let Some((lbl_raw, val_raw)) = line.rsplit_once(':') {
+            let label = unquote(lbl_raw.trim());
+            let val_clean = val_raw.trim().trim_end_matches(';').trim();
+            if !label.is_empty()
+                && let Ok(v) = val_clean.parse::<f64>()
+                && v.is_finite()
+                && v > 0.0
+            {
+                diag.pie_slices.push(PieSlice { label, value: v });
+            }
+        }
+    }
+
+    Ok(diag)
+}
+
+fn parse_mermaid_quadrant(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
+    let mut diag = Diagram {
+        kind: DiagramKind::Quadrant,
+        ..Diagram::default()
+    };
+    let mut spec = QuadrantSpec::default();
+
+    for &(_, raw) in lines {
+        let line = strip_mmd_comment(raw).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "title ") {
+            let t = unquote(rest.trim());
+            if !t.is_empty() {
+                diag.title = Some(t);
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "x-axis ") {
+            if let Some((lo, hi)) = rest.split_once("-->") {
+                spec.x_low = unquote(lo.trim());
+                spec.x_high = unquote(hi.trim());
+            } else {
+                spec.x_high = unquote(rest.trim());
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "y-axis ") {
+            if let Some((lo, hi)) = rest.split_once("-->") {
+                spec.y_low = unquote(lo.trim());
+                spec.y_high = unquote(hi.trim());
+            } else {
+                spec.y_high = unquote(rest.trim());
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "quadrant-1 ") {
+            spec.q1 = unquote(rest.trim());
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "quadrant-2 ") {
+            spec.q2 = unquote(rest.trim());
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "quadrant-3 ") {
+            spec.q3 = unquote(rest.trim());
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "quadrant-4 ") {
+            spec.q4 = unquote(rest.trim());
+            continue;
+        }
+        if strip_prefix_ci(line, "classdef ").is_some()
+            || strip_prefix_ci(line, "acctitle:").is_some()
+            || strip_prefix_ci(line, "accdescr:").is_some()
+        {
+            continue;
+        }
+
+        // Plotted point: `Label: [0.85, 0.92]` + optional `radius: 10, color: #10b981`
+        if let Some(lb) = line.rfind('[')
+            && let Some(rb_rel) = line[lb..].find(']')
+        {
+            let rb = lb + rb_rel;
+            let before = line[..lb].trim();
+            let Some(lbl_part) = before.strip_suffix(':') else {
+                continue;
+            };
+            let lbl_no_cls = lbl_part
+                .split_once(":::")
+                .map(|(l, _)| l)
+                .unwrap_or(lbl_part);
+            let label = unquote(lbl_no_cls.trim());
+            if label.is_empty() {
+                continue;
+            }
+            let coords = &line[lb + 1..rb];
+            let mut nums = coords.split(',').map(|s| s.trim().parse::<f64>().ok());
+            let (Some(Some(x)), Some(Some(y))) = (nums.next(), nums.next()) else {
+                continue;
+            };
+            if !x.is_finite() || !y.is_finite() {
+                continue;
+            }
+
+            let mut radius = None;
+            let mut custom_color = None;
+            let tail = line[rb + 1..].trim();
+            if !tail.is_empty() {
+                for part in tail.split(',') {
+                    if let Some((k, v)) = part.split_once(':') {
+                        let key = k.trim().to_ascii_lowercase();
+                        let val = v.trim();
+                        match key.as_str() {
+                            "radius" => {
+                                if let Ok(r) = val.trim_end_matches("px").trim().parse::<f64>()
+                                    && r.is_finite()
+                                    && r > 0.0
+                                {
+                                    radius = Some(r.clamp(4.0, 18.0));
+                                }
+                            }
+                            "color" | "fill" if is_css_color_token(val) => {
+                                custom_color = Some(val.to_string());
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+
+            spec.points.push(QuadrantPoint {
+                label,
+                x: x.clamp(0.0, 1.0),
+                y: y.clamp(0.0, 1.0),
+                radius,
+                custom_color,
+            });
+        }
+    }
+
+    diag.quadrant = Some(spec);
+    Ok(diag)
+}
+
 fn infer_tone_from_css(css: &str) -> Tone {
     let low = css.to_ascii_lowercase();
     if low.contains("green") || low.contains("#10b981") || low.contains("#22c55e") {
@@ -2398,5 +2592,56 @@ mod tests {
         assert_ne!(d.nodes[1].tone, d.nodes[4].tone);
         assert_eq!(d.nodes[2].tone, d.nodes[1].tone);
         assert_eq!(d.nodes[6].tone, d.nodes[4].tone);
+    }
+
+    #[test]
+    fn parses_mermaid_pie_and_quadrant_charts() {
+        let pie_src = r#"
+            %%{init: {'theme': 'nord'}}%%
+            pie showData
+              title Monthly Spend
+              "Inference" : 60.5
+              "Storage" : 25
+              "Ignored Zero" : 0
+              "Ignored Neg" : -4
+              "Edge" : 14.5
+        "#;
+        assert!(is_mermaid(pie_src));
+        let dp = parse_mermaid(pie_src).expect("parse pie");
+        assert_eq!(dp.kind, DiagramKind::Pie);
+        assert!(dp.pie_show_data);
+        assert_eq!(dp.theme.as_deref(), Some("nord"));
+        assert_eq!(dp.title.as_deref(), Some("Monthly Spend"));
+        assert_eq!(dp.pie_slices.len(), 3);
+        assert_eq!(dp.pie_slices[0].label, "Inference");
+        assert!((dp.pie_slices[0].value - 60.5).abs() < 1e-6);
+
+        let quad_src = r#"
+            quadrantChart
+              title Engine Matrix
+              x-axis Slow --> Fast
+              y-axis Basic --> Studio
+              quadrant-1 Leaders
+              quadrant-2 Heavy
+              quadrant-3 Legacy
+              quadrant-4 Minimal
+              rulen v4.4: [0.95, 0.96] radius: 10, color: #10B981
+              Clamped Point: [1.5, -0.2]
+        "#;
+        assert!(is_mermaid(quad_src));
+        let dq = parse_mermaid(quad_src).expect("parse quadrant");
+        assert_eq!(dq.kind, DiagramKind::Quadrant);
+        assert_eq!(dq.title.as_deref(), Some("Engine Matrix"));
+        let q = dq.quadrant.expect("quadrant spec");
+        assert_eq!(q.x_low, "Slow");
+        assert_eq!(q.x_high, "Fast");
+        assert_eq!(q.y_low, "Basic");
+        assert_eq!(q.y_high, "Studio");
+        assert_eq!(q.q1, "Leaders");
+        assert_eq!(q.points.len(), 2);
+        assert_eq!(q.points[0].radius, Some(10.0));
+        assert_eq!(q.points[0].custom_color.as_deref(), Some("#10B981"));
+        assert_eq!(q.points[1].x, 1.0);
+        assert_eq!(q.points[1].y, 0.0);
     }
 }

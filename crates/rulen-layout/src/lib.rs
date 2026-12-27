@@ -1,6 +1,8 @@
 //! Layout engines, orthogonal router, and quantitative quality evaluator for `rulen`.
 
+pub mod charts;
 pub mod containers;
+pub mod diff;
 pub mod eval;
 pub mod grid;
 pub mod metrics;
@@ -10,6 +12,7 @@ pub mod routing;
 pub mod sequence;
 pub mod sugiyama;
 
+pub use diff::{diff_diagrams, DiffSummary, EdgeDiffEntry, ModifiedNodeDiff};
 pub use eval::{evaluate_scene, layout_autofix};
 
 use rulen_ast::{
@@ -17,6 +20,7 @@ use rulen_ast::{
     Point, Tone,
 };
 
+use crate::charts::{layout_pie, layout_quadrant};
 use crate::grid::layout_grid;
 use crate::mindmap::layout_mindmap;
 use crate::roadmap::{layout_gantt, layout_timeline};
@@ -31,6 +35,8 @@ pub fn layout(diagram: &Diagram, seed: u64) -> LayoutScene {
         DiagramKind::Timeline => return layout_timeline(diagram, seed),
         DiagramKind::Gantt => return layout_gantt(diagram, seed),
         DiagramKind::Mindmap => return layout_mindmap(diagram, seed),
+        DiagramKind::Pie => return layout_pie(diagram, seed),
+        DiagramKind::Quadrant => return layout_quadrant(diagram, seed),
         _ => {}
     }
 
@@ -146,7 +152,32 @@ pub(crate) fn finalize_scene(
         .unwrap_or(0.0);
 
     let legend_items = if diagram.legend {
-        collect_auto_legend(&nodes, &edges)
+        if diagram.metadata.get("rulen_mode").map(String::as_str) == Some("diff") {
+            vec![
+                LegendItem {
+                    label: "+ Added".into(),
+                    tone: Tone::Success,
+                    edge_style: Some(EdgeStyle::Solid),
+                },
+                LegendItem {
+                    label: "- Removed".into(),
+                    tone: Tone::Danger,
+                    edge_style: Some(EdgeStyle::Dashed),
+                },
+                LegendItem {
+                    label: "~ Modified".into(),
+                    tone: Tone::Warning,
+                    edge_style: Some(EdgeStyle::Solid),
+                },
+                LegendItem {
+                    label: "Unchanged".into(),
+                    tone: Tone::Muted,
+                    edge_style: None,
+                },
+            ]
+        } else {
+            collect_auto_legend(&nodes, &edges)
+        }
     } else {
         Vec::new()
     };
@@ -183,6 +214,8 @@ pub(crate) fn finalize_scene(
         timeline_sections: Vec::new(),
         timeline_cols: Vec::new(),
         gantt: None,
+        pie: None,
+        quadrant: None,
         seed_used: seed,
     }
 }
@@ -455,5 +488,77 @@ mod tests {
         // Verify smooth 4-point cubic Bezier links
         assert_eq!(scene.edges.len(), 12);
         assert!(scene.edges.iter().all(|e| e.is_bezier && e.points.len() == 4));
+    }
+
+    #[test]
+    fn semantic_diff_classifies_added_removed_modified_and_unchanged_cleanly() {
+        let mut old = Diagram::default();
+        old.nodes.push(Node::new("a", "Client", 0));
+        old.nodes.push(Node::new("b", "API v1", 1));
+        old.nodes.push(Node::new("c", "Old Cache", 2));
+        old.edges.push(Edge::new(0, "a", "b"));
+        old.edges.push(Edge::new(1, "b", "c"));
+
+        let mut new = Diagram::default();
+        new.nodes.push(Node::new("a", "Client", 0));
+        let mut b2 = Node::new("b", "API v2", 1);
+        b2.shape = rulen_ast::NodeShape::Hexagon;
+        new.nodes.push(b2);
+        new.nodes.push(Node::new("d", "Redis HA", 2));
+        let mut e0 = Edge::new(0, "a", "b");
+        e0.label = Some("mTLS".into());
+        new.edges.push(e0);
+        new.edges.push(Edge::new(1, "b", "d"));
+
+        let (merged, summary) = diff_diagrams(&old, &new);
+        assert_eq!(summary.nodes_added, vec!["d"]);
+        assert_eq!(summary.nodes_removed, vec!["c"]);
+        assert_eq!(summary.nodes_unchanged, vec!["a"]);
+        assert_eq!(summary.nodes_modified.len(), 1);
+        assert_eq!(summary.nodes_modified[0].id, "b");
+        assert_eq!(summary.edges_added.len(), 1);
+        assert_eq!(summary.edges_removed.len(), 1);
+        assert_eq!(summary.edges_modified.len(), 1);
+        assert!(merged.legend);
+        assert!(merged.find_node("c").unwrap().custom_dashed);
+        assert_eq!(merged.find_node("d").unwrap().tone, Tone::Success);
+        assert_eq!(merged.find_node("b").unwrap().tone, Tone::Warning);
+        assert_eq!(merged.find_node("a").unwrap().tone, Tone::Muted);
+
+        let scene = layout(&merged, 0);
+        assert_eq!(scene.legend_items.len(), 4);
+        let ev = evaluate_scene(&scene);
+        assert_eq!(ev.node_overlaps, 0);
+        assert!(ev.score >= 95.0, "diff score too low: {}", ev.score);
+    }
+
+    #[test]
+    fn quadrant_anti_overlap_places_clustered_points_without_label_overlap() {
+        let spec = rulen_ast::QuadrantSpec {
+            x_low: "Low".into(),
+            x_high: "High".into(),
+            y_low: "Simple".into(),
+            y_high: "Advanced".into(),
+            q1: "Leaders".into(),
+            q2: "Challengers".into(),
+            q3: "Niche".into(),
+            q4: "Visionaries".into(),
+            points: vec![
+                rulen_ast::QuadrantPoint { label: "Alpha".into(), x: 0.56, y: 0.56, radius: None, custom_color: None },
+                rulen_ast::QuadrantPoint { label: "Beta".into(), x: 0.58, y: 0.57, radius: None, custom_color: None },
+                rulen_ast::QuadrantPoint { label: "Gamma".into(), x: 0.55, y: 0.60, radius: None, custom_color: None },
+                rulen_ast::QuadrantPoint { label: "Delta".into(), x: 0.60, y: 0.54, radius: None, custom_color: None },
+            ],
+        };
+        let d = Diagram {
+            kind: DiagramKind::Quadrant,
+            title: Some("Clustered Quadrant".into()),
+            quadrant: Some(spec),
+            ..Diagram::default()
+        };
+        let scene = layout(&d, 0);
+        let ev = evaluate_scene(&scene);
+        assert_eq!(ev.label_overlaps, 0, "clustered quadrant labels overlapped!");
+        assert_eq!(ev.score, 100.0);
     }
 }

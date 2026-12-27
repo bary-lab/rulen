@@ -4,13 +4,21 @@
 [![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**A sub-1MB (`865 KB`), zero-dependency, pure-Rust AI-native architecture, mindmap & flowchart engine with built-in Browser Live Studio.**
+**A sub-1MB (`914 KB`), zero-dependency, pure-Rust AI-native architecture, diff, chart & flowchart engine with built-in Browser Live Studio.**
+
+```bash
+# One-command SHA-256 verified install (macOS arm64 / Linux x86_64)
+curl -fsSL https://raw.githubusercontent.com/bary-lab/rulen/main/install.sh | sh
+
+# Windows x86_64 (PowerShell)
+irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
+```
 
 [中文文档](README_ZH.md) · [Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
 ---
 
-`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **GitHub-grade Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap` with full `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers**, a **built-in split-pane Browser Live Studio (`rulen serve`)**, **Markdown fenced diagram batch extractor (`rulen extract`)**, **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **865 KB** binary with **zero external dependencies**.
+`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **GitHub-grade Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart` with full `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers**, **visual semantic architecture diffs (`rulen diff`)**, a **built-in split-pane Browser Live Studio (`rulen serve`)**, **Markdown fenced diagram batch extractor (`rulen extract`)**, **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **914 KB** binary with **zero external dependencies**.
 
 Built from the ground up for **modern AI coding agents**: its slim `<1,000`-token MCP stdio server returns **native multimodal `image/png` Base64 blocks** alongside quantitative layout scores so Vision agents can visually inspect and self-critique their own diagrams, accepts zero-syntax-error **Structured JSON IR**, auto-strips Markdown code fences, emits contextual self-healing parse hints, and ships a zero-dependency **`rulen-wasm`** crate for browser/edge embedding.
 
@@ -24,7 +32,7 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
 | **Cold CLI Spawn (1 SVG)** | **`3.76 ms`** | `58.54 ms` | `572.38 ms` |
 | **Cold CLI Spawn (1 PNG)** | **`37.20 ms`** *(CJK+Latin)* / **`17.2 ms`** *(Latin)* | `81.54 ms` *(Cairo C)* | `591.23 ms` *(Headless Chrome)* |
 | **Batch 100 SVGs (in-proc)** | **`51.03 ms`** wall (**`0.481 ms/fig`**) | `6,142.28 ms` | `55,696.82 ms`* |
-| **Input Dialects** | **Native `.rulen` + GitHub Mermaid (`classDef`/`timeline`/`gantt`/`mindmap`/`classDiagram`) + Graphviz `.dot` + JSON IR** | `.dot` only | Mermaid only |
+| **Input Dialects** | **Native `.rulen` + GitHub Mermaid (`classDef`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart`/`classDiagram`) + Graphviz `.dot` + JSON IR** | `.dot` only | Mermaid only |
 | **Default Aesthetics** | **6 themes + 36 icons + `--sketch` + `--legend` + halos** | 1995 monochrome boxes | Flat boxes + clipped headers |
 | **AI / Vision Agent Loop** | **`<1,000`-tok MCP + Multimodal `image/png` + `prompts/get` + `eval --autofix`** | None | None |
 
@@ -57,7 +65,7 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
 
 - **4 Auto-Detected Input Dialects (Zero Migration Friction)**:
   - **Native `.rulen` DSL**: Ultra-compact declarative syntax (`group`, `tier`, `entity`, `participant`, `autonumber`, `legend: auto`, `sketch: true`).
-  - **GitHub-Grade Mermaid Compatibility**: Auto-detects `flowchart`/`graph` (full `classDef`, `class`, inline `:::cls`, per-node `style`, `linkStyle <idx|default>`, `%%{init:...}%%`, hex/`rgb()`/`rgba()`/named CSS colors & auto-contrast text), `sequenceDiagram` (`autonumber`), `stateDiagram-v2`, `erDiagram`, **`classDiagram`** (namespaces, stereotypes, UML arrows), **`timeline` / `gantt` roadmaps**, and **`mindmap`** (balanced bilateral tree, 6 limb colors, `((Circle))`/`(Rounded)`/`[Square]`/`))Bang((`/`)Cloud(` shapes & smooth cubic Bezier limbs).
+  - **GitHub-Grade Mermaid Compatibility (8 Dialects)**: Auto-detects `flowchart`/`graph` (full `classDef`, `class`, inline `:::cls`, per-node `style`, `linkStyle <idx|default>`, `%%{init:...}%%`, hex/`rgb()`/`rgba()`/named CSS colors & auto-contrast text), `sequenceDiagram` (`autonumber`), `stateDiagram-v2`, `erDiagram`, **`classDiagram`** (namespaces, stereotypes, UML arrows), **`timeline` / `gantt` roadmaps**, **`mindmap`** (balanced bilateral tree, 6 limb colors & cubic Bezier limbs), and **`pie` / `quadrantChart`** (studio donut charts & anti-overlap 4-quadrant matrices).
   - **Graphviz DOT Compatibility**: Direct drop-in parsing for `digraph`/`graph`, `rankdir`, nested `subgraph cluster_*`, node shapes, edge styles, `\n` subtitles, and automatic icon/tone enrichment.
   - **Structured JSON Graph IR**: Zero-dependency JSON graph schema built for LLM Structured Outputs — eliminates syntax errors completely.
   - **LLM-Forgiving Preprocessing**: Automatic Markdown code-fence (` ```rulen `, ` ```mermaid `, ` ```dot `, ` ```json `) & UTF-8 BOM stripping, plus contextual self-healing `ParseError` (`snippet` + actionable `hint`).
@@ -75,6 +83,7 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
   - **`rulen-wasm`**: Zero-dependency `cdylib` C-ABI linear-memory WASM crate + 45-line ESM wrapper (`crates/rulen-wasm/rulen.mjs`) for browser, Obsidian, VS Code, and Edge Workers.
 - **6 Curated Studio Themes**: `linear-dark`, `stripe-light`, `blueprint`, `notion`, `nord`, `vercel-mono`
 - **Interactive Browser Live Studio & GitHub Markdown CI Automation**:
+  - `rulen diff <old> <new> [-o diff.png|svg|html] [--json]`: Semantic architecture diff across any two diagrams (even cross-dialect `.rulen` vs Mermaid/DOT/JSON), highlighting `+` added (emerald), `-` removed (coral dashed), `~` modified (amber), muted unchanged topology, automatic Diff Legend, and structured `--json` diff report.
   - `rulen serve [file] [--port 4172]`: Pure-`std` zero-dep split-pane browser IDE with live auto-dialect editing, sub-2ms SVG preview, live 6-theme switcher, `--sketch`/`--autofix`/`--legend` toggles, live quantitative layout score pill, auto file-change hot reload, and 1-click SVG / HD PNG / HTML5 download.
   - `rulen extract <file.md> --out <dir> [--format svg|png] [--manifest json]`: Scans Markdown fenced `mermaid`, `dot`/`graphviz`, and `rulen` blocks into numbered/slugged assets with structured JSON manifest and resilient per-block error reporting.
 - **AI-Native Multimodal Closed Loop**:
@@ -86,46 +95,44 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
 
 ## Quick Start
 
-### Install Prebuilt Binary ([GitHub Releases](https://github.com/bary-lab/rulen/releases))
-Prebuilt sub-1MB static binaries + `SHA256SUMS.txt` are published for macOS (`arm64`), Linux (`x86_64`), and Windows (`x86_64`):
+### One-Command Verified Install ([GitHub Releases](https://github.com/bary-lab/rulen/releases))
+Prebuilt sub-1MB binaries + `SHA256SUMS.txt` are published for macOS (`arm64`), Linux (`x86_64`), and Windows (`x86_64`):
 
 ```bash
-# macOS (Apple Silicon)
-curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.3.0-macos-arm64.tar.gz | tar -xz
-sudo mv rulen-v4.3.0-macos-arm64/rulen /usr/local/bin/
-
-# Linux (x86_64)
-curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.3.0-linux-x86_64.tar.gz | tar -xz
-sudo mv rulen-v4.3.0-linux-x86_64/rulen /usr/local/bin/
+# macOS (Apple Silicon) & Linux (x86_64) — verifies SHA256SUMS.txt automatically
+curl -fsSL https://raw.githubusercontent.com/bary-lab/rulen/main/install.sh | sh
 ```
 
 ```powershell
-# Windows (x86_64 PowerShell)
-Invoke-WebRequest -Uri https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.3.0-windows-x86_64.zip -OutFile rulen.zip
-Expand-Archive rulen.zip -DestinationPath .
-.\rulen-v4.3.0-windows-x86_64\rulen.exe --version
+# Windows (x86_64 PowerShell) — verifies SHA-256 via Get-FileHash automatically
+irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
 ```
 
-### Build from Source (`release-lite` < 900 KB)
+### Build from Source (`release-lite` < 950 KB)
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 865 KB (886,128 B)!
+ls -lh target/release-lite/rulen   # 914 KB (936,000 B)!
 ```
 
 ### CLI Usage
 ```bash
+# Semantic visual architecture diff + structured JSON report (even across dialects!)
+rulen diff examples/16_arch_v1.rulen examples/16_arch_v2.rulen --json -o arch_diff.png
+
 # Launch zero-dep split-pane Browser Live Studio IDE (live preview, 6 themes, sketch, 1-click SVG/PNG/HTML)
 rulen serve examples/15_ai_platform_mindmap.mmd --port 4172
 
 # Auto-extract & compile every fenced mermaid / dot / rulen block in a Markdown spec with JSON manifest
 rulen extract docs/architecture.md --out docs/diagrams --format svg --manifest json
 
-# Render .rulen, GitHub Mermaid (classDef/timeline/gantt/mindmap/classDiagram), Graphviz .dot, or JSON IR
+# Render .rulen, GitHub Mermaid (8 dialects incl. pie & quadrantChart), Graphviz .dot, or JSON IR
 rulen render examples/01_cloud_microservices.rulen --autofix -o arch.svg
 rulen render examples/12_mermaid_github_styled.mmd --autofix --scale 2.0 -o styled_mermaid.png
 rulen render examples/13_product_roadmap_gantt.mmd --scale 2.0 -o roadmap_gantt.png
 rulen render examples/14_architecture_timeline.mmd --scale 2.0 -o timeline.png
 rulen render examples/15_ai_platform_mindmap.mmd --scale 2.0 -o mindmap.png
+rulen render examples/17_mermaid_quadrant.mmd --scale 2.0 -o quadrant.png
+rulen render examples/18_mermaid_pie.mmd --scale 2.0 -o pie.png
 rulen render bench/microservices.dot --autofix --theme linear-dark --scale 2.0 -o dot_upgraded.png
 rulen render examples/10_uml_class_architecture.mmd --autofix -o uml.png
 rulen render examples/11_json_graph_agent.json --autofix --legend -o ai_pipeline.png
@@ -176,5 +183,5 @@ rulen icons
 | `rulen-layout` | Sugiyama, Brandes-Köpf, nested containers, ER column ports, crossing-aware corridor router, Sequence/Grid, `eval --autofix` | `0` |
 | `rulen-render` | Vector SVG, pure-Rust SDF/TrueType+Kern/DEFLATE HD PNG, auto-legend, `--sketch`, standalone HTML5 & Unicode/ASCII | `0` |
 | `rulen-mcp` | Zero-dep JSON, Base64 multimodal `image/png` encoder, `prompts/get` syntax guide & `<1,000`-token MCP stdio server | `0` |
-| `rulen-cli` | Fast single-binary CLI (`render`, `serve`, `extract`, `watch`, `eval`, `convert`, `bench`, `guide`, `mcp`, `themes`, `icons`) | `0` |
+| `rulen-cli` | Fast single-binary CLI (`render`, `diff`, `serve`, `extract`, `watch`, `eval`, `convert`, `bench`, `guide`, `mcp`, `themes`, `icons`) | `0` |
 | `rulen-wasm` | Zero-dep `cdylib` C-ABI linear-memory WASM bindings + ESM wrapper (`rulen.mjs`) for browser/edge embedding | `0` |

@@ -274,6 +274,12 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
     if scene.kind == DiagramKind::Mindmap {
         return render_terminal_mindmap(scene, ascii);
     }
+    if let Some(ref pie) = scene.pie {
+        return render_terminal_pie(scene, pie, ascii);
+    }
+    if let Some(ref quad) = scene.quadrant {
+        return render_terminal_quadrant(scene, quad, ascii);
+    }
     let sx = 1.0 / 8.0;
     let sy = 1.0 / 17.5;
 
@@ -649,4 +655,88 @@ fn render_mindmap_branch(
             out,
         );
     }
+}
+
+fn render_terminal_pie(
+    scene: &LayoutScene,
+    pie: &rulen_ast::LayoutPieChart,
+    ascii: bool,
+) -> String {
+    let mut out = String::new();
+    if let Some(ref title) = scene.title {
+        out.push_str(&sanitize_term_str(title, ascii));
+        out.push('\n');
+    }
+    let fill_ch = if ascii { '#' } else { '█' };
+    let empty_ch = if ascii { '.' } else { '░' };
+    let bar_w = 28usize;
+    for sl in &pie.slices {
+        let filled = ((sl.percent / 100.0) * (bar_w as f64))
+            .round()
+            .clamp(0.0, bar_w as f64) as usize;
+        let bar: String = (0..bar_w)
+            .map(|i| if i < filled { fill_ch } else { empty_ch })
+            .collect();
+        let lbl = sanitize_term_str(&sl.label, ascii);
+        if pie.show_data {
+            out.push_str(&format!(
+                "{lbl:<22} |{bar}| {:>5.1}% ({})\n",
+                sl.percent,
+                crate::svg::format_chart_num(sl.value)
+            ));
+        } else {
+            out.push_str(&format!("{lbl:<22} |{bar}| {:>5.1}%\n", sl.percent));
+        }
+    }
+    if out.is_empty() {
+        out.push_str("(empty pie)\n");
+    }
+    out
+}
+
+fn render_terminal_quadrant(
+    scene: &LayoutScene,
+    quad: &rulen_ast::LayoutQuadrantChart,
+    ascii: bool,
+) -> String {
+    let mut out = String::new();
+    if let Some(ref title) = scene.title {
+        out.push_str(&sanitize_term_str(title, ascii));
+        out.push('\n');
+    }
+    let arrow = if ascii { "->" } else { "→" };
+    if !quad.x_low.is_empty() || !quad.x_high.is_empty() {
+        out.push_str(&format!(
+            "X: {} {arrow} {}\n",
+            sanitize_term_str(&quad.x_low, ascii),
+            sanitize_term_str(&quad.x_high, ascii)
+        ));
+    }
+    if !quad.y_low.is_empty() || !quad.y_high.is_empty() {
+        out.push_str(&format!(
+            "Y: {} {arrow} {}\n",
+            sanitize_term_str(&quad.y_low, ascii),
+            sanitize_term_str(&quad.y_high, ascii)
+        ));
+    }
+    let bullet = if ascii { "*" } else { "•" };
+    for (qname, q_match) in [
+        (if quad.q1.is_empty() { "Q1 (Top-Right)" } else { quad.q1.as_str() }, (true, true)),
+        (if quad.q2.is_empty() { "Q2 (Top-Left)" } else { quad.q2.as_str() }, (false, true)),
+        (if quad.q3.is_empty() { "Q3 (Bottom-Left)" } else { quad.q3.as_str() }, (false, false)),
+        (if quad.q4.is_empty() { "Q4 (Bottom-Right)" } else { quad.q4.as_str() }, (true, false)),
+    ] {
+        out.push_str(&format!("\n[{}]\n", sanitize_term_str(qname, ascii)));
+        for pt in &quad.points {
+            if (pt.x_norm >= 0.5, pt.y_norm >= 0.5) == q_match {
+                out.push_str(&format!(
+                    "  {bullet} {} ({:.2}, {:.2})\n",
+                    sanitize_term_str(&pt.label, ascii),
+                    pt.x_norm,
+                    pt.y_norm
+                ));
+            }
+        }
+    }
+    out
 }

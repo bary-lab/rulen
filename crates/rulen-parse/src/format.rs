@@ -74,6 +74,28 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
         return out;
     }
 
+    if diag.kind == DiagramKind::Pie {
+        for s in &diag.pie_slices {
+            let _ = writeln!(out, "  {} : {}", quote(&s.label), s.value);
+        }
+        return out;
+    }
+
+    if diag.kind == DiagramKind::Quadrant {
+        if let Some(ref q) = diag.quadrant {
+            if !q.x_low.is_empty() || !q.x_high.is_empty() {
+                let _ = writeln!(out, "x-axis {} --> {}", q.x_low, q.x_high);
+            }
+            if !q.y_low.is_empty() || !q.y_high.is_empty() {
+                let _ = writeln!(out, "y-axis {} --> {}", q.y_low, q.y_high);
+            }
+            for p in &q.points {
+                let _ = writeln!(out, "  {}: [{:.2}, {:.2}]", p.label, p.x, p.y);
+            }
+        }
+        return out;
+    }
+
     if diag.kind == DiagramKind::Sequence {
         for p in &diag.participants {
             let kw = if p.is_actor { "actor" } else { "participant" };

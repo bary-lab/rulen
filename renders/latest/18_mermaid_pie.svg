@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="775" height="418" viewBox="0 0 775.0 418.0" fill="none">
+  <defs>
+    <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+    <pattern id="bg-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.05" fill="rgba(148,163,184,0.133)"/>
+    </pattern>
+    <linearGradient id="grad-neutral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161B26"/>
+      <stop offset="100%" stop-color="#121620"/>
+    </linearGradient>
+    <linearGradient id="grad-primary" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#252B43"/>
+      <stop offset="100%" stop-color="#1B1F31"/>
+    </linearGradient>
+    <linearGradient id="grad-accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#183542"/>
+      <stop offset="100%" stop-color="#132530"/>
+    </linearGradient>
+    <linearGradient id="grad-success" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1A3536"/>
+      <stop offset="100%" stop-color="#15252A"/>
+    </linearGradient>
+    <linearGradient id="grad-warning" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#363226"/>
+      <stop offset="100%" stop-color="#252420"/>
+    </linearGradient>
+    <linearGradient id="grad-danger" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#362731"/>
+      <stop offset="100%" stop-color="#241D26"/>
+    </linearGradient>
+    <linearGradient id="grad-info" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#202E44"/>
+      <stop offset="100%" stop-color="#182131"/>
+    </linearGradient>
+    <linearGradient id="grad-muted" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#282E3A"/>
+      <stop offset="100%" stop-color="#1C212C"/>
+    </linearGradient>
+  </defs>
+  <rect width="775.0" height="418.0" fill="#0B0E14"/>
+  <rect width="775.0" height="418.0" fill="url(#bg-grid)"/>
+  <g id="header">
+    <rect x="34" y="24" width="4" height="22.0" rx="2" fill="#818CF8"/>
+    <text x="48" y="42" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.02em" fill="#F1F5F9">AI Platform Monthly Compute Budget ($K)</text>
+    <line x1="34" y1="58.0" x2="741.0" y2="58.0" stroke="#232B3D" stroke-width="1" opacity="0.6"/>
+  </g>
+  <g id="pie-chart">
+    <circle cx="206.0" cy="228.0" r="151.0" fill="#161B26" stroke="#2A3245" stroke-width="1" filter="url(#card-shadow)"/>
+    <path d="M 206.0 80.0 A 148.0 148.0 0 0 1 285.5 352.8 L 245.7 290.4 A 74.0 74.0 0 0 0 206.0 154.0 Z" fill="#818CF8" stroke="#0B0E14" stroke-width="2" stroke-linejoin="round"/>
+    <text x="312.6" y="201.0" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#F8FAFC">41%</text>
+    <path d="M 285.5 352.8 A 148.0 148.0 0 0 1 77.1 300.7 L 141.5 264.3 A 74.0 74.0 0 0 0 245.7 290.4 Z" fill="#22D3EE" stroke="#0B0E14" stroke-width="2" stroke-linejoin="round"/>
+    <text x="179.1" y="339.7" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#0F172A">26%</text>
+    <path d="M 77.1 300.7 A 148.0 148.0 0 0 1 65.2 182.3 L 135.6 205.1 A 74.0 74.0 0 0 0 141.5 264.3 Z" fill="#34D399" stroke="#0B0E14" stroke-width="2" stroke-linejoin="round"/>
+    <text x="95.6" y="243.0" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#0F172A">13%</text>
+    <path d="M 65.2 182.3 A 148.0 148.0 0 0 1 111.5 114.1 L 158.7 171.1 A 74.0 74.0 0 0 0 135.6 205.1 Z" fill="#FBBF24" stroke="#0B0E14" stroke-width="2" stroke-linejoin="round"/>
+    <text x="114.1" y="169.7" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#0F172A">9%</text>
+    <path d="M 111.5 114.1 A 148.0 148.0 0 0 1 165.7 85.6 L 185.8 156.8 A 74.0 74.0 0 0 0 158.7 171.1 Z" fill="#60A5FA" stroke="#0B0E14" stroke-width="2" stroke-linejoin="round"/>
+    <text x="154.3" y="133.8" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#F8FAFC">7%</text>
+    <path d="M 165.7 85.6 A 148.0 148.0 0 0 1 206.0 80.0 L 206.0 154.0 A 74.0 74.0 0 0 0 185.8 156.8 Z" fill="#F87171" stroke="#0B0E14" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="206.0" cy="228.0" r="73.0" fill="#0B0E14" stroke="#232B3D" stroke-width="1"/>
+    <text x="206.0" y="220.0" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1.2" fill="#64748B">TOTAL</text>
+    <text x="206.0" y="244.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="21" font-weight="700" fill="#F1F5F9">1025</text>
+    <rect x="406.0" y="124.0" width="322.8" height="208.0" rx="12" fill="#161B26" stroke="#2A3245" stroke-width="1.3" filter="url(#card-shadow)"/>
+    <circle cx="426.0" cy="153.0" r="5.5" fill="#818CF8"/>
+    <text x="440.0" y="157.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="600" fill="#F1F5F9">LLM Inference Cluster</text>
+    <text x="714.8" y="157.0" text-anchor="end" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#94A3B8">420 (41.0%)</text>
+    <line x1="418.0" y1="168.0" x2="716.8" y2="168.0" stroke="#232B3D" stroke-width="0.8" opacity="0.6"/>
+    <circle cx="426.0" cy="183.0" r="5.5" fill="#22D3EE"/>
+    <text x="440.0" y="187.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="600" fill="#F1F5F9">Post-Training &amp; RLHF</text>
+    <text x="714.8" y="187.0" text-anchor="end" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#94A3B8">265 (25.9%)</text>
+    <line x1="418.0" y1="198.0" x2="716.8" y2="198.0" stroke="#232B3D" stroke-width="0.8" opacity="0.6"/>
+    <circle cx="426.0" cy="213.0" r="5.5" fill="#34D399"/>
+    <text x="440.0" y="217.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="600" fill="#F1F5F9">Vector &amp; Feature Store</text>
+    <text x="714.8" y="217.0" text-anchor="end" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#94A3B8">135 (13.2%)</text>
+    <line x1="418.0" y1="228.0" x2="716.8" y2="228.0" stroke="#232B3D" stroke-width="0.8" opacity="0.6"/>
+    <circle cx="426.0" cy="243.0" r="5.5" fill="#FBBF24"/>
+    <text x="440.0" y="247.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="600" fill="#F1F5F9">Safety &amp; Guardrails</text>
+    <text x="714.8" y="247.0" text-anchor="end" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#94A3B8">92 (9.0%)</text>
+    <line x1="418.0" y1="258.0" x2="716.8" y2="258.0" stroke="#232B3D" stroke-width="0.8" opacity="0.6"/>
+    <circle cx="426.0" cy="273.0" r="5.5" fill="#60A5FA"/>
+    <text x="440.0" y="277.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="600" fill="#F1F5F9">Observability &amp; Eval</text>
+    <text x="714.8" y="277.0" text-anchor="end" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#94A3B8">68 (6.6%)</text>
+    <line x1="418.0" y1="288.0" x2="716.8" y2="288.0" stroke="#232B3D" stroke-width="0.8" opacity="0.6"/>
+    <circle cx="426.0" cy="303.0" r="5.5" fill="#F87171"/>
+    <text x="440.0" y="307.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="600" fill="#F1F5F9">Edge API Gateway</text>
+    <text x="714.8" y="307.0" text-anchor="end" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#94A3B8">45 (4.4%)</text>
+  </g>
+</svg>

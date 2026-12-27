@@ -14,6 +14,8 @@ pub enum DiagramKind {
     Timeline,
     Gantt,
     Mindmap,
+    Pie,
+    Quadrant,
 }
 
 impl DiagramKind {
@@ -27,6 +29,8 @@ impl DiagramKind {
             "timeline" | "roadmap" => Some(Self::Timeline),
             "gantt" | "schedule" => Some(Self::Gantt),
             "mindmap" | "mind" | "radial" => Some(Self::Mindmap),
+            "pie" | "donut" => Some(Self::Pie),
+            "quadrant" | "quadrantchart" => Some(Self::Quadrant),
             _ => None,
         }
     }
@@ -41,6 +45,8 @@ impl DiagramKind {
             Self::Timeline => "timeline",
             Self::Gantt => "gantt",
             Self::Mindmap => "mindmap",
+            Self::Pie => "pie",
+            Self::Quadrant => "quadrant",
         }
     }
 }
@@ -460,6 +466,37 @@ pub struct GanttTask {
     pub after: Option<String>,
 }
 
+/// A data slice in a Mermaid `pie` chart.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PieSlice {
+    pub label: String,
+    pub value: f64,
+}
+
+/// A plotted data point in a Mermaid `quadrantChart`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QuadrantPoint {
+    pub label: String,
+    pub x: f64,
+    pub y: f64,
+    pub radius: Option<f64>,
+    pub custom_color: Option<String>,
+}
+
+/// Specification for a Mermaid `quadrantChart`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct QuadrantSpec {
+    pub x_low: String,
+    pub x_high: String,
+    pub y_low: String,
+    pub y_high: String,
+    pub q1: String,
+    pub q2: String,
+    pub q3: String,
+    pub q4: String,
+    pub points: Vec<QuadrantPoint>,
+}
+
 /// Complete parsed diagram IR.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Diagram {
@@ -481,6 +518,9 @@ pub struct Diagram {
     pub timeline_periods: Vec<TimelinePeriod>,
     pub gantt_tasks: Vec<GanttTask>,
     pub gantt_uses_dates: bool,
+    pub pie_slices: Vec<PieSlice>,
+    pub pie_show_data: bool,
+    pub quadrant: Option<QuadrantSpec>,
     pub metadata: BTreeMap<String, String>,
 }
 
@@ -774,6 +814,61 @@ pub struct LayoutGanttChart {
     pub deps: Vec<(Point, Point, Tone)>,
 }
 
+/// Laid-out slice in a studio `pie` / donut chart.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutPieSlice {
+    pub label: String,
+    pub value: f64,
+    pub percent: f64,
+    pub start_angle: f64,
+    pub end_angle: f64,
+    pub tone: Tone,
+    pub palette_idx: usize,
+    pub label_pos: Point,
+    pub legend_rect: Rect,
+}
+
+/// Laid-out `pie` / donut chart geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutPieChart {
+    pub center: Point,
+    pub outer_r: f64,
+    pub inner_r: f64,
+    pub total: f64,
+    pub show_data: bool,
+    pub legend_box: Rect,
+    pub slices: Vec<LayoutPieSlice>,
+}
+
+/// Laid-out plotted point in a `quadrantChart`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutQuadrantPoint {
+    pub label: String,
+    pub x_norm: f64,
+    pub y_norm: f64,
+    pub pos: Point,
+    pub radius: f64,
+    pub tone: Tone,
+    pub custom_color: Option<String>,
+    pub label_rect: Rect,
+    pub leader_needed: bool,
+}
+
+/// Laid-out `quadrantChart` geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutQuadrantChart {
+    pub plot_rect: Rect,
+    pub x_low: String,
+    pub x_high: String,
+    pub y_low: String,
+    pub y_high: String,
+    pub q1: String,
+    pub q2: String,
+    pub q3: String,
+    pub q4: String,
+    pub points: Vec<LayoutQuadrantPoint>,
+}
+
 /// Laid-out diagram ready for SVG, PNG, or Terminal rendering and quality evaluation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LayoutScene {
@@ -796,6 +891,8 @@ pub struct LayoutScene {
     pub timeline_sections: Vec<LayoutRoadmapSection>,
     pub timeline_cols: Vec<LayoutTimelineColumn>,
     pub gantt: Option<LayoutGanttChart>,
+    pub pie: Option<LayoutPieChart>,
+    pub quadrant: Option<LayoutQuadrantChart>,
     pub seed_used: u64,
 }
 

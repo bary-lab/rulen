@@ -557,6 +557,8 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
         timeline_sections: Vec::new(),
         timeline_cols: Vec::new(),
         gantt: None,
+        pie: None,
+        quadrant: None,
         seed_used: seed,
     }
 }

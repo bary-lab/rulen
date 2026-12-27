@@ -1,0 +1,23 @@
+diagram: arch
+direction: LR
+theme: linear-dark
+title: "Payments Platform Architecture"
+
+cli: "Web & Mobile SDK" [shape=pill, icon=globe, tone=info]
+
+group core "Core Compute" [icon=server, tone=primary] {
+  gw: "Envoy Zero-Trust Gateway" [icon=shield, tone=primary, sub="TLS 1.3 · mTLS"]
+  mono: "Orders & Ledger API" [icon=server, tone=accent, sub="gRPC · Split"]
+  redis: "Redis Cluster" [shape=cylinder, icon=cache, tone=info, sub="Sub-ms HA"]
+  kafka: "Kafka Event Bus" [shape=queue, icon=queue, tone=warning, sub="Async Ledger"]
+}
+
+db: "PostgreSQL 16" [shape=cylinder, icon=db, tone=success, sub="Primary + HA"]
+fraud: "ML Fraud Guard" [icon=llm, tone=accent, sub="Real-Time Risk"]
+
+cli -> gw: "HTTPS"
+gw -> mono: "gRPC mTLS"
+mono -> redis: "Hot Cache"
+mono -> db: "SQL Write"
+mono --> kafka: "Events"
+kafka --> fraud: "Score"

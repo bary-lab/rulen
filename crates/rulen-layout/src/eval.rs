@@ -96,6 +96,15 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
             }
         }
     }
+    if let Some(ref q) = scene.quadrant {
+        for i in 0..q.points.len() {
+            for j in (i + 1)..q.points.len() {
+                if q.points[i].label_rect.intersects(q.points[j].label_rect) {
+                    label_overlaps += 1;
+                }
+            }
+        }
+    }
 
     // 5. Total edge length and bend count
     let mut total_edge_length = 0.0_f64;

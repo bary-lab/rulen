@@ -7,7 +7,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Instant;
 
-use rulen_layout::{evaluate_scene, layout, layout_autofix};
+use rulen_layout::{diff_diagrams, evaluate_scene, layout, layout_autofix, DiffSummary, EdgeDiffEntry};
+use rulen_mcp::json::escape_json_str;
 use rulen_mcp::{eval_to_json, SYNTAX_GUIDE};
 use rulen_parse::{parse, to_rulen_dsl};
 use rulen_render::{render_ascii, render_html, render_png, render_svg, render_unicode};
@@ -25,6 +26,7 @@ fn main() {
         "watch" => cmd_watch(&args[1..]),
         "serve" | "studio" => serve::cmd_serve(&args[1..]),
         "extract" => extract::cmd_extract(&args[1..]),
+        "diff" => cmd_diff(&args[1..]),
         "eval" => cmd_eval(&args[1..]),
         "convert" | "fmt" => cmd_convert(&args[1..]),
         "bench" => cmd_bench(&args[1..]),
@@ -84,6 +86,7 @@ USAGE:
   rulen watch   <input> -o <output> [--theme <name>] [--scale <f>] [--sketch] [--autofix]
   rulen serve   [file] [--port 4172] [--host 127.0.0.1] [--theme <name>] [--sketch] [--autofix]
   rulen extract <file.md> --out <dir> [--format svg|png|html] [--theme <name>] [--manifest json|<path>]
+  rulen diff    <old> <new> [-o <out.svg|png|html>] [--theme <name>] [--scale <f>] [--sketch] [--json]
   rulen eval    <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
   rulen convert <input|-> [-o <output>]
   rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
@@ -686,4 +689,212 @@ fn emit_text(output: Option<&str>, text: &str) -> Result<(), String> {
         }
         Some(path) => write_output_bytes(path, text.as_bytes()),
     }
+}
+
+fn cmd_diff(args: &[String]) -> i32 {
+    let mut old_path: Option<String> = None;
+    let mut new_path: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut format: Option<String> = None;
+    let mut theme_override: Option<String> = None;
+    let mut scale: f64 = 2.0;
+    let mut autofix = true;
+    let mut sketch = false;
+    let mut as_json = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--output" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            "-f" | "--format" => {
+                i += 1;
+                format = args.get(i).cloned();
+            }
+            "-t" | "--theme" => {
+                i += 1;
+                theme_override = args.get(i).cloned();
+            }
+            "--scale" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    scale = v;
+                }
+            }
+            "--autofix" => autofix = true,
+            "--no-autofix" => autofix = false,
+            "--sketch" => sketch = true,
+            "--json" => as_json = true,
+            val if old_path.is_none() => old_path = Some(val.to_string()),
+            val if new_path.is_none() => new_path = Some(val.to_string()),
+            other => {
+                eprintln!("unrecognized option: {other}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    let (Some(old_p), Some(new_p)) = (old_path, new_path) else {
+        eprintln!(
+            "usage: rulen diff <old> <new> [-o <out.svg|png|html>] [--theme <name>] [--scale <f>] [--sketch] [--json]"
+        );
+        return 2;
+    };
+
+    let old_src = match read_source(&old_p) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let new_src = match read_source(&new_p) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+
+    let old_diag = match parse(&old_src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("parse error in '{old_p}': {e}");
+            return 1;
+        }
+    };
+    let new_diag = match parse(&new_src) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("parse error in '{new_p}': {e}");
+            return 1;
+        }
+    };
+
+    let (mut merged, summary) = diff_diagrams(&old_diag, &new_diag);
+    if sketch {
+        merged.sketch = true;
+    }
+
+    let (scene, eval) = if autofix {
+        let (s, ev, _) = layout_autofix(&merged, 12);
+        (s, ev)
+    } else {
+        let s = layout(&merged, 0);
+        let ev = evaluate_scene(&s);
+        (s, ev)
+    };
+
+    let theme_name = theme_override
+        .as_deref()
+        .or(merged.theme.as_deref())
+        .unwrap_or("linear-dark");
+    let theme = Theme::by_name(theme_name);
+
+    // Emit visual output when `-o` is specified OR when `--json` is not requested
+    if output.is_some() || !as_json {
+        let fmt = infer_format(format.as_deref(), output.as_deref());
+        let res = match fmt.as_str() {
+            "png" => {
+                let bytes = render_png(&scene, &theme, scale);
+                match output.as_deref() {
+                    None | Some("-") => std::io::stdout()
+                        .write_all(&bytes)
+                        .map_err(|e| format!("failed writing PNG to stdout: {e}")),
+                    Some(p) => write_output_bytes(p, &bytes),
+                }
+            }
+            "html" => emit_text(output.as_deref(), &render_html(&scene, &theme)),
+            "unicode" => emit_text(output.as_deref(), &render_unicode(&scene)),
+            "ascii" => emit_text(output.as_deref(), &render_ascii(&scene)),
+            _ => emit_text(output.as_deref(), &render_svg(&scene, &theme)),
+        };
+        if let Err(e) = res {
+            eprintln!("{e}");
+            return 1;
+        }
+    }
+
+    if as_json {
+        println!(
+            "{}",
+            diff_summary_to_json(&old_p, &new_p, output.as_deref(), &summary, &eval)
+        );
+    }
+    0
+}
+
+fn str_array_json(items: &[String]) -> String {
+    let inner: Vec<String> = items.iter().map(|s| escape_json_str(s)).collect();
+    format!("[{}]", inner.join(","))
+}
+
+fn edge_diff_array_json(items: &[EdgeDiffEntry]) -> String {
+    let inner: Vec<String> = items
+        .iter()
+        .map(|e| {
+            let lbl = e
+                .label
+                .as_deref()
+                .map(escape_json_str)
+                .unwrap_or_else(|| "null".to_string());
+            format!(
+                r#"{{"from":{},"to":{},"label":{},"changes":{}}}"#,
+                escape_json_str(&e.from),
+                escape_json_str(&e.to),
+                lbl,
+                str_array_json(&e.changes)
+            )
+        })
+        .collect();
+    format!("[{}]", inner.join(","))
+}
+
+fn diff_summary_to_json(
+    old_path: &str,
+    new_path: &str,
+    out_path: Option<&str>,
+    s: &DiffSummary,
+    eval: &rulen_ast::LayoutEval,
+) -> String {
+    let mod_nodes: Vec<String> = s
+        .nodes_modified
+        .iter()
+        .map(|m| {
+            format!(
+                r#"{{"id":{},"changes":{}}}"#,
+                escape_json_str(&m.id),
+                str_array_json(&m.changes)
+            )
+        })
+        .collect();
+    let out_json = out_path
+        .map(escape_json_str)
+        .unwrap_or_else(|| "null".to_string());
+    format!(
+        r#"{{"old":{},"new":{},"output":{},"summary":{{"nodes_added":{},"nodes_removed":{},"nodes_modified":{},"nodes_unchanged":{},"edges_added":{},"edges_removed":{},"edges_modified":{},"edges_unchanged":{}}},"nodes":{{"added":{},"removed":{},"modified":[{}],"unchanged":{}}},"edges":{{"added":{},"removed":{},"modified":{},"unchanged":{}}},"layout":{}}}"#,
+        escape_json_str(old_path),
+        escape_json_str(new_path),
+        out_json,
+        s.nodes_added.len(),
+        s.nodes_removed.len(),
+        s.nodes_modified.len(),
+        s.nodes_unchanged.len(),
+        s.edges_added.len(),
+        s.edges_removed.len(),
+        s.edges_modified.len(),
+        s.edges_unchanged.len(),
+        str_array_json(&s.nodes_added),
+        str_array_json(&s.nodes_removed),
+        mod_nodes.join(","),
+        str_array_json(&s.nodes_unchanged),
+        edge_diff_array_json(&s.edges_added),
+        edge_diff_array_json(&s.edges_removed),
+        edge_diff_array_json(&s.edges_modified),
+        edge_diff_array_json(&s.edges_unchanged),
+        eval_to_json(eval)
+    )
 }

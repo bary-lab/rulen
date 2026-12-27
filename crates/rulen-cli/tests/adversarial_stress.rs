@@ -716,3 +716,75 @@ fn mermaid_mindmap_all_renderers_fontless_png_and_malformed_inputs() {
         assert_pipeline_survives_adversarial_input(src, name);
     }
 }
+
+#[test]
+fn mermaid_pie_and_quadrant_all_renderers_fontless_png_and_malformed_inputs() {
+    let pie_src = r#"
+        %%{init: {'theme': 'linear-dark'}}%%
+        pie showData
+          title 计算预算 · Compute Allocation
+          "推理集群 Inference" : 420
+          "训练 Training" : 260
+          "存储 Storage" : 140
+          "安全 Guardrails" : 80
+    "#;
+    let quad_src = r#"
+        %%{init: {'theme': 'stripe-light'}}%%
+        quadrantChart
+          title 技术选型矩阵 · Engine Quadrant
+          x-axis Heavy --> Sub-1MB
+          y-axis Basic --> Studio
+          quadrant-1 Leaders
+          quadrant-2 Studio Heavy
+          quadrant-3 Legacy
+          quadrant-4 Fast Minimal
+          rulen v4.4: [0.94, 0.95] radius: 9, color: #10B981
+          D2: [0.64, 0.78]
+          Mermaid: [0.22, 0.60]
+          Graphviz: [0.75, 0.25]
+    "#;
+
+    for (name, src) in [("pie_e2e", pie_src), ("quadrant_e2e", quad_src)] {
+        let diag = parse(src).unwrap_or_else(|e| panic!("{name}: parse err: {e}"));
+        let scene = layout(&diag, 0);
+        let eval = evaluate_scene(&scene);
+        assert!(eval.score >= 95.0, "{name}: low score {}", eval.score);
+
+        let theme = Theme::by_name(diag.theme.as_deref().unwrap_or("linear-dark"));
+        let svg = render_svg(&scene, &theme);
+        assert_valid_svg(&svg, name);
+        let html = render_html(&scene, &theme);
+        assert!(html.starts_with("<!DOCTYPE html>") && html.contains("<svg"));
+        let uni = render_unicode(&scene);
+        assert!(!uni.trim().is_empty());
+        let asc = render_ascii(&scene);
+        assert!(asc.is_ascii(), "{name}: non-ASCII leaked into ASCII output");
+
+        // Cross-platform PNG rendering across system, Latin-only, and fontless stacks
+        assert_valid_png(&render_png(&scene, &theme, 1.0), name);
+        assert_valid_png(
+            &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::without_cjk()),
+            name,
+        );
+        assert_valid_png(
+            &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::empty()),
+            name,
+        );
+        assert!(!to_rulen_dsl(&diag).is_empty());
+    }
+
+    // Adversarial malformed pie & quadrantChart inputs must never panic
+    let broken = [
+        ("empty_pie", "pie\n"),
+        ("single_100_pie", "pie showData\n  \"All\" : 100\n"),
+        ("bad_pie_values", "pie\n  \"Neg\" : -5\n  \"NaN\" : NaN\n  \"Zero\" : 0\n  NoColonLine\n"),
+        ("empty_quadrant", "quadrantChart\n  title Empty\n"),
+        (
+            "broken_quadrant_coords",
+            "quadrantChart\n  Bad1: [NaN, 0.5]\n  Bad2: [999, -999]\n  Bad3: [missing]\n  NoBrackets: 0.5, 0.5\n",
+        ),
+    ];
+    for (name, src) in broken {
+        assert_pipeline_survives_adversarial_input(src, name);
+    }
+}
