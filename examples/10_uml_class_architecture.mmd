@@ -1,0 +1,53 @@
+classDiagram
+    direction TB
+
+    class Parser {
+        <<interface>>
+        +parse(src) Diagram
+        +to_rulen_dsl(diag) String
+    }
+
+    class LayoutEngine {
+        <<abstract>>
+        +layout(diag, seed) LayoutScene
+        +layout_autofix(diag, seeds) LayoutEval
+    }
+
+    class SugiyamaLayout {
+        <<service>>
+        -u64 seed
+        +remove_cycles() Set
+        +brandes_koepf() Vec
+        +route_edges() Vec
+    }
+
+    class GridLayout {
+        <<service>>
+        -usize cols
+        +optimize_tiers() void
+    }
+
+    class Renderer {
+        <<interface>>
+        +render_svg(scene) String
+        +render_png(scene, scale) Bytes
+        +render_html(scene) String
+    }
+
+    class SvgRenderer {
+        +overpass_halos() void
+        +sketch_strokes() void
+    }
+
+    class PngRasterizer {
+        -FontStack ttf_fonts
+        +sdf_rrect() void
+        +deflate_encode() Bytes
+    }
+
+    LayoutEngine <|-- SugiyamaLayout : hierarchical
+    LayoutEngine <|-- GridLayout : tiered
+    Renderer <|.. SvgRenderer : implements
+    Renderer <|.. PngRasterizer : implements
+    Parser --> LayoutEngine : Diagram IR
+    LayoutEngine --> Renderer : LayoutScene

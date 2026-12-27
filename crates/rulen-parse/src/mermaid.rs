@@ -24,7 +24,8 @@ pub fn is_mermaid(input: &str) -> bool {
             || low == "graph"
             || low.starts_with("sequencediagram")
             || low.starts_with("statediagram")
-            || low.starts_with("erdiagram");
+            || low.starts_with("erdiagram")
+            || low.starts_with("classdiagram");
     }
     false
 }
@@ -62,6 +63,8 @@ pub fn parse_mermaid(input: &str) -> Result<Diagram, ParseError> {
         parse_mermaid_state(&rest)
     } else if low.starts_with("erdiagram") {
         parse_mermaid_er(&rest)
+    } else if low.starts_with("classdiagram") {
+        parse_mermaid_class(&rest)
     } else {
         Err(ParseError::new(
             header_idx + 1,
@@ -916,6 +919,255 @@ fn parse_er_op(op: &str) -> Option<(Cardinality, EdgeStyle, Cardinality)> {
         _ => return None,
     };
     Some((lc, style, rc))
+}
+
+/// Parse Mermaid `classDiagram` into crisp UML class table cards (`NodeShape::Table`)
+/// supporting namespaces, stereotypes (`<<interface>>`, `<<abstract>>`, `<<service>>`),
+/// fields/methods, and full UML relationship arrows (`<|--`, `..|>`, `*--`, `o--`, `-->`, `..>`).
+fn parse_mermaid_class(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
+    let mut diag = Diagram {
+        kind: DiagramKind::Er,
+        direction: Direction::Tb,
+        ..Diagram::default()
+    };
+    let mut group_stack: Vec<String> = Vec::new();
+    let mut active_class: Option<String> = None;
+
+    for &(_idx, raw) in lines {
+        let line = strip_mmd_comment(raw).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line == "}" {
+            if active_class.is_some() {
+                active_class = None;
+            } else {
+                group_stack.pop();
+            }
+            continue;
+        }
+        let low = line.to_ascii_lowercase();
+        if low.starts_with("direction ") {
+            if let Some(d) = line
+                .split_whitespace()
+                .nth(1)
+                .and_then(Direction::from_str_loose)
+            {
+                diag.direction = d;
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "namespace ")
+            && let Some(before) = rest.strip_suffix('{')
+        {
+            let name = unquote(before.trim());
+            let mut grp = Group::new(name.clone(), name.clone(), diag.groups.len());
+            grp.parent = group_stack.last().cloned();
+            grp.icon = Some("layers".to_string());
+            grp.tone = Tone::Primary;
+            diag.groups.push(grp);
+            group_stack.push(name);
+            continue;
+        }
+
+        // Inside `class Foo { ... }` body
+        if let Some(ref cid) = active_class {
+            if line.starts_with("<<") && line.ends_with(">>") {
+                apply_uml_stereotype(&mut diag, cid, line);
+            } else {
+                push_uml_member(&mut diag, cid, line);
+            }
+            continue;
+        }
+
+        // Standalone stereotype `<<interface>> Foo`
+        if line.starts_with("<<")
+            && let Some(end) = line.find(">>")
+        {
+            let stereo = &line[..end + 2];
+            let target = line[end + 2..].trim();
+            if !target.is_empty() {
+                let idx = ensure_uml_class(&mut diag, target, group_stack.last().map(String::as_str));
+                let cid = diag.nodes[idx].id.clone();
+                apply_uml_stereotype(&mut diag, &cid, stereo);
+            }
+            continue;
+        }
+
+        // `class Foo {` or `class Foo`
+        if let Some(rest) = strip_prefix_ci(line, "class ") {
+            let opens = rest.trim_end().ends_with('{');
+            let head = rest.trim_end().trim_end_matches('{').trim();
+            let mut parts = head.split_whitespace();
+            if let Some(id) = parts.next() {
+                let idx = ensure_uml_class(&mut diag, id, group_stack.last().map(String::as_str));
+                let cid = diag.nodes[idx].id.clone();
+                // Optional inline label or stereotype
+                let tail: String = parts.collect::<Vec<_>>().join(" ");
+                if tail.starts_with("<<") && tail.ends_with(">>") {
+                    apply_uml_stereotype(&mut diag, &cid, &tail);
+                } else if !tail.is_empty() {
+                    diag.nodes[idx].label = unquote(&tail);
+                }
+                if opens {
+                    active_class = Some(cid);
+                }
+            }
+            continue;
+        }
+
+        // Try UML class relation arrow (`A <|-- B : extends`, `A *-- B : owns`, etc.)
+        if try_parse_uml_relation(&mut diag, line, group_stack.last().map(String::as_str)) {
+            continue;
+        }
+
+        // Inline member `ClassName : +method() ReturnType`
+        if let Some((lhs, rhs)) = line.split_once(':') {
+            let cid = lhs.trim();
+            let member = rhs.trim();
+            if !cid.is_empty() && !cid.contains(' ') && !member.is_empty() {
+                let idx = ensure_uml_class(&mut diag, cid, group_stack.last().map(String::as_str));
+                let id_owned = diag.nodes[idx].id.clone();
+                push_uml_member(&mut diag, &id_owned, member);
+            }
+        }
+    }
+
+    Ok(diag)
+}
+
+fn ensure_uml_class(diag: &mut Diagram, id: &str, parent: Option<&str>) -> usize {
+    let idx = diag.ensure_node(id, parent);
+    let n = &mut diag.nodes[idx];
+    if n.shape != NodeShape::Table {
+        n.shape = NodeShape::Table;
+        n.icon = Some("code".to_string());
+        n.tone = Tone::Info;
+    }
+    idx
+}
+
+fn apply_uml_stereotype(diag: &mut Diagram, cid: &str, stereo: &str) {
+    if let Some(n) = diag.find_node_mut(cid) {
+        n.subtitle = Some(stereo.to_string());
+        let low = stereo.to_ascii_lowercase();
+        if low.contains("interface") || low.contains("trait") {
+            n.tone = Tone::Accent;
+            n.icon = Some("api".to_string());
+        } else if low.contains("abstract") {
+            n.tone = Tone::Primary;
+            n.icon = Some("layers".to_string());
+        } else if low.contains("service") || low.contains("engine") {
+            n.tone = Tone::Success;
+            n.icon = Some("server".to_string());
+        } else if low.contains("enum") {
+            n.tone = Tone::Warning;
+            n.icon = Some("branch".to_string());
+        }
+    }
+}
+
+fn push_uml_member(diag: &mut Diagram, cid: &str, raw: &str) {
+    let s = raw.trim();
+    if s.is_empty() {
+        return;
+    }
+    let Some(n) = diag.find_node_mut(cid) else {
+        return;
+    };
+    let is_method = s.contains('(');
+    let (name, ty) = if is_method {
+        if let Some(rp) = s.rfind(')') {
+            let ret = s[rp + 1..].trim().trim_start_matches(':').trim();
+            (
+                s[..=rp].trim().to_string(),
+                if ret.is_empty() {
+                    "void".to_string()
+                } else {
+                    ret.to_string()
+                },
+            )
+        } else {
+            (s.to_string(), "fn".to_string())
+        }
+    } else if let Some((left, right)) = s.split_once(':') {
+        (left.trim().to_string(), right.trim().to_string())
+    } else {
+        let mut parts = s.split_whitespace();
+        let first = parts.next().unwrap_or(s);
+        let rest: Vec<&str> = parts.collect();
+        if rest.is_empty() {
+            (first.to_string(), String::new())
+        } else {
+            // Standard Mermaid `classDiagram`: `+String id` -> name `+id`, type `String`
+            let vis = if first.starts_with(['+', '-', '#', '~']) {
+                &first[..1]
+            } else {
+                ""
+            };
+            let ty_clean = &first[vis.len()..];
+            (format!("{vis}{}", rest.join(" ")), ty_clean.to_string())
+        }
+    };
+    n.fields.push(TableField {
+        name,
+        ty,
+        pk: false,
+        fk: false,
+        uk: false,
+        nullable: false,
+        comment: None,
+    });
+}
+
+fn try_parse_uml_relation(diag: &mut Diagram, line: &str, parent: Option<&str>) -> bool {
+    let (expr, lbl) = if let Some((l, r)) = line.split_once(':') {
+        (l.trim(), Some(unquote(r.trim())))
+    } else {
+        (line, None)
+    };
+
+    // Ordered longest-first so `<|..` matches before `..`
+    const UML_OPS: &[(&str, EdgeStyle, ArrowKind, ArrowKind, Tone)] = &[
+        ("<|--", EdgeStyle::Solid, ArrowKind::Open, ArrowKind::None, Tone::Primary),
+        ("--|>", EdgeStyle::Solid, ArrowKind::None, ArrowKind::Open, Tone::Primary),
+        ("<|..", EdgeStyle::Dashed, ArrowKind::Open, ArrowKind::None, Tone::Accent),
+        ("..|>", EdgeStyle::Dashed, ArrowKind::None, ArrowKind::Open, Tone::Accent),
+        ("*--", EdgeStyle::Thick, ArrowKind::Filled, ArrowKind::None, Tone::Success),
+        ("--*", EdgeStyle::Thick, ArrowKind::None, ArrowKind::Filled, Tone::Success),
+        ("o--", EdgeStyle::Solid, ArrowKind::Circle, ArrowKind::None, Tone::Info),
+        ("--o", EdgeStyle::Solid, ArrowKind::None, ArrowKind::Circle, Tone::Info),
+        ("<-->", EdgeStyle::Solid, ArrowKind::Filled, ArrowKind::Filled, Tone::Neutral),
+        ("-->", EdgeStyle::Solid, ArrowKind::None, ArrowKind::Filled, Tone::Neutral),
+        ("<--", EdgeStyle::Solid, ArrowKind::Filled, ArrowKind::None, Tone::Neutral),
+        ("..>", EdgeStyle::Dashed, ArrowKind::None, ArrowKind::Open, Tone::Muted),
+        ("<..", EdgeStyle::Dashed, ArrowKind::Open, ArrowKind::None, Tone::Muted),
+        ("--", EdgeStyle::Solid, ArrowKind::None, ArrowKind::None, Tone::Neutral),
+        ("..", EdgeStyle::Dashed, ArrowKind::None, ArrowKind::None, Tone::Muted),
+    ];
+
+    for &(op, style, sa, ea, tone) in UML_OPS {
+        if let Some(pos) = expr.find(op) {
+            let lhs_raw = expr[..pos].trim();
+            let rhs_raw = expr[pos + op.len()..].trim();
+            // Strip optional cardinality quotes like `A "1" --> "*" B`
+            let from = lhs_raw.split_whitespace().next().unwrap_or("");
+            let to = rhs_raw.split_whitespace().last().unwrap_or("");
+            if !from.is_empty() && !to.is_empty() {
+                ensure_uml_class(diag, from, parent);
+                ensure_uml_class(diag, to, parent);
+                let mut e = Edge::new(diag.edges.len(), from, to);
+                e.label = lbl.filter(|s| !s.is_empty());
+                e.style = style;
+                e.start_arrow = sa;
+                e.end_arrow = ea;
+                e.tone = tone;
+                diag.edges.push(e);
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {

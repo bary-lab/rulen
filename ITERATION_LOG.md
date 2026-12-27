@@ -192,3 +192,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v3.4.0 — Native Graphviz DOT (`digraph`/`graph`) Drop-In Compatibility Parser
 - Implemented zero-dependency Graphviz DOT lexer & recursive parser (`rulen-parse::dot`) auto-detected in `rulen_parse::parse()`, supporting `digraph`/`graph`, `rankdir`, arbitrary-depth `subgraph cluster_*`, node shapes (`cylinder`, `diamond`, `parallelogram`, `ellipse`, `hexagon`, `note`), chained edges, dashed/dotted/bold styles, `\n` title+subtitle splitting, and automatic icon/tone enrichment.
 - Verified direct zero-rewrite rendering of `bench/microservices.dot` via `rulen render bench/microservices.dot --autofix`.
+
+## v3.5.0 — Mermaid `classDiagram` Compatibility & Studio UML Class Cards
+- Added full Mermaid `classDiagram` parser in `rulen-parse::mermaid::parse_mermaid_class` supporting `namespace` containers, stereotypes (`<<interface>>`, `<<abstract>>`, `<<service>>`, `<<enum>>`), fields/methods, and UML arrows (`<|--`, `..|>`, `*--`, `o--`, `-->`, `..>`).
+- Added `examples/10_uml_class_architecture.mmd` showcasing native UML class diagram rendering.
