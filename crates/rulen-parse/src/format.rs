@@ -34,6 +34,9 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
     if diag.sketch {
         let _ = writeln!(out, "sketch: true");
     }
+    if diag.legend {
+        let _ = writeln!(out, "legend: auto");
+    }
     out.push('\n');
 
     if diag.kind == DiagramKind::Sequence {

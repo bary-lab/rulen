@@ -95,6 +95,9 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
             draw_edge_label(&mut c, e, lr, theme);
         }
     }
+    if !scene.legend_items.is_empty() {
+        draw_legend_bar(&mut c, scene, logical_w, logical_h, theme);
+    }
 
     encode_rgba_png(pw, ph, &c.buf)
 }
@@ -801,6 +804,61 @@ fn draw_background(c: &mut Canvas, w: f32, h: f32, theme: &Theme) {
         GridPattern::SubtlePaper => {
             draw_dot_grid_fast(c, w, h, 28.0, theme.grid_color);
         }
+    }
+}
+
+fn draw_legend_bar(c: &mut Canvas, scene: &LayoutScene, w: f32, h: f32, theme: &Theme) {
+    let items = &scene.legend_items;
+    if items.is_empty() {
+        return;
+    }
+    let item_widths: Vec<f64> = items
+        .iter()
+        .map(|it| (it.label.chars().count() as f64 * 6.5) + 42.0)
+        .collect();
+    let total_w: f64 = item_widths.iter().sum::<f64>() + 24.0;
+    let bar_w = total_w.min((w as f64) - 48.0);
+    let bar_h = 30.0;
+    let bx = ((w as f64) - bar_w) * 0.5;
+    let by = (h as f64) - bar_h - 14.0;
+
+    c.draw_rrect_grad(
+        Rect::new(bx, by, bar_w, bar_h),
+        15.0,
+        theme.card_top.with_alpha(236),
+        theme.card_top.with_alpha(236),
+        Some((theme.card_border, 1.0)),
+        None,
+    );
+
+    let mut cx = bx + 16.0;
+    let cy = by + bar_h * 0.5;
+    for (it, &iw) in items.iter().zip(item_widths.iter()) {
+        if cx + iw > bx + bar_w - 6.0 {
+            break;
+        }
+        if let Some(st) = it.edge_style {
+            let col = theme.edge_color(it.tone);
+            let sw = if st == EdgeStyle::Thick { 2.6 } else { 1.7 };
+            match st {
+                EdgeStyle::Dashed => c.draw_dashed_line(cx as f32, cy as f32, (cx + 18.0) as f32, cy as f32, sw, col, 5.0, 3.0),
+                EdgeStyle::Dotted => c.draw_dashed_line(cx as f32, cy as f32, (cx + 18.0) as f32, cy as f32, sw, col, 2.0, 3.0),
+                _ => c.draw_line(cx as f32, cy as f32, (cx + 18.0) as f32, cy as f32, sw, col),
+            }
+        } else {
+            let col = theme.tone_color(it.tone);
+            c.draw_circle((cx + 9.0) as f32, cy as f32, 4.5, Some(col), None);
+        }
+        c.draw_text(
+            &it.label,
+            (cx + 24.0) as f32,
+            (cy + 3.6) as f32,
+            10.5,
+            FontStyle::Regular,
+            TextAlign::Left,
+            theme.text_secondary,
+        );
+        cx += iw;
     }
 }
 

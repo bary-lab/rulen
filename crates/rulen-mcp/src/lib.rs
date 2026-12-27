@@ -167,6 +167,13 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
             {
                 diag.sketch = true;
             }
+            if args
+                .and_then(|a| a.get("legend"))
+                .and_then(Json::as_bool)
+                .unwrap_or(false)
+            {
+                diag.legend = true;
+            }
             let format = args
                 .and_then(|a| a.get("format"))
                 .and_then(Json::as_str)
@@ -293,6 +300,13 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                 .unwrap_or(false)
             {
                 diag.sketch = true;
+            }
+            if args
+                .and_then(|a| a.get("legend"))
+                .and_then(Json::as_bool)
+                .unwrap_or(false)
+            {
+                diag.legend = true;
             }
             let autofix = args
                 .and_then(|a| a.get("autofix"))

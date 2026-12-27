@@ -70,6 +70,11 @@ pub fn parse_json_graph(input: &str) -> Result<Diagram, ParseError> {
     if let Some(b) = obj.get("autonumber").and_then(Val::as_bool) {
         diag.autonumber = b;
     }
+    if let Some(b) = obj.get("legend").and_then(Val::as_bool) {
+        diag.legend = b;
+    } else if obj.get("legend").and_then(Val::as_str).is_some_and(|s| s.eq_ignore_ascii_case("auto")) {
+        diag.legend = true;
+    }
 
     // Parse groups / containers
     if let Some(groups) = obj.get("groups").and_then(Val::as_arr) {

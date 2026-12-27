@@ -416,6 +416,7 @@ pub struct Diagram {
     pub grid_cols: Option<usize>,
     pub autonumber: bool,
     pub sketch: bool,
+    pub legend: bool,
     pub nodes: Vec<Node>,
     pub groups: Vec<Group>,
     pub edges: Vec<Edge>,
@@ -655,6 +656,14 @@ pub struct LayoutNote {
     pub tone: Tone,
 }
 
+/// Auto-generated legend entry displayed in a clean bottom legend bar when `legend: auto` is enabled.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LegendItem {
+    pub label: String,
+    pub tone: Tone,
+    pub edge_style: Option<EdgeStyle>,
+}
+
 /// Laid-out diagram ready for SVG, PNG, or Terminal rendering and quality evaluation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LayoutScene {
@@ -665,6 +674,7 @@ pub struct LayoutScene {
     pub height: f64,
     pub header_height: f64,
     pub sketch: bool,
+    pub legend_items: Vec<LegendItem>,
     pub groups: Vec<LayoutGroup>,
     pub nodes: Vec<LayoutNode>,
     pub edges: Vec<LayoutEdge>,

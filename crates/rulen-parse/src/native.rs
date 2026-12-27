@@ -242,6 +242,7 @@ fn try_parse_directive(diag: &mut Diagram, line: &str) -> Result<bool, ParseErro
             | "cols"
             | "autonumber"
             | "sketch"
+            | "legend"
     ) {
         return Ok(false);
     }
@@ -284,6 +285,12 @@ fn try_parse_directive(diag: &mut Diagram, line: &str) -> Result<bool, ParseErro
         }
         "sketch" => {
             diag.sketch = matches!(val.to_ascii_lowercase().as_str(), "true" | "1" | "yes" | "on");
+        }
+        "legend" => {
+            diag.legend = matches!(
+                val.to_ascii_lowercase().as_str(),
+                "true" | "auto" | "1" | "yes" | "on"
+            );
         }
         _ => {}
     }

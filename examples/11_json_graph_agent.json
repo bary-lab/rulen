@@ -2,6 +2,7 @@
   "kind": "arch",
   "direction": "LR",
   "theme": "stripe-light",
+  "legend": "auto",
   "title": "AI Structured JSON Output · Zero-Syntax-Error Pipeline",
   "subtitle": "Direct JSON Graph IR -> rulen Auto-Layout -> Multimodal Vision Feedback Loop",
   "groups": [

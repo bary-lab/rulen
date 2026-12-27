@@ -130,6 +130,7 @@ fn cmd_render(args: &[String]) -> i32 {
     let mut scale: f64 = 2.0;
     let mut autofix = false;
     let mut sketch = false;
+    let mut legend = false;
     let mut seeds: u64 = 12;
     let mut seed: u64 = 0;
 
@@ -156,6 +157,7 @@ fn cmd_render(args: &[String]) -> i32 {
             }
             "--autofix" => autofix = true,
             "--sketch" => sketch = true,
+            "--legend" => legend = true,
             "--seeds" => {
                 i += 1;
                 if let Some(v) = args.get(i).and_then(|s| s.parse::<u64>().ok()) {
@@ -198,6 +200,9 @@ fn cmd_render(args: &[String]) -> i32 {
     };
     if sketch {
         diag.sketch = true;
+    }
+    if legend {
+        diag.legend = true;
     }
 
     let scene = if autofix {
@@ -269,6 +274,7 @@ fn cmd_eval(args: &[String]) -> i32 {
     let mut theme_override: Option<String> = None;
     let mut autofix = false;
     let mut sketch = false;
+    let mut legend = false;
     let mut as_json = false;
     let mut seeds: u64 = 12;
     let mut scale: f64 = 2.0;
@@ -278,6 +284,7 @@ fn cmd_eval(args: &[String]) -> i32 {
         match args[i].as_str() {
             "--autofix" => autofix = true,
             "--sketch" => sketch = true,
+            "--legend" => legend = true,
             "--json" => as_json = true,
             "--seeds" => {
                 i += 1;
@@ -328,6 +335,9 @@ fn cmd_eval(args: &[String]) -> i32 {
     };
     if sketch {
         diag.sketch = true;
+    }
+    if legend {
+        diag.legend = true;
     }
 
     let (scene, eval, base_opt) = if autofix {
@@ -461,6 +471,7 @@ fn cmd_watch(args: &[String]) -> i32 {
     let mut scale: f64 = 2.0;
     let mut autofix = false;
     let mut sketch = false;
+    let mut legend = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -481,6 +492,7 @@ fn cmd_watch(args: &[String]) -> i32 {
             }
             "--autofix" => autofix = true,
             "--sketch" => sketch = true,
+            "--legend" => legend = true,
             val if input.is_none() => input = Some(val.to_string()),
             other => {
                 eprintln!("unrecognized option: {other}");
@@ -509,6 +521,9 @@ fn cmd_watch(args: &[String]) -> i32 {
                     Ok(mut diag) => {
                         if sketch {
                             diag.sketch = true;
+                        }
+                        if legend {
+                            diag.legend = true;
                         }
                         let (scene, eval) = if autofix {
                             let (s, e, _) = layout_autofix(&diag, 12);

@@ -10,7 +10,10 @@ pub mod sugiyama;
 
 pub use eval::{evaluate_scene, layout_autofix};
 
-use rulen_ast::{Diagram, DiagramKind, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, Point};
+use rulen_ast::{
+    Diagram, DiagramKind, EdgeStyle, LayoutEdge, LayoutGroup, LayoutNode, LayoutScene, LegendItem,
+    Point, Tone,
+};
 
 use crate::grid::layout_grid;
 use crate::routing::route_edges;
@@ -135,8 +138,23 @@ pub(crate) fn finalize_scene(
         .map(|t| metrics::measure_line(t, 20.0, true, false) + 96.0)
         .unwrap_or(0.0);
 
-    let width = ((max_x - min_x) + margin_x * 2.0).max(min_title_w).ceil();
-    let height = ((max_y - min_y) + margin_top + margin_bottom).ceil();
+    let legend_items = if diagram.legend {
+        collect_auto_legend(&nodes, &edges)
+    } else {
+        Vec::new()
+    };
+    let legend_extra_h = if legend_items.is_empty() { 0.0 } else { 52.0 };
+    let min_legend_w = if legend_items.is_empty() {
+        0.0
+    } else {
+        (legend_items.len() as f64) * 124.0 + 72.0
+    };
+
+    let width = ((max_x - min_x) + margin_x * 2.0)
+        .max(min_title_w)
+        .max(min_legend_w)
+        .ceil();
+    let height = ((max_y - min_y) + margin_top + margin_bottom + legend_extra_h).ceil();
 
     LayoutScene {
         kind: diagram.kind,
@@ -146,6 +164,7 @@ pub(crate) fn finalize_scene(
         height,
         header_height,
         sketch: diagram.sketch,
+        legend_items,
         groups,
         nodes,
         edges,
@@ -156,6 +175,58 @@ pub(crate) fn finalize_scene(
         notes: Vec::new(),
         seed_used: seed,
     }
+}
+
+pub(crate) fn collect_auto_legend(nodes: &[LayoutNode], edges: &[LayoutEdge]) -> Vec<LegendItem> {
+    let mut items = Vec::new();
+    let has_style = |st: EdgeStyle| edges.iter().any(|e| e.style == st);
+    if has_style(EdgeStyle::Solid) {
+        items.push(LegendItem {
+            label: "Sync / Request".into(),
+            tone: Tone::Neutral,
+            edge_style: Some(EdgeStyle::Solid),
+        });
+    }
+    if has_style(EdgeStyle::Dashed) {
+        items.push(LegendItem {
+            label: "Async / Event".into(),
+            tone: Tone::Warning,
+            edge_style: Some(EdgeStyle::Dashed),
+        });
+    }
+    if has_style(EdgeStyle::Dotted) {
+        items.push(LegendItem {
+            label: "Telemetry / Trace".into(),
+            tone: Tone::Muted,
+            edge_style: Some(EdgeStyle::Dotted),
+        });
+    }
+    if has_style(EdgeStyle::Thick) {
+        items.push(LegendItem {
+            label: "Critical Path".into(),
+            tone: Tone::Primary,
+            edge_style: Some(EdgeStyle::Thick),
+        });
+    }
+    for (tone, lbl) in [
+        (Tone::Primary, "Core / Control"),
+        (Tone::Accent, "Compute / Mesh"),
+        (Tone::Success, "Data / Verified"),
+        (Tone::Warning, "Guard / Queue"),
+        (Tone::Danger, "Cache / Alert"),
+    ] {
+        if items.len() >= 6 {
+            break;
+        }
+        if nodes.iter().any(|n| n.tone == tone) {
+            items.push(LegendItem {
+                label: lbl.into(),
+                tone,
+                edge_style: None,
+            });
+        }
+    }
+    items
 }
 
 #[cfg(test)]

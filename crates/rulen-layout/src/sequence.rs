@@ -522,8 +522,14 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
         .as_deref()
         .map(|t| measure_line(t, 20.0, true, false) + 96.0)
         .unwrap_or(0.0);
+    let legend_items = if diag.legend {
+        crate::collect_auto_legend(&[], &edges)
+    } else {
+        Vec::new()
+    };
+    let legend_extra = if legend_items.is_empty() { 0.0 } else { 50.0 };
     let width = (max_right_seen + margin_right).max(min_title_w).ceil();
-    let height = (bot_box_y + box_h * 0.78 + 38.0).ceil();
+    let height = (bot_box_y + box_h * 0.78 + 38.0 + legend_extra).ceil();
 
     LayoutScene {
         kind: DiagramKind::Sequence,
@@ -533,6 +539,7 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
         height,
         header_height,
         sketch: diag.sketch,
+        legend_items,
         groups: Vec::new(),
         nodes: Vec::new(),
         edges,

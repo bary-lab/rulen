@@ -132,6 +132,10 @@ pub fn render_svg(scene: &LayoutScene, theme: &Theme) -> String {
         let _ = writeln!(s, "  </g>");
     }
 
+    if !scene.legend_items.is_empty() {
+        write_legend_bar(&mut s, scene, w, h, theme);
+    }
+
     let _ = writeln!(s, "</svg>");
     s
 }
@@ -241,6 +245,72 @@ fn write_background(s: &mut String, w: f64, h: f64, theme: &Theme) {
             );
         }
     }
+}
+
+fn write_legend_bar(s: &mut String, scene: &LayoutScene, w: f64, h: f64, theme: &Theme) {
+    let items = &scene.legend_items;
+    if items.is_empty() {
+        return;
+    }
+    let item_widths: Vec<f64> = items
+        .iter()
+        .map(|it| (it.label.chars().count() as f64 * 6.5) + 42.0)
+        .collect();
+    let total_w: f64 = item_widths.iter().sum::<f64>() + 24.0;
+    let bar_w = total_w.min(w - 48.0);
+    let bar_h = 30.0;
+    let bx = (w - bar_w) * 0.5;
+    let by = h - bar_h - 14.0;
+
+    let _ = writeln!(s, r#"  <g id="legend">"#);
+    let _ = writeln!(
+        s,
+        r#"    <rect x="{bx:.1}" y="{by:.1}" width="{bar_w:.1}" height="{bar_h:.1}" rx="15" fill="{}" fill-opacity="0.92" stroke="{}" stroke-width="1"/>"#,
+        theme.card_top.to_hex(),
+        theme.card_border.to_hex()
+    );
+
+    let mut cx = bx + 16.0;
+    let cy = by + bar_h * 0.5;
+    for (it, &iw) in items.iter().zip(item_widths.iter()) {
+        if cx + iw > bx + bar_w - 6.0 {
+            break;
+        }
+        if let Some(st) = it.edge_style {
+            let col = theme.edge_color(it.tone);
+            let sw = if st == EdgeStyle::Thick { 2.6 } else { 1.7 };
+            let dash = match st {
+                EdgeStyle::Dashed => r#" stroke-dasharray="5 3""#,
+                EdgeStyle::Dotted => r#" stroke-dasharray="2 3""#,
+                _ => "",
+            };
+            let _ = writeln!(
+                s,
+                r#"    <line x1="{cx:.1}" y1="{cy:.1}" x2="{:.1}" y2="{cy:.1}" stroke="{}" stroke-width="{sw:.1}" stroke-linecap="round"{dash}/>"#,
+                cx + 18.0,
+                col.to_hex()
+            );
+        } else {
+            let col = theme.tone_color(it.tone);
+            let _ = writeln!(
+                s,
+                r#"    <circle cx="{:.1}" cy="{cy:.1}" r="4.5" fill="{}"/>"#,
+                cx + 9.0,
+                col.to_hex()
+            );
+        }
+        let _ = writeln!(
+            s,
+            r#"    <text x="{:.1}" y="{:.1}" font-family="{}" font-size="10.5" font-weight="500" fill="{}">{}</text>"#,
+            cx + 24.0,
+            cy + 3.6,
+            theme.font_sans,
+            theme.text_secondary.to_hex(),
+            xml_esc(&it.label)
+        );
+        cx += iw;
+    }
+    let _ = writeln!(s, "  </g>");
 }
 
 fn write_title_header(s: &mut String, scene: &LayoutScene, w: f64, theme: &Theme) {

@@ -196,3 +196,6 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v3.5.0 — Mermaid `classDiagram` Compatibility & Studio UML Class Cards
 - Added full Mermaid `classDiagram` parser in `rulen-parse::mermaid::parse_mermaid_class` supporting `namespace` containers, stereotypes (`<<interface>>`, `<<abstract>>`, `<<service>>`, `<<enum>>`), fields/methods, and UML arrows (`<|--`, `..|>`, `*--`, `o--`, `-->`, `..>`).
 - Added `examples/10_uml_class_architecture.mmd` showcasing native UML class diagram rendering.
+
+## v3.6.0 — Auto-Legend Frosted Glass Bar (`legend: auto` / `--legend`)
+- Added `legend: auto` / `legend: true` (native DSL, JSON IR, `--legend` CLI flag, and MCP `render_diagram`) automatically summarizing active edge styles (Sync/Async/Telemetry/Critical) and semantic node tones in a crisp centered frosted glass bottom legend pill across both SVG and pure-Rust PNG.
