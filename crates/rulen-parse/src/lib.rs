@@ -1,11 +1,13 @@
 //! Parser for `rulen` native DSL, Mermaid subsets, Graphviz DOT, and structured JSON Graph IR,
 //! plus canonical DSL formatter and AI-friendly self-healing diagnostics.
 
+pub mod compose;
 pub mod dot;
 pub mod format;
 pub mod json_input;
 pub mod mermaid;
 pub mod native;
+pub mod sql;
 
 use rulen_ast::Diagram;
 
@@ -132,4 +134,16 @@ pub fn parse(input: &str) -> Result<Diagram, ParseError> {
 /// Format a parsed `Diagram` IR back into clean idiomatic native `rulen` DSL.
 pub fn to_rulen_dsl(diagram: &Diagram) -> String {
     format::to_rulen_dsl(diagram)
+}
+
+/// Parse PostgreSQL, MySQL, or SQLite DDL into a `DiagramKind::Er` IR.
+pub fn parse_sql(input: &str) -> Result<Diagram, ParseError> {
+    let cleaned = preprocess_input(input);
+    sql::parse_sql(&cleaned)
+}
+
+/// Parse a Docker Compose YAML file into a `DiagramKind::Flow` architecture IR.
+pub fn parse_compose(input: &str) -> Result<Diagram, ParseError> {
+    let cleaned = preprocess_input(input);
+    compose::parse_compose(&cleaned)
 }

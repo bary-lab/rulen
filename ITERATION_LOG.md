@@ -286,3 +286,19 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - **Sub-950KB Zero-Dependency Release Verification (`v4.4.0`)**:
   - `target/release-lite/rulen`: **`914 KB` (`936,000 bytes`, strictly `< 950 KB`)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
   - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`56` tests) pass with 0 warnings.
+
+## v4.5.0 — Real-World DevOps Auto-Diagrammers (`rulen from-sql` & `rulen from-compose`) & Resilient Installer Retries
+- **Zero-Dep SQL DDL → Studio ER Auto-Diagrammer (`rulen from-sql`, `crates/rulen-parse/src/sql.rs`)**:
+  - Built zero-dependency SQL DDL parser supporting PostgreSQL, MySQL, and SQLite (`CREATE TABLE [IF NOT EXISTS] [schema.]name (...)`, inline & table-level `PRIMARY KEY` / `UNIQUE` / `NOT NULL` / `FOREIGN KEY ... REFERENCES ...`, `ALTER TABLE ... ADD FOREIGN KEY`, `--` and `/* ... */` comments, and quoted identifiers `"..."`/`` `...` ``/`[...]`).
+  - Synthesizes studio `DiagramKind::Er` ASTs with `PK`/`FK`/`UK` badges, nullable `?` types, smart table icons/tones, and exact column-level `PK → FK` crow's-foot relations renderable to SVG, HD PNG, HTML5, Unicode/ASCII, or canonical `.rulen` DSL (`--emit-rulen`).
+- **Zero-Dep Docker Compose → Studio Architecture Auto-Diagrammer (`rulen from-compose`, `crates/rulen-parse/src/compose.rs`)**:
+  - Built indentation-aware YAML subset parser supporting `services:`, `image:`, `build:` (scalar & mapping `context:`), `ports:`, `depends_on:` (list, inline flow list, and map `condition:` forms), `networks:` (list & map forms), `volumes:`, and `environment:`.
+  - Automatically maps well-known images (`postgres`, `mysql`, `mongo`, `clickhouse`, `redis`, `minio`, `kafka`, `rabbitmq`, `nginx`, `envoy`, `traefik`, `prometheus`, `grafana`, `node`, `python`, `rust`, `go`) to built-in vector icons & semantic shapes (cylinders for DB/cache/object storage, parallelograms for queues/brokers, rounded routers for gateways), clusters services by `networks:`, adds exposed port badges, and connects `depends_on:` health links.
+- **Installer Network Resilience (`install.sh`)**:
+  - Added `--retry 3 --retry-delay 1` to all 3 `curl` invocations in `install.sh` to survive transient TLS/network drops; verified via `sh -n install.sh`.
+- **New Flagship DevOps Examples, Renders & Expanded Tests (`62` workspace tests)**:
+  - Added `examples/19_saas_billing_schema.sql` (`renders/latest/19_from_sql_er.png`, **100.0/100**, 0 crossings, 0 overlaps) and `examples/20_microservices_compose.yml` (`renders/latest/20_from_compose_arch.png`, **100.0/100**, 0 crossings, 0 overlaps).
+  - Added 6 new unit & cross-platform integration tests covering Postgres/MySQL/SQLite DDL, Compose list/map `depends_on`, network grouping, image icons, `--emit-rulen`, fontless PNG rendering, and malformed SQL/YAML resilience.
+- **Strict Sub-1MB Zero-Dependency Release Verification (`v4.5.0`)**:
+  - `target/release-lite/rulen`: **`946.5 KB` (`969,232 bytes`, strictly `< 990 KB` and `< 1 MB`)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
+  - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`62` tests) pass with 0 warnings.

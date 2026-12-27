@@ -788,3 +788,87 @@ fn mermaid_pie_and_quadrant_all_renderers_fontless_png_and_malformed_inputs() {
         assert_pipeline_survives_adversarial_input(src, name);
     }
 }
+
+#[test]
+fn from_sql_and_from_compose_fontless_png_and_malformed_resilience() {
+    let sql = r#"
+        CREATE TABLE `users` (
+          `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+          `email` VARCHAR(255) UNIQUE NOT NULL
+        );
+        CREATE TABLE orders (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id BIGINT NOT NULL REFERENCES users(id),
+          total_cents INT NOT NULL
+        );
+    "#;
+    let compose = r#"
+services:
+  traefik:
+    image: traefik:v3.1
+    ports: ["443:443"]
+    networks: [edge]
+    depends_on: [backend]
+  backend:
+    image: node:22-alpine
+    networks: [app]
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+  mongo:
+    image: mongo:7
+    networks: [data]
+  rabbitmq:
+    image: rabbitmq:3-management
+    networks: [data]
+"#;
+
+    let d_sql = rulen_parse::parse_sql(sql).expect("parse sql");
+    let d_cmp = rulen_parse::parse_compose(compose).expect("parse compose");
+    assert_eq!(d_cmp.find_node("traefik").unwrap().icon.as_deref(), Some("router"));
+    assert_eq!(d_cmp.find_node("mongo").unwrap().icon.as_deref(), Some("db"));
+    assert_eq!(d_cmp.find_node("rabbitmq").unwrap().icon.as_deref(), Some("queue"));
+
+    for (name, diag) in [("from_sql", d_sql), ("from_compose", d_cmp)] {
+        let scene = layout(&diag, 0);
+        let eval = evaluate_scene(&scene);
+        assert_eq!(eval.node_overlaps, 0, "{name}: overlaps");
+        assert!(eval.score >= 95.0, "{name}: low score {}", eval.score);
+
+        let theme = Theme::by_name(diag.theme.as_deref().unwrap_or("linear-dark"));
+        assert_valid_svg(&render_svg(&scene, &theme), name);
+        assert_valid_png(&render_png(&scene, &theme, 1.0), name);
+        assert_valid_png(
+            &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::without_cjk()),
+            name,
+        );
+        assert_valid_png(
+            &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::empty()),
+            name,
+        );
+        assert!(render_ascii(&scene).is_ascii());
+    }
+
+    // Adversarial malformed SQL & Compose YAML must never panic
+    for bad_sql in [
+        "",
+        "CREATE TABLE broken (id INT, 'unterminated",
+        "CREATE TABLE x ((( ))) ; /* unclosed",
+        "ALTER TABLE missing ADD FOREIGN KEY (a) REFERENCES ghost(b);",
+    ] {
+        let d = rulen_parse::parse_sql(bad_sql).expect("resilient sql");
+        let s = layout(&d, 0);
+        assert_valid_svg(&render_svg(&s, &Theme::by_name("notion")), "bad_sql");
+    }
+    for bad_yml in [
+        "",
+        "services:\n  broken:\n    depends_on:\n      - self\n      - missing\n    ports: [\"unclosed\n",
+        "\t\t::: invalid yaml :::\nservices:\n  \"unclosed:\n",
+    ] {
+        let d = rulen_parse::parse_compose(bad_yml).expect("resilient compose");
+        let s = layout(&d, 0);
+        assert_valid_svg(&render_svg(&s, &Theme::linear_dark()), "bad_compose");
+    }
+}

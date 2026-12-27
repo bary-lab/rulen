@@ -41,7 +41,7 @@ resolve_tag() {
     esac
     return
   fi
-  effective_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")" \
+  effective_url="$(curl -fsSL --retry 3 --retry-delay 1 -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")" \
     || err "failed resolving latest release from GitHub"
   tag="${effective_url##*/}"
   case "$tag" in
@@ -84,9 +84,9 @@ main() {
   trap 'rm -rf "$tmpdir"' EXIT INT TERM
 
   printf 'Installing rulen %s (%s)...\n' "$tag" "$target"
-  curl -fsSL "${base_url}/${archive}" -o "${tmpdir}/${archive}" \
+  curl -fsSL --retry 3 --retry-delay 1 "${base_url}/${archive}" -o "${tmpdir}/${archive}" \
     || err "failed downloading ${base_url}/${archive}"
-  curl -fsSL "${base_url}/SHA256SUMS.txt" -o "${tmpdir}/SHA256SUMS.txt" \
+  curl -fsSL --retry 3 --retry-delay 1 "${base_url}/SHA256SUMS.txt" -o "${tmpdir}/SHA256SUMS.txt" \
     || err "failed downloading ${base_url}/SHA256SUMS.txt"
 
   expected="$(awk -v name="$archive" '$2 == name { print $1; exit }' "${tmpdir}/SHA256SUMS.txt")"

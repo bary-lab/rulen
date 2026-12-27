@@ -603,6 +603,7 @@ fn installer_scripts_exist_and_pass_syntax_smoke_check() {
 
     assert!(sh_src.starts_with("#!/bin/sh"));
     assert!(sh_src.contains("bary-lab/rulen") && sh_src.contains("SHA256SUMS.txt"));
+    assert!(sh_src.contains("--retry 3 --retry-delay 1"));
     assert!(ps1_src.contains("bary-lab/rulen") && ps1_src.contains("SHA256SUMS.txt"));
     assert!(ps1_src.contains("Get-FileHash"));
 
@@ -619,4 +620,115 @@ fn installer_scripts_exist_and_pass_syntax_smoke_check() {
             String::from_utf8_lossy(&out.stderr)
         );
     }
+}
+
+#[test]
+fn cli_from_sql_and_from_compose_svg_png_html_and_emit_rulen() {
+    let root = repo_root();
+    let sql_file = root.join("examples").join("19_saas_billing_schema.sql");
+    let compose_file = root.join("examples").join("20_microservices_compose.yml");
+
+    let base = std::env::temp_dir().join(format!("rulen_devops_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).expect("create temp dir");
+
+    let sql_png = base.join("schema.png");
+    let sql_rulen = base.join("schema.rulen");
+    let cmp_png = base.join("compose.png");
+    let cmp_svg = base.join("compose.svg");
+    let cmp_html = base.join("compose.html");
+    let cmp_rulen = base.join("compose.rulen");
+
+    // 1. from-sql -> PNG & .rulen + verify emitted DSL evaluates at >= 95/100 with 0 overlaps
+    let r1 = Command::new(bin_path())
+        .arg("from-sql")
+        .arg(&sql_file)
+        .args(["--scale", "1.0", "--title", "SaaS Schema", "-o"])
+        .arg(&sql_png)
+        .output()
+        .expect("run rulen from-sql png");
+    assert!(r1.status.success(), "from-sql png failed: {}", String::from_utf8_lossy(&r1.stderr));
+    let bytes = std::fs::read(&sql_png).expect("read sql png");
+    assert!(bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+
+    let r2 = Command::new(bin_path())
+        .arg("from-sql")
+        .arg(&sql_file)
+        .args(["--emit-rulen", "-o"])
+        .arg(&sql_rulen)
+        .output()
+        .expect("run rulen from-sql emit-rulen");
+    assert!(r2.status.success());
+    let dsl_sql = std::fs::read_to_string(&sql_rulen).expect("read sql rulen");
+    assert!(dsl_sql.contains("diagram: er") && dsl_sql.contains("organizations") && dsl_sql.contains("payments"));
+
+    let ev_sql = Command::new(bin_path())
+        .arg("eval")
+        .arg(&sql_rulen)
+        .args(["--autofix", "--json"])
+        .output()
+        .expect("eval emitted sql rulen");
+    assert!(ev_sql.status.success());
+    let j_sql = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&ev_sql.stdout)).expect("valid json");
+    let opt_sql = j_sql.get("optimized").expect("opt");
+    assert!(opt_sql.get("score").and_then(|v| v.as_f64()).unwrap_or(0.0) >= 95.0);
+    assert_eq!(opt_sql.get("node_overlaps").and_then(|v| v.as_f64()), Some(0.0));
+
+    // 2. from-compose -> SVG, PNG, HTML5 & .rulen + verify >= 95/100 & 0 overlaps
+    let c1 = Command::new(bin_path())
+        .arg("from-compose")
+        .arg(&compose_file)
+        .args(["--scale", "1.0", "-o"])
+        .arg(&cmp_png)
+        .output()
+        .expect("run rulen from-compose png");
+    assert!(c1.status.success(), "from-compose png failed: {}", String::from_utf8_lossy(&c1.stderr));
+    let cbytes = std::fs::read(&cmp_png).expect("read compose png");
+    assert!(cbytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+
+    let c2 = Command::new(bin_path())
+        .arg("from-compose")
+        .arg(&compose_file)
+        .arg("-o")
+        .arg(&cmp_svg)
+        .output()
+        .expect("run rulen from-compose svg");
+    assert!(c2.status.success());
+    let svg_txt = std::fs::read_to_string(&cmp_svg).expect("read compose svg");
+    assert!(svg_txt.starts_with("<svg") && svg_txt.contains("postgres") && svg_txt.contains(":443 :80"));
+
+    let c3 = Command::new(bin_path())
+        .arg("from-compose")
+        .arg(&compose_file)
+        .arg("-o")
+        .arg(&cmp_html)
+        .output()
+        .expect("run rulen from-compose html");
+    assert!(c3.status.success());
+    assert!(std::fs::read_to_string(&cmp_html).expect("html").starts_with("<!DOCTYPE html>"));
+
+    let c4 = Command::new(bin_path())
+        .arg("from-compose")
+        .arg(&compose_file)
+        .arg("-o")
+        .arg(&cmp_rulen)
+        .output()
+        .expect("run rulen from-compose rulen");
+    assert!(c4.status.success());
+    let dsl_cmp = std::fs::read_to_string(&cmp_rulen).expect("read compose rulen");
+    assert!(dsl_cmp.contains("group net_data") && dsl_cmp.contains("shape=cylinder"));
+
+    let ev_cmp = Command::new(bin_path())
+        .arg("eval")
+        .arg(&cmp_rulen)
+        .args(["--autofix", "--json"])
+        .output()
+        .expect("eval emitted compose rulen");
+    assert!(ev_cmp.status.success());
+    let j_cmp = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&ev_cmp.stdout)).expect("valid json");
+    let opt_cmp = j_cmp.get("optimized").expect("opt");
+    assert!(opt_cmp.get("score").and_then(|v| v.as_f64()).unwrap_or(0.0) >= 95.0);
+    assert_eq!(opt_cmp.get("node_overlaps").and_then(|v| v.as_f64()), Some(0.0));
+
+    let _ = std::fs::remove_dir_all(&base);
 }

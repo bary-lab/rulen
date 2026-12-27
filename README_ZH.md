@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**亚 1MB（`914 KB`）、零外部依赖、内置语义架构 Diff 与浏览器实时 Studio 的纯 Rust AI 原生架构图、图表与流程图引擎。**
+**亚 1MB（`946 KB`）、零外部依赖、内置 SQL/Compose 自动出图、语义 Diff 与浏览器 Studio 的纯 Rust AI 原生架构图引擎。**
 
 ```bash
 # 一键 SHA-256 校验安装（macOS arm64 / Linux x86_64）
@@ -18,7 +18,7 @@ irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
 
 ---
 
-`rulen` 自动识别并编译 **4 种主流图表方言**（原生 `.rulen` DSL、**GitHub 级全特性 Mermaid 8 大子方言** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart` 含 `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`、**Graphviz `.dot`** 以及 **AI 结构化 JSON Graph IR**），一键输出**现代设计系统级矢量 SVG**、**纯 Rust 抗锯齿高清 PNG**（无需 Chromium / Puppeteer / Cairo / Pango / JVM，冷启动比 Graphviz C/Cairo **快 2.19×**）、**零依赖交互式 HTML5 视图**、**可视化语义架构 Diff（`rulen diff`）**、**内置浏览器分屏 Live Studio（`rulen serve`）**、**Markdown 围栏批量提取器（`rulen extract`）**、**Excalidraw 白板手绘 `--sketch` 模式**以及**终端 Unicode/ASCII 字符图** —— 单二进制仅 **914 KB**，零第三方依赖，单图 SVG 渲染耗时 **0.48 ms**。
+`rulen` 自动识别并编译 **4 种主流图表方言**（原生 `.rulen` DSL、**GitHub 级全特性 Mermaid 8 大子方言** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart` 含 `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`、**Graphviz `.dot`** 以及 **AI 结构化 JSON Graph IR**），并支持**直接从真实 DevOps 文件自动生成架构图（`from-sql` SQL DDL → ER 图、`from-compose` Docker Compose YAML → 微服务拓扑图）**，一键输出**现代设计系统级矢量 SVG**、**纯 Rust 抗锯齿高清 PNG**（无需 Chromium / Puppeteer / Cairo / Pango / JVM，冷启动比 Graphviz C/Cairo **快 2.19×**）、**零依赖交互式 HTML5 视图**、**可视化语义架构 Diff（`rulen diff`）**、**内置浏览器分屏 Live Studio（`rulen serve`）**、**Markdown 围栏批量提取器（`rulen extract`）**、**Excalidraw 白板手绘 `--sketch` 模式**以及**终端 Unicode/ASCII 字符图** —— 单二进制仅 **946 KB**，零第三方依赖，单图 SVG 渲染耗时 **0.48 ms**。
 
 为**新时代 AI Agent** 深度重构：内置 `<1,000` tokens 极简 stdio MCP 服务，调用 `render_diagram(format="png")` 时**原生返回多模态 `image/png` Base64 图像块 + 布局量化评分**，让 Vision 大模型可直接"看见"自己画的架构图并自我纠偏；支持 LLM Structured Output 零语法错误 **JSON IR**、自动剥离 Markdown 代码围栏、附带代码上下文与修复建议的自愈诊断、~250 tokens `rulen guide` / MCP `prompts/get` 速查，并提供零依赖 **`rulen-wasm`** 浏览器/边缘运行库。
 
@@ -80,6 +80,8 @@ irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
   - **终端 Unicode / ASCII 字符图**（4-bit 位掩码平滑拐角与十字交叉）
   - **`rulen-wasm` 零依赖 WASM 包**：C-ABI 线性内存导出 + 45 行无依赖 ESM 封装（`crates/rulen-wasm/rulen.mjs`），开箱嵌入网页、Obsidian、VS Code 与 Edge Worker。
 - **内置浏览器实时 Studio & GitHub Markdown 文档批量提取**：
+  - `rulen from-sql <schema.sql> [-o er.png|svg|html|rulen]`：零依赖解析 PostgreSQL / MySQL / SQLite DDL（含 inline/表级/`ALTER TABLE` 外键与注释），一键生成行级 `PK → FK` 精准端口 ER 图（或 `--emit-rulen` 导出原生 DSL）。
+  - `rulen from-compose <docker-compose.yml> [-o arch.png|svg|html|rulen]`：零依赖解析 Docker Compose YAML（支持列表与映射形式 `depends_on:`、`networks:` 分组、`ports:` 端口徽章），自动将主流镜像（Postgres/Redis/Kafka/MinIO/Envoy/Prometheus/Grafana 等）映射为对应矢量图标与形状。
   - `rulen diff <old> <new> [-o diff.png|svg|html] [--json]`：跨方言语义架构 Diff（支持 `.rulen` / Mermaid / DOT / JSON），自动用翠绿 `+`（新增）、珊瑚红虚线 `-`（删除）、琥珀 `~`（变更）、弱化灰（未变）高亮架构演进差异，附带自动 Diff 图例与 `--json` 结构化差异报告。
   - `rulen serve [file] [--port 4172]`：纯标准库零依赖分屏浏览器 Studio IDE，支持 `.rulen`/Mermaid/DOT/JSON 自动识别编辑、`<2ms` 实时 SVG 预览、6 套主题与 `--sketch`/`--autofix` 实时切换、布局量化评分读数、本地文件保存自动热刷新，以及一键导出 SVG / HD PNG / HTML5。
   - `rulen extract <file.md> --out <dir> [--format svg|png] [--manifest json]`：自动扫描任意 Markdown 文档中的 `mermaid` / `dot` / `graphviz` / `rulen` 代码块并批量编译为编号命名图片 + 结构化 JSON Manifest，单块报错自动隔离不中断批处理。
@@ -108,11 +110,16 @@ irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
 ### 从源码构建亚 1MB 单二进制
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 仅 914 KB (936,000 B)!
+ls -lh target/release-lite/rulen   # 仅 946 KB (969,232 B)!
 ```
 
 ### 常用命令
 ```bash
+# 从生产 SQL DDL 或 Docker Compose 一键自动生成架构图与 ER 图（也可 --emit-rulen 导出 DSL）
+rulen from-sql examples/19_saas_billing_schema.sql --scale 2.0 -o billing_er.png
+rulen from-compose examples/20_microservices_compose.yml --scale 2.0 -o compose_arch.png
+rulen from-compose docker-compose.yml --emit-rulen -o stack.rulen
+
 # 语义架构图 Diff 可视化 + 结构化 JSON 报告（支持跨方言比对！）
 rulen diff examples/16_arch_v1.rulen examples/16_arch_v2.rulen --json -o arch_diff.png
 

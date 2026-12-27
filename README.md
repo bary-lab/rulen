@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**A sub-1MB (`914 KB`), zero-dependency, pure-Rust AI-native architecture, diff, chart & flowchart engine with built-in Browser Live Studio.**
+**A sub-1MB (`946 KB`), zero-dependency, pure-Rust AI-native architecture, DevOps (`from-sql`/`from-compose`), diff & flowchart engine with built-in Browser Live Studio.**
 
 ```bash
 # One-command SHA-256 verified install (macOS arm64 / Linux x86_64)
@@ -18,7 +18,7 @@ irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
 
 ---
 
-`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **GitHub-grade Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart` with full `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers**, **visual semantic architecture diffs (`rulen diff`)**, a **built-in split-pane Browser Live Studio (`rulen serve`)**, **Markdown fenced diagram batch extractor (`rulen extract`)**, **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **914 KB** binary with **zero external dependencies**.
+`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **GitHub-grade Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt`/`mindmap`/`pie`/`quadrantChart` with full `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) plus **real-world DevOps sources (`from-sql` PostgreSQL/MySQL/SQLite DDL & `from-compose` Docker Compose YAML)** into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers**, **visual semantic architecture diffs (`rulen diff`)**, a **built-in split-pane Browser Live Studio (`rulen serve`)**, **Markdown fenced diagram batch extractor (`rulen extract`)**, **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **946 KB** binary with **zero external dependencies**.
 
 Built from the ground up for **modern AI coding agents**: its slim `<1,000`-token MCP stdio server returns **native multimodal `image/png` Base64 blocks** alongside quantitative layout scores so Vision agents can visually inspect and self-critique their own diagrams, accepts zero-syntax-error **Structured JSON IR**, auto-strips Markdown code fences, emits contextual self-healing parse hints, and ships a zero-dependency **`rulen-wasm`** crate for browser/edge embedding.
 
@@ -83,6 +83,8 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
   - **`rulen-wasm`**: Zero-dependency `cdylib` C-ABI linear-memory WASM crate + 45-line ESM wrapper (`crates/rulen-wasm/rulen.mjs`) for browser, Obsidian, VS Code, and Edge Workers.
 - **6 Curated Studio Themes**: `linear-dark`, `stripe-light`, `blueprint`, `notion`, `nord`, `vercel-mono`
 - **Interactive Browser Live Studio & GitHub Markdown CI Automation**:
+  - `rulen from-sql <schema.sql> [-o er.png|svg|html|rulen]`: Zero-dep PostgreSQL / MySQL / SQLite DDL parser auto-generating column-level `PK → FK` ER diagrams (`100.0/100` score on multi-tenant SaaS schemas) or canonical `.rulen` DSL (`--emit-rulen`).
+  - `rulen from-compose <docker-compose.yml> [-o arch.png|svg|html|rulen]`: Zero-dep Docker Compose parser grouping services by `networks:`, auto-mapping images (`postgres`, `redis`, `kafka`, `minio`, `envoy`, `nginx`, `prometheus`, `grafana`, `rust`, `node`, `python`, …) to built-in vector icons & shapes, adding exposed port badges, and wiring `depends_on:` health links.
   - `rulen diff <old> <new> [-o diff.png|svg|html] [--json]`: Semantic architecture diff across any two diagrams (even cross-dialect `.rulen` vs Mermaid/DOT/JSON), highlighting `+` added (emerald), `-` removed (coral dashed), `~` modified (amber), muted unchanged topology, automatic Diff Legend, and structured `--json` diff report.
   - `rulen serve [file] [--port 4172]`: Pure-`std` zero-dep split-pane browser IDE with live auto-dialect editing, sub-2ms SVG preview, live 6-theme switcher, `--sketch`/`--autofix`/`--legend` toggles, live quantitative layout score pill, auto file-change hot reload, and 1-click SVG / HD PNG / HTML5 download.
   - `rulen extract <file.md> --out <dir> [--format svg|png] [--manifest json]`: Scans Markdown fenced `mermaid`, `dot`/`graphviz`, and `rulen` blocks into numbered/slugged assets with structured JSON manifest and resilient per-block error reporting.
@@ -108,14 +110,19 @@ curl -fsSL https://raw.githubusercontent.com/bary-lab/rulen/main/install.sh | sh
 irm https://raw.githubusercontent.com/bary-lab/rulen/main/install.ps1 | iex
 ```
 
-### Build from Source (`release-lite` < 950 KB)
+### Build from Source (`release-lite` < 1 MB)
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 914 KB (936,000 B)!
+ls -lh target/release-lite/rulen   # 946 KB (969,232 B)!
 ```
 
 ### CLI Usage
 ```bash
+# Auto-generate studio ER diagrams from SQL DDL (PostgreSQL / MySQL / SQLite) or Docker Compose YAML
+rulen from-sql examples/19_saas_billing_schema.sql --scale 2.0 -o billing_er.png
+rulen from-compose examples/20_microservices_compose.yml --scale 2.0 -o compose_arch.png
+rulen from-compose docker-compose.yml --emit-rulen -o stack.rulen
+
 # Semantic visual architecture diff + structured JSON report (even across dialects!)
 rulen diff examples/16_arch_v1.rulen examples/16_arch_v2.rulen --json -o arch_diff.png
 
@@ -183,5 +190,5 @@ rulen icons
 | `rulen-layout` | Sugiyama, Brandes-Köpf, nested containers, ER column ports, crossing-aware corridor router, Sequence/Grid, `eval --autofix` | `0` |
 | `rulen-render` | Vector SVG, pure-Rust SDF/TrueType+Kern/DEFLATE HD PNG, auto-legend, `--sketch`, standalone HTML5 & Unicode/ASCII | `0` |
 | `rulen-mcp` | Zero-dep JSON, Base64 multimodal `image/png` encoder, `prompts/get` syntax guide & `<1,000`-token MCP stdio server | `0` |
-| `rulen-cli` | Fast single-binary CLI (`render`, `diff`, `serve`, `extract`, `watch`, `eval`, `convert`, `bench`, `guide`, `mcp`, `themes`, `icons`) | `0` |
+| `rulen-cli` | Fast single-binary CLI (`render`, `from-sql`, `from-compose`, `diff`, `serve`, `extract`, `watch`, `eval`, `convert`, `bench`, `guide`, `mcp`, `themes`, `icons`) | `0` |
 | `rulen-wasm` | Zero-dep `cdylib` C-ABI linear-memory WASM bindings + ESM wrapper (`rulen.mjs`) for browser/edge embedding | `0` |

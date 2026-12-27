@@ -1,0 +1,98 @@
+# Production Microservices Stack — Docker Compose Spec
+services:
+  envoy:
+    image: envoyproxy/envoy:v1.31
+    ports:
+      - "443:8443"
+      - "80:8080"
+    networks:
+      - edge
+    depends_on:
+      - api_gateway
+
+  api_gateway:
+    build:
+      context: ./services/gateway
+    ports:
+      - "8080:8080"
+    networks:
+      - app
+    depends_on:
+      orders_api:
+        condition: service_healthy
+      billing_worker:
+        condition: service_healthy
+
+  orders_api:
+    build: ./services/orders
+    networks:
+      - app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  billing_worker:
+    image: rust:1.85-slim
+    networks:
+      - app
+    depends_on:
+      kafka:
+        condition: service_started
+      minio:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    networks:
+      - data
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - data
+
+  kafka:
+    image: bitnami/kafka:3.8
+    networks:
+      - data
+
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+    networks:
+      - data
+    volumes:
+      - invoices_s3:/data
+
+  grafana:
+    image: grafana/grafana:11.2
+    ports:
+      - "3000:3000"
+    networks:
+      - observability
+    depends_on:
+      - prometheus
+
+  prometheus:
+    image: prom/prometheus:v2.54
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+    depends_on:
+      - api_gateway
+
+networks:
+  edge:
+  app:
+  data:
+  observability:
+
+volumes:
+  pgdata:
+  invoices_s3:

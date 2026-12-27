@@ -10,7 +10,7 @@ use std::time::Instant;
 use rulen_layout::{diff_diagrams, evaluate_scene, layout, layout_autofix, DiffSummary, EdgeDiffEntry};
 use rulen_mcp::json::escape_json_str;
 use rulen_mcp::{eval_to_json, SYNTAX_GUIDE};
-use rulen_parse::{parse, to_rulen_dsl};
+use rulen_parse::{parse, parse_compose, parse_sql, to_rulen_dsl};
 use rulen_render::{render_ascii, render_html, render_png, render_svg, render_unicode};
 use rulen_theme::{icons::all_icon_names, Theme};
 
@@ -27,6 +27,8 @@ fn main() {
         "serve" | "studio" => serve::cmd_serve(&args[1..]),
         "extract" => extract::cmd_extract(&args[1..]),
         "diff" => cmd_diff(&args[1..]),
+        "from-sql" => cmd_import_source(&args[1..], true),
+        "from-compose" => cmd_import_source(&args[1..], false),
         "eval" => cmd_eval(&args[1..]),
         "convert" | "fmt" => cmd_convert(&args[1..]),
         "bench" => cmd_bench(&args[1..]),
@@ -85,9 +87,11 @@ USAGE:
                          [--theme <name>] [--scale <f>] [--sketch] [--autofix] [--seeds <n>] [--seed <n>]
   rulen watch   <input> -o <output> [--theme <name>] [--scale <f>] [--sketch] [--autofix]
   rulen serve   [file] [--port 4172] [--host 127.0.0.1] [--theme <name>] [--sketch] [--autofix]
-  rulen extract <file.md> --out <dir> [--format svg|png|html] [--theme <name>] [--manifest json|<path>]
-  rulen diff    <old> <new> [-o <out.svg|png|html>] [--theme <name>] [--scale <f>] [--sketch] [--json]
-  rulen eval    <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
+  rulen extract      <file.md> --out <dir> [--format svg|png|html] [--theme <name>] [--manifest json|<path>]
+  rulen diff         <old> <new> [-o <out.svg|png|html>] [--theme <name>] [--scale <f>] [--sketch] [--json]
+  rulen from-sql     <schema.sql|-> [-o <out.svg|png|html|rulen>] [--emit-rulen] [--theme <name>] [--title <t>]
+  rulen from-compose <compose.yml|-> [-o <out.svg|png|html|rulen>] [--emit-rulen] [--theme <name>] [--title <t>]
+  rulen eval         <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
   rulen convert <input|-> [-o <output>]
   rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
   rulen mcp              Start slim AI-native MCP stdio server (< 1,000 schema tokens, multimodal PNG)
@@ -127,6 +131,9 @@ fn infer_format(explicit: Option<&str>, out_path: Option<&str>) -> String {
         }
         if low.ends_with(".asc") || low.ends_with(".ascii") {
             return "ascii".to_string();
+        }
+        if low.ends_with(".rulen") || low.ends_with(".rl") {
+            return "rulen".to_string();
         }
     }
     "svg".to_string()
@@ -823,6 +830,146 @@ fn cmd_diff(args: &[String]) -> i32 {
             "{}",
             diff_summary_to_json(&old_p, &new_p, output.as_deref(), &summary, &eval)
         );
+    }
+    0
+}
+
+fn cmd_import_source(args: &[String], is_sql: bool) -> i32 {
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut format: Option<String> = None;
+    let mut theme_override: Option<String> = None;
+    let mut title_override: Option<String> = None;
+    let mut scale: f64 = 2.0;
+    let mut autofix = true;
+    let mut sketch = false;
+    let mut legend = false;
+    let mut emit_rulen = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" | "--output" => {
+                i += 1;
+                output = args.get(i).cloned();
+            }
+            "-f" | "--format" => {
+                i += 1;
+                format = args.get(i).cloned();
+            }
+            "-t" | "--theme" => {
+                i += 1;
+                theme_override = args.get(i).cloned();
+            }
+            "--title" => {
+                i += 1;
+                title_override = args.get(i).cloned();
+            }
+            "--scale" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    scale = v;
+                }
+            }
+            "--emit-rulen" => emit_rulen = true,
+            "--autofix" => autofix = true,
+            "--no-autofix" => autofix = false,
+            "--sketch" => sketch = true,
+            "--legend" => legend = true,
+            val if input.is_none() => input = Some(val.to_string()),
+            other => {
+                eprintln!("unrecognized option: {other}");
+                return 2;
+            }
+        }
+        i += 1;
+    }
+
+    let sub = if is_sql { "from-sql" } else { "from-compose" };
+    let Some(inp) = input else {
+        eprintln!(
+            "usage: rulen {sub} <input|-> [-o <out.svg|png|html|rulen>] [--emit-rulen] [--theme <name>] [--title <text>]"
+        );
+        return 2;
+    };
+
+    let src = match read_source(&inp) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+
+    let mut diag = match if is_sql {
+        parse_sql(&src)
+    } else {
+        parse_compose(&src)
+    } {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{sub} parse error: {e}");
+            return 1;
+        }
+    };
+
+    if let Some(ref t) = title_override {
+        diag.title = Some(t.clone());
+    }
+    if let Some(ref th) = theme_override {
+        diag.theme = Some(th.clone());
+    }
+    if sketch {
+        diag.sketch = true;
+    }
+    if legend {
+        diag.legend = true;
+    }
+
+    let fmt = if emit_rulen {
+        "rulen".to_string()
+    } else {
+        infer_format(format.as_deref(), output.as_deref())
+    };
+
+    if fmt == "rulen" {
+        let dsl = to_rulen_dsl(&diag);
+        if let Err(e) = emit_text(output.as_deref(), &dsl) {
+            eprintln!("{e}");
+            return 1;
+        }
+        return 0;
+    }
+
+    let scene = if autofix {
+        layout_autofix(&diag, 12).0
+    } else {
+        layout(&diag, 0)
+    };
+    let theme_name = theme_override
+        .as_deref()
+        .or(diag.theme.as_deref())
+        .unwrap_or("linear-dark");
+    let theme = Theme::by_name(theme_name);
+
+    let res = match fmt.as_str() {
+        "png" => {
+            let bytes = render_png(&scene, &theme, scale);
+            match output.as_deref() {
+                None | Some("-") => std::io::stdout()
+                    .write_all(&bytes)
+                    .map_err(|e| format!("failed writing PNG to stdout: {e}")),
+                Some(p) => write_output_bytes(p, &bytes),
+            }
+        }
+        "html" => emit_text(output.as_deref(), &render_html(&scene, &theme)),
+        "unicode" => emit_text(output.as_deref(), &render_unicode(&scene)),
+        "ascii" => emit_text(output.as_deref(), &render_ascii(&scene)),
+        _ => emit_text(output.as_deref(), &render_svg(&scene, &theme)),
+    };
+    if let Err(e) = res {
+        eprintln!("{e}");
+        return 1;
     }
     0
 }
