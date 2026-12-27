@@ -666,6 +666,19 @@ fn write_node(s: &mut String, n: &LayoutNode, theme: &Theme, sketch: bool) {
                 stroke.to_hex()
             );
         }
+        NodeShape::Bang => {
+            let pts = bang_polygon(r);
+            let mut d = String::new();
+            for (i, p) in pts.iter().enumerate() {
+                let _ = write!(d, "{}{:.1},{:.1} ", if i == 0 { "M " } else { "L " }, p.x, p.y);
+            }
+            d.push('Z');
+            let _ = writeln!(
+                s,
+                r#"    <path d="{d}" fill="{fill_attr}" stroke="{}" stroke-width="{sw:.2}" stroke-linejoin="round"{dash_attr} filter="url(#card-shadow)"/>"#,
+                stroke.to_hex()
+            );
+        }
         NodeShape::Pill => {
             let rad = r.h * 0.5;
             let _ = writeln!(
@@ -1107,7 +1120,41 @@ fn write_edge_path(s: &mut String, e: &LayoutEdge, theme: &Theme, sketch: bool) 
         _ => "",
     };
 
-    if sketch {
+    if e.is_bezier && e.points.len() == 4 {
+        let (p0, c1, c2, p3) = (e.points[0], e.points[1], e.points[2], e.points[3]);
+        if sketch {
+            let sampled = sample_cubic_bezier(p0, c1, c2, p3, 20);
+            let sk = crate::sketch::sketch_polyline(&sampled, 1.05, (e.id as u64) * 41 + 7);
+            let d = crate::sketch::polyline_to_svg_d(&sk);
+            let _ = writeln!(
+                s,
+                r#"    <path d="{d}" stroke="{}" stroke-width="{:.2}" stroke-linecap="round" stroke-linejoin="round"{dash}/>"#,
+                color.to_hex(),
+                sw + 0.15
+            );
+        } else {
+            let _ = writeln!(
+                s,
+                r#"    <path d="M {:.1} {:.1} C {:.1} {:.1}, {:.1} {:.1}, {:.1} {:.1}" stroke="{}" stroke-width="{sw:.2}" stroke-linecap="round"{dash}/>"#,
+                p0.x,
+                p0.y,
+                c1.x,
+                c1.y,
+                c2.x,
+                c2.y,
+                p3.x,
+                p3.y,
+                color.to_hex()
+            );
+        }
+        let _ = writeln!(
+            s,
+            r#"    <circle cx="{:.1}" cy="{:.1}" r="2.7" fill="{}"/>"#,
+            p3.x,
+            p3.y,
+            color.to_hex()
+        );
+    } else if sketch {
         let sk = crate::sketch::sketch_polyline(&e.points, 1.15, (e.id as u64) * 41 + 7);
         let d = crate::sketch::polyline_to_svg_d(&sk);
         let _ = writeln!(
@@ -2220,12 +2267,12 @@ pub(crate) fn find_edge_crossing_halos(
         .collect();
     for i in 1..edges.len() {
         let ei = &edges[i];
-        if ei.points.len() < 2 {
+        if ei.points.len() < 2 || ei.is_bezier {
             continue;
         }
         let (ix0, iy0, ix1, iy1) = bboxes[i];
         for (j, ej) in edges.iter().enumerate().take(i) {
-            if ej.points.len() < 2 {
+            if ej.points.len() < 2 || ej.is_bezier {
                 continue;
             }
             let (jx0, jy0, jx1, jy1) = bboxes[j];
@@ -2300,4 +2347,53 @@ pub(crate) fn halo_bg_at(pt: Point, scene: &LayoutScene, theme: &Theme) -> Color
         }
     }
     color
+}
+
+/// 14-point studio starburst polygon for Mermaid mindmap `))Bang((` nodes.
+pub(crate) fn bang_polygon(r: Rect) -> Vec<Point> {
+    let spikes = 14usize;
+    let total = spikes * 2;
+    let cx = r.cx();
+    let cy = r.cy();
+    let rx_out = r.w * 0.5;
+    let ry_out = r.h * 0.5;
+    let rx_in = rx_out * 0.85;
+    let ry_in = ry_out * 0.80;
+    let mut pts = Vec::with_capacity(total);
+    for i in 0..total {
+        let angle = (i as f64) * std::f64::consts::TAU / (total as f64);
+        let (rx, ry) = if i % 2 == 0 {
+            (rx_out, ry_out)
+        } else {
+            (rx_in, ry_in)
+        };
+        pts.push(Point::new(cx + rx * angle.cos(), cy + ry * angle.sin()));
+    }
+    pts
+}
+
+/// Sample a cubic Bezier curve `p0 -> c1 -> c2 -> p3` into `steps + 1` points.
+pub(crate) fn sample_cubic_bezier(
+    p0: Point,
+    c1: Point,
+    c2: Point,
+    p3: Point,
+    steps: usize,
+) -> Vec<Point> {
+    let steps = steps.max(4);
+    let mut pts = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let t = i as f64 / steps as f64;
+        let u = 1.0 - t;
+        let x = u * u * u * p0.x
+            + 3.0 * u * u * t * c1.x
+            + 3.0 * u * t * t * c2.x
+            + t * t * t * p3.x;
+        let y = u * u * u * p0.y
+            + 3.0 * u * u * t * c1.y
+            + 3.0 * u * t * t * c2.y
+            + t * t * t * p3.y;
+        pts.push(Point::new(x, y));
+    }
+    pts
 }

@@ -1,8 +1,10 @@
 //! End-to-end live binary tests for `rulen` CLI and slim MCP stdio server.
 
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 fn bin_path() -> &'static str {
     env!("CARGO_BIN_EXE_rulen")
@@ -36,6 +38,7 @@ fn all_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
         "examples/12_mermaid_github_styled.mmd",
         "examples/13_product_roadmap_gantt.mmd",
         "examples/14_architecture_timeline.mmd",
+        "examples/15_ai_platform_mindmap.mmd",
     ];
 
     for rel in files {
@@ -226,6 +229,290 @@ fn cli_handles_crlf_input_nested_temp_output_and_version_flag() {
     let png_bytes = std::fs::read(&out_png).expect("read png output");
     assert!(png_bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
     assert!(png_bytes.ends_with(b"IEND\xAE\x42\x60\x82"));
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn cli_extract_markdown_multi_dialect_resilient_batch_and_manifest() {
+    let base = std::env::temp_dir().join(format!("rulen_extract_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).expect("create temp dir");
+
+    let md_path = base.join("architecture_spec.md");
+    let svg_dir = base.join("out_svg");
+    let png_dir = base.join("out_png");
+
+    let md = r#"# Platform Spec
+
+## Capability Mindmap
+```mermaid
+mindmap
+  root((Core AI))
+    (Serving)
+      [vLLM]
+    (Safety)
+      ))Guardrails((
+```
+
+## Non-Diagram Code (must be ignored)
+```rust
+fn main() { println!("ignore me"); }
+```
+
+## Legacy Service Graph
+```dot
+digraph G {
+  rankdir=LR;
+  gateway -> billing -> postgres;
+}
+```
+
+## Native Service Topology
+```rulen
+diagram: arch
+direction: LR
+title: "Native Rulen Block"
+a: "Client" [shape=pill, tone=info]
+b: "Server" [icon=server, tone=primary]
+a -> b: "HTTPS"
+```
+
+## Intentionally Broken Block (must NOT abort batch)
+```rulen
+group broken "Unclosed Group" {
+  orphan: "Oops"
+```
+"#;
+    std::fs::write(&md_path, md).expect("write markdown");
+
+    // 1. Extract as SVG with JSON manifest on stdout
+    let out_svg = Command::new(bin_path())
+        .arg("extract")
+        .arg(&md_path)
+        .args(["--out"])
+        .arg(&svg_dir)
+        .args(["--format", "svg", "--theme", "linear-dark", "--manifest", "json"])
+        .output()
+        .expect("run rulen extract svg");
+    assert!(
+        out_svg.status.success(),
+        "rulen extract svg failed: {}",
+        String::from_utf8_lossy(&out_svg.stderr)
+    );
+    let manifest_str = String::from_utf8_lossy(&out_svg.stdout);
+    let manifest = rulen_mcp::json::parse_json(&manifest_str)
+        .unwrap_or_else(|e| panic!("invalid manifest JSON ({e}): {manifest_str}"));
+    assert_eq!(manifest.get("total").and_then(|v| v.as_f64()), Some(4.0));
+    assert_eq!(manifest.get("succeeded").and_then(|v| v.as_f64()), Some(3.0));
+    assert_eq!(manifest.get("failed").and_then(|v| v.as_f64()), Some(1.0));
+    assert!(svg_dir.join("manifest.json").exists());
+
+    // Verify all 3 successful SVG files exist & are valid SVGs
+    let diagrams = match manifest.get("diagrams") {
+        Some(rulen_mcp::json::Json::Arr(arr)) => arr,
+        other => panic!("expected diagrams array, got {other:?}"),
+    };
+    assert_eq!(diagrams.len(), 4);
+    assert_eq!(diagrams[0].get("dialect").and_then(|v| v.as_str()), Some("mermaid"));
+    assert_eq!(diagrams[0].get("kind").and_then(|v| v.as_str()), Some("mindmap"));
+    assert_eq!(diagrams[1].get("dialect").and_then(|v| v.as_str()), Some("dot"));
+    assert_eq!(diagrams[2].get("dialect").and_then(|v| v.as_str()), Some("rulen"));
+    assert_eq!(diagrams[3].get("status").and_then(|v| v.as_str()), Some("error"));
+    assert!(diagrams[3].get("error").and_then(|v| v.as_str()).is_some());
+    for entry in &diagrams[..3] {
+        assert_eq!(entry.get("status").and_then(|v| v.as_str()), Some("ok"));
+        let p = entry.get("output").and_then(|v| v.as_str()).expect("output path");
+        let svg_text = std::fs::read_to_string(p).expect("read extracted svg");
+        assert!(svg_text.starts_with("<svg") && svg_text.contains("</svg>"));
+    }
+
+    // 2. Extract as PNG with JSON manifest
+    let out_png = Command::new(bin_path())
+        .arg("extract")
+        .arg(&md_path)
+        .args(["--out"])
+        .arg(&png_dir)
+        .args(["--format", "png", "--scale", "1.0", "--manifest", "json"])
+        .output()
+        .expect("run rulen extract png");
+    assert!(out_png.status.success());
+    let png_manifest = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&out_png.stdout))
+        .expect("valid png manifest");
+    assert_eq!(png_manifest.get("succeeded").and_then(|v| v.as_f64()), Some(3.0));
+    if let Some(rulen_mcp::json::Json::Arr(arr)) = png_manifest.get("diagrams") {
+        for entry in &arr[..3] {
+            let p = entry.get("output").and_then(|v| v.as_str()).expect("png output");
+            let bytes = std::fs::read(p).expect("read extracted png");
+            assert!(bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+struct ChildGuard(Child);
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn http_request(port: u16, method: &str, path: &str, body: Option<&str>) -> (u16, Vec<u8>) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect to rulen serve");
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+    let payload = body.unwrap_or("");
+    let req = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+        payload.len()
+    );
+    stream.write_all(req.as_bytes()).expect("write request");
+    stream.flush().expect("flush request");
+
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).expect("read response");
+    let split = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("HTTP header separator");
+    let hdr = String::from_utf8_lossy(&raw[..split]);
+    let status: u16 = hdr
+        .lines()
+        .next()
+        .and_then(|l| l.split_whitespace().nth(1))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    (status, raw[split + 4..].to_vec())
+}
+
+#[test]
+fn cli_serve_port_zero_live_studio_http_api_and_hot_reload() {
+    let base = std::env::temp_dir().join(format!("rulen_serve_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).expect("create temp dir");
+    let file_path = base.join("live_demo.rulen");
+    std::fs::write(
+        &file_path,
+        "a: \"Client\"\nb: \"Server\"\na -> b: \"TLS\"\n",
+    )
+    .expect("write initial diagram");
+
+    let mut child = Command::new(bin_path())
+        .arg("serve")
+        .arg(&file_path)
+        .args(["--port", "0"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn rulen serve --port 0");
+
+    let stdout = child.stdout.take().expect("capture stdout");
+    let _guard = ChildGuard(child);
+
+    let mut reader = BufReader::new(stdout);
+    let mut first_line = String::new();
+    reader
+        .read_line(&mut first_line)
+        .expect("read listening URL line");
+    let port: u16 = first_line
+        .trim()
+        .rsplit(':')
+        .next()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or_else(|| panic!("failed parsing port from: {first_line:?}"));
+    assert!(port > 0, "expected ephemeral port > 0");
+
+    // 1. GET / serves split-pane Studio HTML5 page
+    let (st, html_bytes) = http_request(port, "GET", "/", None);
+    assert_eq!(st, 200);
+    let html = String::from_utf8_lossy(&html_bytes);
+    assert!(html.contains("<!DOCTYPE html>") && html.contains("Live Studio"));
+    assert!(html.contains("linear-dark") && html.contains("HD PNG"));
+
+    // 2. GET /api/health
+    let (st, health_bytes) = http_request(port, "GET", "/api/health", None);
+    assert_eq!(st, 200);
+    let health = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&health_bytes))
+        .expect("valid health json");
+    assert_eq!(health.get("status").and_then(|v| v.as_str()), Some("ok"));
+    assert_eq!(health.get("has_file").and_then(|v| v.as_bool()), Some(true));
+
+    // 3. GET /api/file loads watched file source
+    let (st, file_bytes) = http_request(port, "GET", "/api/file", None);
+    assert_eq!(st, 200);
+    let fj = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&file_bytes))
+        .expect("valid file json");
+    assert_eq!(fj.get("changed").and_then(|v| v.as_bool()), Some(true));
+    assert!(fj
+        .get("source")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .contains("Client"));
+    let old_mtime = fj.get("mtime").and_then(|v| v.as_f64()).unwrap_or(0.0) as u64;
+
+    // 4. POST /api/render with Mermaid mindmap + sketch toggle
+    let render_req = r#"{"source":"mindmap\n  root((Studio))\n    (Fast)\n    (Clean)\n","theme":"nord","sketch":true,"autofix":true}"#;
+    let (st, r_bytes) = http_request(port, "POST", "/api/render", Some(render_req));
+    assert_eq!(st, 200);
+    let rj = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&r_bytes))
+        .expect("valid render json");
+    assert_eq!(rj.get("ok").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(rj.get("dialect").and_then(|v| v.as_str()), Some("mermaid"));
+    assert_eq!(rj.get("kind").and_then(|v| v.as_str()), Some("mindmap"));
+    assert!(rj
+        .get("svg")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .starts_with("<svg"));
+    assert!(
+        rj.get("eval")
+            .and_then(|e| e.get("score"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0)
+            >= 95.0
+    );
+
+    // 5. POST /api/render with syntax error returns ok:false cleanly
+    let bad_req = r#"{"source":"group unclosed \"Bad\" {\n  x: \"A\"\n"}"#;
+    let (st, bad_bytes) = http_request(port, "POST", "/api/render", Some(bad_req));
+    assert_eq!(st, 200);
+    let bj = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&bad_bytes))
+        .expect("valid error json");
+    assert_eq!(bj.get("ok").and_then(|v| v.as_bool()), Some(false));
+    assert!(bj.get("error").and_then(|v| v.as_str()).is_some());
+
+    // 6. POST /api/export PNG and HTML5
+    let png_req = r#"{"source":"a: \"API\"\nb: \"DB\"\na -> b\n","format":"png","scale":1.0}"#;
+    let (st, png_bytes) = http_request(port, "POST", "/api/export", Some(png_req));
+    assert_eq!(st, 200);
+    assert!(png_bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+
+    let html_req = r#"{"source":"a: \"API\"\nb: \"DB\"\na -> b\n","format":"html"}"#;
+    let (st, exp_html) = http_request(port, "POST", "/api/export", Some(html_req));
+    assert_eq!(st, 200);
+    assert!(String::from_utf8_lossy(&exp_html).starts_with("<!DOCTYPE html>"));
+
+    // 7. File-change hot reload check (sleep >1s for coarse 1s filesystem mtime compatibility)
+    std::thread::sleep(Duration::from_millis(1100));
+    std::fs::write(
+        &file_path,
+        "a: \"Client Updated\"\nb: \"Edge\"\na -> b: \"HTTP/3\"\n",
+    )
+    .expect("update watched file");
+    let (st, reload_bytes) =
+        http_request(port, "GET", &format!("/api/file?mtime={old_mtime}"), None);
+    assert_eq!(st, 200);
+    let rlj = rulen_mcp::json::parse_json(&String::from_utf8_lossy(&reload_bytes))
+        .expect("valid reload json");
+    assert_eq!(rlj.get("changed").and_then(|v| v.as_bool()), Some(true));
+    assert!(rlj
+        .get("source")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .contains("Client Updated"));
 
     let _ = std::fs::remove_dir_all(&base);
 }

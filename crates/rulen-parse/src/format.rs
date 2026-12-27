@@ -358,6 +358,7 @@ fn shape_str(s: NodeShape) -> &'static str {
         NodeShape::Cylinder => "cylinder",
         NodeShape::Hexagon => "hexagon",
         NodeShape::Cloud => "cloud",
+        NodeShape::Bang => "bang",
         NodeShape::Queue => "queue",
         NodeShape::Circle => "circle",
         NodeShape::DoubleCircle => "doublecircle",

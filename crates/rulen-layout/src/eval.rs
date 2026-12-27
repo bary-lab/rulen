@@ -1,6 +1,6 @@
 //! Quantitative layout quality evaluator (`eval`) and multi-seed `--autofix` optimizer.
 
-use rulen_ast::{Diagram, LayoutEval, LayoutScene, Point, Rect};
+use rulen_ast::{Diagram, LayoutEdge, LayoutEval, LayoutScene, Point, Rect};
 
 use crate::layout;
 
@@ -17,15 +17,15 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
     }
 
     // 2. Edge-edge geometric segment crossings (excluding shared endpoints)
-    let edge_bboxes: Vec<(f64, f64, f64, f64)> = scene
-        .edges
+    let edge_polylines: Vec<Vec<Point>> = scene.edges.iter().map(edge_eval_points).collect();
+    let edge_bboxes: Vec<(f64, f64, f64, f64)> = edge_polylines
         .iter()
-        .map(|e| {
+        .map(|pts| {
             let mut min_x = f64::INFINITY;
             let mut min_y = f64::INFINITY;
             let mut max_x = f64::NEG_INFINITY;
             let mut max_y = f64::NEG_INFINITY;
-            for p in &e.points {
+            for p in pts {
                 min_x = min_x.min(p.x);
                 min_y = min_y.min(p.y);
                 max_x = max_x.max(p.x);
@@ -37,19 +37,19 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
     let mut edge_crossings = 0usize;
     for i in 0..scene.edges.len() {
         let (ix0, iy0, ix1, iy1) = edge_bboxes[i];
-        let ei = &scene.edges[i];
+        let pi = &edge_polylines[i];
         for j in (i + 1)..scene.edges.len() {
             let (jx0, jy0, jx1, jy1) = edge_bboxes[j];
             if ix1 < jx0 - 0.1 || jx1 < ix0 - 0.1 || iy1 < jy0 - 0.1 || jy1 < iy0 - 0.1 {
                 continue;
             }
-            let ej = &scene.edges[j];
-            for si in 0..ei.points.len().saturating_sub(1) {
-                let a = ei.points[si];
-                let b = ei.points[si + 1];
-                for sj in 0..ej.points.len().saturating_sub(1) {
-                    let c = ej.points[sj];
-                    let d = ej.points[sj + 1];
+            let pj = &edge_polylines[j];
+            for si in 0..pi.len().saturating_sub(1) {
+                let a = pi[si];
+                let b = pi[si + 1];
+                for sj in 0..pj.len().saturating_sub(1) {
+                    let c = pj[sj];
+                    let d = pj[sj + 1];
                     if segments_properly_cross(a, b, c, d) {
                         edge_crossings += 1;
                     }
@@ -60,10 +60,11 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
 
     // 3. Edge segments slicing through non-endpoint node bodies (strict 0-inset border check!)
     let mut edge_node_crossings = 0usize;
-    for e in &scene.edges {
-        for s in 0..e.points.len().saturating_sub(1) {
-            let a = e.points[s];
-            let b = e.points[s + 1];
+    for (ei, e) in scene.edges.iter().enumerate() {
+        let pts = &edge_polylines[ei];
+        for s in 0..pts.len().saturating_sub(1) {
+            let a = pts[s];
+            let b = pts[s + 1];
             for n in &scene.nodes {
                 if n.id == e.from || n.id == e.to {
                     continue;
@@ -99,11 +100,12 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
     // 5. Total edge length and bend count
     let mut total_edge_length = 0.0_f64;
     let mut bend_count = 0usize;
-    for e in &scene.edges {
-        for s in 0..e.points.len().saturating_sub(1) {
-            total_edge_length += e.points[s].dist(e.points[s + 1]);
+    for (ei, e) in scene.edges.iter().enumerate() {
+        let pts = &edge_polylines[ei];
+        for s in 0..pts.len().saturating_sub(1) {
+            total_edge_length += pts[s].dist(pts[s + 1]);
         }
-        if e.points.len() > 2 {
+        if !e.is_bezier && e.points.len() > 2 {
             bend_count += e.points.len() - 2;
         }
     }
@@ -296,4 +298,28 @@ fn segment_intersects_rect(a: Point, b: Point, r: Rect) -> bool {
         }
     }
     t0 < t1
+}
+
+fn edge_eval_points(e: &LayoutEdge) -> Vec<Point> {
+    if e.is_bezier && e.points.len() == 4 {
+        let (p0, c1, c2, p3) = (e.points[0], e.points[1], e.points[2], e.points[3]);
+        const STEPS: usize = 12;
+        let mut pts = Vec::with_capacity(STEPS + 1);
+        for i in 0..=STEPS {
+            let t = i as f64 / STEPS as f64;
+            let u = 1.0 - t;
+            let x = u * u * u * p0.x
+                + 3.0 * u * u * t * c1.x
+                + 3.0 * u * t * t * c2.x
+                + t * t * t * p3.x;
+            let y = u * u * u * p0.y
+                + 3.0 * u * u * t * c1.y
+                + 3.0 * u * t * t * c2.y
+                + t * t * t * p3.y;
+            pts.push(Point::new(x, y));
+        }
+        pts
+    } else {
+        e.points.clone()
+    }
 }

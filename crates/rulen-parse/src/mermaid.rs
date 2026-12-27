@@ -1,5 +1,5 @@
 //! Mermaid compatibility parser (`flowchart`/`graph`, `sequenceDiagram`, `stateDiagram-v2`,
-//! `erDiagram`, `classDiagram`, `timeline`, `gantt`) with full GitHub Mermaid CSS styling
+//! `erDiagram`, `classDiagram`, `timeline`, `gantt`, `mindmap`) with full GitHub Mermaid CSS styling
 //! (`classDef`, `class`, `:::cls`, `style`, `linkStyle`) and `%%{init:...}%%` directives.
 
 use std::collections::{BTreeMap, HashMap};
@@ -152,7 +152,9 @@ pub fn is_mermaid(input: &str) -> bool {
             || low == "timeline"
             || low.starts_with("timeline ")
             || low == "gantt"
-            || low.starts_with("gantt ");
+            || low.starts_with("gantt ")
+            || low == "mindmap"
+            || low.starts_with("mindmap ");
     }
     false
 }
@@ -197,6 +199,8 @@ pub fn parse_mermaid(input: &str) -> Result<Diagram, ParseError> {
         parse_mermaid_timeline(&rest)?
     } else if low == "gantt" || low.starts_with("gantt ") {
         parse_mermaid_gantt(&rest)?
+    } else if low == "mindmap" || low.starts_with("mindmap ") {
+        parse_mermaid_mindmap(&rest)?
     } else {
         return Err(ParseError::new(
             header_idx + 1,
@@ -1913,6 +1917,269 @@ fn apply_css_to_edge(edge: &mut Edge, css: &MmdCssStyle) {
     }
 }
 
+fn parse_mermaid_mindmap(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
+    let mut diag = Diagram {
+        kind: DiagramKind::Mindmap,
+        direction: Direction::Lr,
+        ..Diagram::default()
+    };
+
+    const LIMB_TONES: [Tone; 6] = [
+        Tone::Accent,
+        Tone::Success,
+        Tone::Warning,
+        Tone::Info,
+        Tone::Danger,
+        Tone::Primary,
+    ];
+
+    // Stack of (indent_cols, node_index, limb_tone)
+    let mut stack: Vec<(usize, usize, Tone)> = Vec::new();
+    let mut used_ids: HashMap<String, usize> = HashMap::new();
+    let mut limb_count = 0usize;
+    let mut last_node_idx: Option<usize> = None;
+
+    for &(_, raw) in lines {
+        let cleaned = strip_mmd_comment(raw);
+        let trimmed = cleaned.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        // Metadata / decorator lines attached to previous node or diagram
+        if let Some(rest) = strip_prefix_ci(trimmed, "acctitle:") {
+            let t = rest.trim();
+            if !t.is_empty() {
+                diag.title = Some(t.to_string());
+            }
+            continue;
+        }
+        if diag.nodes.is_empty()
+            && let Some(rest) = strip_prefix_ci(trimmed, "title:")
+        {
+            let t = unquote(rest.trim());
+            if !t.is_empty() {
+                diag.title = Some(t);
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(trimmed, "::icon(") {
+            if let Some(inner) = rest.strip_suffix(')')
+                && let Some(idx) = last_node_idx
+                && let Some(icon) = map_mindmap_icon(inner)
+            {
+                diag.nodes[idx].icon = Some(icon.to_string());
+            }
+            continue;
+        }
+        if trimmed.starts_with(":::") {
+            if let Some(idx) = last_node_idx {
+                let cls_hint = trimmed.trim_start_matches(':').trim();
+                let t = infer_tone_from_css(cls_hint);
+                if t != Tone::Accent {
+                    diag.nodes[idx].tone = t;
+                }
+            }
+            continue;
+        }
+
+        // Measure indentation (tab = 4 spaces)
+        let indent = cleaned
+            .chars()
+            .take_while(|c| c.is_whitespace())
+            .map(|c| if c == '\t' { 4 } else { 1 })
+            .sum::<usize>();
+
+        // Strip trailing inline `:::cls` if present
+        let (node_part, inline_cls) = if let Some(pos) = trimmed.rfind(":::") {
+            (trimmed[..pos].trim(), Some(trimmed[pos + 3..].trim()))
+        } else {
+            (trimmed, None)
+        };
+        if node_part.is_empty() {
+            continue;
+        }
+
+        let (raw_id, shape, raw_label) = parse_mindmap_node_token(node_part);
+        let label = unquote(raw_label)
+            .replace("<br/>", "\n")
+            .replace("<br>", "\n")
+            .replace("\\n", "\n");
+        let label = if label.trim().is_empty() {
+            node_part.to_string()
+        } else {
+            label.trim().to_string()
+        };
+
+        while let Some(&(top_ind, _, _)) = stack.last() {
+            if top_ind >= indent {
+                stack.pop();
+            } else {
+                break;
+            }
+        }
+
+        let parent_info = if let Some(&(_, pidx, ptone)) = stack.last() {
+            Some((pidx, ptone))
+        } else if !diag.nodes.is_empty() {
+            // Resilient fallback if a second unindented line appears: attach to root
+            Some((0, Tone::Primary))
+        } else {
+            None
+        };
+
+        let depth = if parent_info.is_none() {
+            0
+        } else if stack.len() <= 1 {
+            1
+        } else {
+            stack.len()
+        };
+
+        let tone = if depth == 0 {
+            Tone::Primary
+        } else if depth == 1 {
+            let t = LIMB_TONES[limb_count % LIMB_TONES.len()];
+            limb_count += 1;
+            t
+        } else {
+            parent_info.map(|(_, t)| t).unwrap_or(Tone::Accent)
+        };
+
+        let base_id = raw_id
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("mm_{}", diag.nodes.len()));
+        let count = used_ids.entry(base_id.clone()).or_insert(0);
+        let unique_id = if *count == 0 {
+            *count = 1;
+            base_id
+        } else {
+            let id = format!("{base_id}_{}", *count);
+            *count += 1;
+            id
+        };
+
+        let resolved_shape = match shape {
+            Some(sh) => sh,
+            None => match depth {
+                0 => NodeShape::Pill,
+                1 => NodeShape::Rounded,
+                _ => NodeShape::Card,
+            },
+        };
+
+        let order = diag.nodes.len();
+        let mut node = rulen_ast::Node::new(unique_id.clone(), label, order);
+        node.shape = resolved_shape;
+        node.tone = tone;
+        if let Some(cls) = inline_cls {
+            let ct = infer_tone_from_css(cls);
+            if ct != Tone::Accent {
+                node.tone = ct;
+            }
+        }
+        diag.nodes.push(node);
+
+        if let Some((pidx, _)) = parent_info {
+            let parent_id = diag.nodes[pidx].id.clone();
+            let eid = diag.edges.len();
+            let mut edge = Edge::new(eid, parent_id, unique_id);
+            edge.end_arrow = ArrowKind::None;
+            edge.tone = tone;
+            diag.edges.push(edge);
+        }
+
+        stack.push((indent, order, tone));
+        last_node_idx = Some(order);
+    }
+
+    Ok(diag)
+}
+
+fn is_ident_prefix(s: &str) -> bool {
+    s.is_empty()
+        || (s.is_ascii()
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
+}
+
+fn parse_mindmap_node_token(tok: &str) -> (Option<&str>, Option<NodeShape>, &str) {
+    let t = tok.trim();
+    // Order from longest / most specific delimiters to shortest
+    let patterns: &[(&str, &str, NodeShape)] = &[
+        ("(((", ")))", NodeShape::DoubleCircle),
+        ("((", "))", NodeShape::Circle),
+        ("))", "((", NodeShape::Bang),
+        (")", "(", NodeShape::Cloud),
+        ("{{", "}}", NodeShape::Hexagon),
+        ("[", "]", NodeShape::Rect),
+        ("(", ")", NodeShape::Rounded),
+    ];
+    for &(open, close, shape) in patterns {
+        if let Some(without_close) = t.strip_suffix(close)
+            && let Some(open_pos) = without_close.find(open)
+        {
+            let prefix = &without_close[..open_pos];
+            let inner = without_close[open_pos + open.len()..].trim();
+            if is_ident_prefix(prefix) && !inner.is_empty() {
+                let id = if prefix.is_empty() {
+                    None
+                } else {
+                    Some(prefix)
+                };
+                return (id, Some(shape), inner);
+            }
+        }
+    }
+    (None, None, t)
+}
+
+fn map_mindmap_icon(raw: &str) -> Option<&'static str> {
+    let low = raw.to_ascii_lowercase();
+    for &(needle, icon) in &[
+        ("cloud", "cloud"),
+        ("database", "db"),
+        ("db", "db"),
+        ("shield", "shield"),
+        ("lock", "shield"),
+        ("security", "shield"),
+        ("brain", "llm"),
+        ("robot", "llm"),
+        ("sparkles", "llm"),
+        ("llm", "llm"),
+        ("gpu", "gpu"),
+        ("bolt", "gpu"),
+        ("rocket", "gpu"),
+        ("cpu", "server"),
+        ("server", "server"),
+        ("code", "code"),
+        ("terminal", "terminal"),
+        ("cube", "k8s"),
+        ("cubes", "k8s"),
+        ("k8s", "k8s"),
+        ("layer", "layers"),
+        ("globe", "globe"),
+        ("network", "mesh"),
+        ("chart", "metrics"),
+        ("gauge", "metrics"),
+        ("user", "user"),
+        ("users", "user"),
+        ("search", "search"),
+        ("cache", "cache"),
+        ("queue", "queue"),
+        ("book", "doc"),
+        ("file", "doc"),
+        ("gear", "cog"),
+        ("cog", "cog"),
+    ] {
+        if low.contains(needle) {
+            return Some(icon);
+        }
+    }
+    None
+}
+
 fn infer_tone_from_css(css: &str) -> Tone {
     let low = css.to_ascii_lowercase();
     if low.contains("green") || low.contains("#10b981") || low.contains("#22c55e") {
@@ -2090,5 +2357,46 @@ mod tests {
         assert_eq!(dg.gantt_tasks[1].start_day, dg.gantt_tasks[0].start_day + 10.0);
         assert!(dg.gantt_tasks[2].is_milestone);
         assert_eq!(days_to_civil(civil_to_days(2026, 2, 28)), (2026, 2, 28));
+    }
+
+    #[test]
+    fn parses_mermaid_mindmap_all_shapes_icons_and_limb_tones() {
+        let src = r#"
+            %%{init: {'theme': 'linear-dark'}}%%
+            mindmap
+              title: AI Capabilities
+              root((Central Hub))
+                (Rounded Limb)
+                  ::icon(fa fa-bolt)
+                  [Square Node]
+                  Serving (vLLM)
+                ((Circle Limb))
+                  ))Bang Alert((
+                  )Cloud Store(
+                  {{Hexagon Mesh}}
+        "#;
+        assert!(is_mermaid(src));
+        let d = parse_mermaid(src).expect("parse mindmap");
+        assert_eq!(d.kind, DiagramKind::Mindmap);
+        assert_eq!(d.title.as_deref(), Some("AI Capabilities"));
+        assert_eq!(d.nodes.len(), 8);
+        assert_eq!(d.edges.len(), 7);
+        assert_eq!(d.nodes[0].id, "root");
+        assert_eq!(d.nodes[0].shape, NodeShape::Circle);
+        assert_eq!(d.nodes[0].label, "Central Hub");
+        assert_eq!(d.nodes[1].shape, NodeShape::Rounded);
+        assert_eq!(d.nodes[1].icon.as_deref(), Some("gpu"));
+        assert_eq!(d.nodes[2].shape, NodeShape::Rect);
+        // Bare text containing parenthetical note must stay intact
+        assert_eq!(d.nodes[3].label, "Serving (vLLM)");
+        assert_eq!(d.nodes[3].shape, NodeShape::Card);
+        assert_eq!(d.nodes[4].shape, NodeShape::Circle);
+        assert_eq!(d.nodes[5].shape, NodeShape::Bang);
+        assert_eq!(d.nodes[6].shape, NodeShape::Cloud);
+        assert_eq!(d.nodes[7].shape, NodeShape::Hexagon);
+        // Distinct top-level limb tones, inherited by children
+        assert_ne!(d.nodes[1].tone, d.nodes[4].tone);
+        assert_eq!(d.nodes[2].tone, d.nodes[1].tone);
+        assert_eq!(d.nodes[6].tone, d.nodes[4].tone);
     }
 }

@@ -196,11 +196,11 @@ makeBoard(
 
 makeBoard(
     outPath: "\(root)/renders/flagship_gallery.png",
-    headerTitle: "rulen v4.2 — 15 Flagship Diagrams · GitHub Mermaid (classDef/linkStyle/Timeline/Gantt), DOT & JSON · Avg 97.4/100",
-    headerSub: "100% Pure Rust (<800 KB Binary, 0 Deps, Vision MCP PNG, 6 Studio Themes, 36 Icons, Auto-Legend, Sketch & WASM)",
-    cols: 3,
-    cellW: 720,
-    cellH: 460,
+    headerTitle: "rulen v4.3 — 16 Flagship Diagrams · Live Studio, Markdown Extract & 6 Mermaid Dialects · Avg 97.6/100",
+    headerSub: "100% Pure Rust (<900 KB Binary, 0 Deps, Browser Live Studio, Vision MCP PNG, 6 Themes, 36 Icons, Sketch & WASM)",
+    cols: 4,
+    cellW: 620,
+    cellH: 410,
     panels: [
         Panel(title: "1. Cloud Microservices (Linear Dark)", subtitle: "3-level VPC/EKS/Data · Score 98.0 · 0 crossings!", badge: "0-CROSS ARCH", isWinner: true, imagePath: "\(root)/renders/latest/01_cloud_microservices.png"),
         Panel(title: "2. Multi-Agent MCP (Stripe Light)", subtitle: "Autonumber 1-17 · dividers · dog-ear note · Score 98.8", badge: "SEQUENCE", isWinner: true, imagePath: "\(root)/renders/latest/02_multi_agent_mcp_sequence.png"),
@@ -208,14 +208,15 @@ makeBoard(
         Panel(title: "4. E-Commerce Schema (Notion Editorial)", subtitle: "8 tables · ER obstacle clearance · Score 99.3 · 0 cross", badge: "ER SCHEMA", isWinner: true, imagePath: "\(root)/renders/latest/04_ecommerce_er.png"),
         Panel(title: "5. Raft Consensus FSM (Nord)", subtitle: "Concentric rainbow arches · Score 93.8 · 0 crossings!", badge: "0-CROSS FSM", isWinner: true, imagePath: "\(root)/renders/latest/05_raft_consensus_fsm.png"),
         Panel(title: "6. AI Platform Grid (Linear Dark)", subtitle: "Exact tier permutation solver · Score 94.0 · 1 crossing", badge: "GRID", isWinner: true, imagePath: "\(root)/renders/latest/06_layered_system_architecture.png"),
-        Panel(title: "7. Disaggregated LLM Cluster (Vercel Mono)", subtitle: "Prefill/Decode RDMA · 36 icons · Score 93.4 · 0 crossings", badge: "VERCEL MONO", isWinner: true, imagePath: "\(root)/renders/latest/08_llm_inference_cluster.png"),
+        Panel(title: "7. Disaggregated LLM Cluster (Vercel)", subtitle: "Prefill/Decode RDMA · 36 icons · Score 93.4 · 0 cross", badge: "VERCEL MONO", isWinner: true, imagePath: "\(root)/renders/latest/08_llm_inference_cluster.png"),
         Panel(title: "8. Whiteboard Sketch Mode (Notion)", subtitle: "Excalidraw-meets-Linear double-stroke ink · Score 100.0", badge: "--SKETCH", isWinner: true, imagePath: "\(root)/renders/latest/09_whiteboard_sketch_demo.png"),
         Panel(title: "9. GitHub Mermaid classDef + linkStyle", subtitle: "%%{init}%% · classDef · :::cls · style · linkStyle · 100.0", badge: "MERMAID CSS", isWinner: true, imagePath: "\(root)/renders/latest/12_mermaid_github_styled.png"),
         Panel(title: "10. Mermaid classDiagram (Linear Dark)", subtitle: "UML stereotypes, fields/methods · Score 100.0 · 0 cross", badge: "UML CLASS", isWinner: true, imagePath: "\(root)/renders/latest/10_uml_class_architecture.png"),
-        Panel(title: "11. Mermaid Gantt Roadmap (Linear Dark)", subtitle: "Sections, crit/done/active bars, milestones & deps · 100.0", badge: "GANTT", isWinner: true, imagePath: "\(root)/renders/latest/13_product_roadmap_gantt.png"),
-        Panel(title: "12. Mermaid Timeline Roadmap (Linear Dark)", subtitle: "Chronological spine, section bands & cards · Score 100.0", badge: "TIMELINE", isWinner: true, imagePath: "\(root)/renders/latest/14_architecture_timeline.png"),
-        Panel(title: "13. Drop-In Mermaid Flowchart (Vercel)", subtitle: "Zero-migration .mmd flowchart · Score 98.4 · 0 crossings", badge: "MERMAID", isWinner: true, imagePath: "\(root)/renders/themes/mermaid_vercel-mono.png"),
-        Panel(title: "14. AI Structured JSON IR + Auto-Legend", subtitle: "Zero-syntax-error LLM JSON + glass legend · Score 97.4", badge: "JSON + AI", isWinner: true, imagePath: "\(root)/renders/latest/11_json_graph_agent.png"),
-        Panel(title: "15. Drop-In Graphviz .dot Upgrade", subtitle: "Zero-rewrite bench/microservices.dot · Score 94.9 · 1 cross", badge: "GRAPHVIZ DOT", isWinner: true, imagePath: "\(root)/renders/latest/dot_dropin_upgrade.png"),
+        Panel(title: "11. Mermaid Gantt Roadmap (Linear Dark)", subtitle: "Sections, crit/done/active bars, milestones · 100.0", badge: "GANTT", isWinner: true, imagePath: "\(root)/renders/latest/13_product_roadmap_gantt.png"),
+        Panel(title: "12. Mermaid Timeline (Linear Dark)", subtitle: "Chronological spine, section bands & cards · Score 100.0", badge: "TIMELINE", isWinner: true, imagePath: "\(root)/renders/latest/14_architecture_timeline.png"),
+        Panel(title: "13. Mermaid Mindmap (Linear Dark)", subtitle: "Balanced radial tree · 6 limb colors · Bezier · 100.0", badge: "MINDMAP", isWinner: true, imagePath: "\(root)/renders/latest/15_ai_platform_mindmap.png"),
+        Panel(title: "14. Drop-In Mermaid Flowchart (Vercel)", subtitle: "Zero-migration .mmd flowchart · Score 98.4 · 0 cross", badge: "MERMAID", isWinner: true, imagePath: "\(root)/renders/themes/mermaid_vercel-mono.png"),
+        Panel(title: "15. AI Structured JSON IR + Legend", subtitle: "Zero-syntax-error LLM JSON + glass legend · Score 97.4", badge: "JSON + AI", isWinner: true, imagePath: "\(root)/renders/latest/11_json_graph_agent.png"),
+        Panel(title: "16. Drop-In Graphviz .dot Upgrade", subtitle: "Zero-rewrite bench/microservices.dot · Score 94.9", badge: "GRAPHVIZ DOT", isWinner: true, imagePath: "\(root)/renders/latest/dot_dropin_upgrade.png"),
     ]
 )

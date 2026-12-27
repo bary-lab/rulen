@@ -13,6 +13,7 @@ pub enum DiagramKind {
     Grid,
     Timeline,
     Gantt,
+    Mindmap,
 }
 
 impl DiagramKind {
@@ -25,6 +26,7 @@ impl DiagramKind {
             "grid" | "tier" | "tiers" | "layered" | "layers" => Some(Self::Grid),
             "timeline" | "roadmap" => Some(Self::Timeline),
             "gantt" | "schedule" => Some(Self::Gantt),
+            "mindmap" | "mind" | "radial" => Some(Self::Mindmap),
             _ => None,
         }
     }
@@ -38,6 +40,7 @@ impl DiagramKind {
             Self::Grid => "grid",
             Self::Timeline => "timeline",
             Self::Gantt => "gantt",
+            Self::Mindmap => "mindmap",
         }
     }
 }
@@ -123,6 +126,7 @@ pub enum NodeShape {
     Cylinder,
     Hexagon,
     Cloud,
+    Bang,
     Queue,
     Circle,
     DoubleCircle,
@@ -145,6 +149,7 @@ impl NodeShape {
             "cylinder" | "db" | "database" | "storage" => Some(Self::Cylinder),
             "hexagon" | "hex" | "prepare" => Some(Self::Hexagon),
             "cloud" => Some(Self::Cloud),
+            "bang" | "burst" | "starburst" => Some(Self::Bang),
             "queue" | "parallelogram" | "io" | "stream" => Some(Self::Queue),
             "circle" => Some(Self::Circle),
             "doublecircle" | "double_circle" => Some(Self::DoubleCircle),
@@ -658,6 +663,7 @@ pub struct LayoutEdge {
     pub corner_radius: f64,
     pub is_self_loop: bool,
     pub is_back_edge: bool,
+    pub is_bezier: bool,
     pub seq_num: Option<usize>,
 }
 

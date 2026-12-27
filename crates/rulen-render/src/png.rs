@@ -1185,6 +1185,19 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
             c.draw_rrect_grad(r, rad, fill_top, fill_bot, None, None);
             c.draw_rrect_dashed_stroke(r, rad, stroke, sw, 5.0, 3.0);
         }
+        NodeShape::Bang => {
+            let pts = crate::svg::bang_polygon(r);
+            c.fill_polygon(&pts, fill_top, fill_bot);
+            let mut closed = pts;
+            if let Some(&first) = closed.first() {
+                closed.push(first);
+            }
+            if n.custom_dashed {
+                c.draw_dashed_polyline(&closed, sw, stroke, 5.0, 4.0);
+            } else {
+                c.draw_polyline(&closed, sw, stroke);
+            }
+        }
         NodeShape::Pill => {
             let rad = (r.h * 0.5) as f32;
             c.draw_rrect_shadow(r, rad, theme.card_shadow, 6.0, 3.0);
@@ -1554,7 +1567,20 @@ fn draw_edge(c: &mut Canvas, e: &LayoutEdge, theme: &Theme, sketch: bool) {
             _ => 1.65,
         });
 
-    let sampled = if sketch {
+    let sampled = if e.is_bezier && e.points.len() == 4 {
+        let curve = crate::svg::sample_cubic_bezier(
+            e.points[0],
+            e.points[1],
+            e.points[2],
+            e.points[3],
+            28,
+        );
+        if sketch {
+            crate::sketch::sketch_polyline(&curve, 1.05, (e.id as u64) * 41 + 7)
+        } else {
+            curve
+        }
+    } else if sketch {
         crate::sketch::sketch_polyline(&e.points, 1.15, (e.id as u64) * 41 + 7)
     } else {
         sample_rounded_polyline(&e.points, e.corner_radius)
@@ -1564,6 +1590,11 @@ fn draw_edge(c: &mut Canvas, e: &LayoutEdge, theme: &Theme, sketch: bool) {
         EdgeStyle::Solid | EdgeStyle::Thick => c.draw_polyline(&sampled, sw, color),
         EdgeStyle::Dashed => c.draw_dashed_polyline(&sampled, sw, color, 6.0, 4.0),
         EdgeStyle::Dotted => c.draw_dashed_polyline(&sampled, sw, color, 2.0, 4.0),
+    }
+    if e.is_bezier
+        && let Some(&last) = e.points.last()
+    {
+        c.draw_circle(last.x as f32, last.y as f32, 2.7, Some(color), None);
     }
 
     let n = e.points.len();
@@ -2543,6 +2574,7 @@ mod tests {
                 corner_radius: 6.0,
                 is_self_loop: true,
                 is_back_edge: false,
+                is_bezier: false,
                 seq_num: None,
             }],
             ..LayoutScene::default()

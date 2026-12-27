@@ -1,5 +1,8 @@
 //! `rulen` CLI — sub-1MB pure-Rust modern architecture & flowchart engine.
 
+mod extract;
+mod serve;
+
 use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Instant;
@@ -20,6 +23,8 @@ fn main() {
     let code = match args[0].as_str() {
         "render" => cmd_render(&args[1..]),
         "watch" => cmd_watch(&args[1..]),
+        "serve" | "studio" => serve::cmd_serve(&args[1..]),
+        "extract" => extract::cmd_extract(&args[1..]),
         "eval" => cmd_eval(&args[1..]),
         "convert" | "fmt" => cmd_convert(&args[1..]),
         "bench" => cmd_bench(&args[1..]),
@@ -76,8 +81,10 @@ fn print_help() {
 USAGE:
   rulen render <input|-> [-o <output>] [--format svg|png|html|unicode|ascii]
                          [--theme <name>] [--scale <f>] [--sketch] [--autofix] [--seeds <n>] [--seed <n>]
-  rulen watch  <input> -o <output> [--theme <name>] [--scale <f>] [--sketch] [--autofix]
-  rulen eval   <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
+  rulen watch   <input> -o <output> [--theme <name>] [--scale <f>] [--sketch] [--autofix]
+  rulen serve   [file] [--port 4172] [--host 127.0.0.1] [--theme <name>] [--sketch] [--autofix]
+  rulen extract <file.md> --out <dir> [--format svg|png|html] [--theme <name>] [--manifest json|<path>]
+  rulen eval    <input|-> [--autofix] [--seeds <n>] [--sketch] [--json] [-o <best-output>] [--theme <name>]
   rulen convert <input|-> [-o <output>]
   rulen bench  <file-or-dir> [--iterations <n>] [--format svg|png]
   rulen mcp              Start slim AI-native MCP stdio server (< 1,000 schema tokens, multimodal PNG)
@@ -88,7 +95,7 @@ USAGE:
     );
 }
 
-fn read_source(input: &str) -> Result<String, String> {
+pub(crate) fn read_source(input: &str) -> Result<String, String> {
     if input == "-" {
         let mut buf = String::new();
         std::io::stdin()
@@ -661,7 +668,7 @@ fn cmd_bench(args: &[String]) -> i32 {
     0
 }
 
-fn write_output_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_output_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = Path::new(path).parent()
         && !parent.as_os_str().is_empty()
     {

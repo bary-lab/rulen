@@ -629,3 +629,90 @@ fn mermaid_timeline_and_gantt_all_renderers_and_malformed_inputs() {
         assert_pipeline_survives_adversarial_input(src, name);
     }
 }
+
+#[test]
+fn mermaid_mindmap_all_renderers_fontless_png_and_malformed_inputs() {
+    let mm_src = r#"
+        %%{init: {'theme': 'linear-dark'}}%%
+        mindmap
+          title: 架构能力导图 · AI Mindmap
+          root((核心引擎 Core))
+            (推理引擎)
+              ::icon(fa fa-bolt)
+              [vLLM 集群]
+              ))超低延迟((
+            (安全治理)
+              ::icon(fa fa-shield)
+              )Cloud Zero-Trust(
+              ((Audit))
+            (可观测性)
+              ::icon(fa fa-chart-line)
+              {{OTel Mesh}}
+              [Eval Score 100%]
+            (开发者体验)
+              ::icon(fa fa-code)
+              [Live Studio 🚀]
+    "#;
+
+    let diag = parse(mm_src).expect("parse mindmap");
+    let scene = layout(&diag, 0);
+    let eval = evaluate_scene(&scene);
+    assert!(
+        eval.score >= 95.0,
+        "mindmap score too low: {:.1} ({:?})",
+        eval.score,
+        eval.notes
+    );
+    assert_eq!(eval.node_overlaps, 0);
+    assert_eq!(eval.edge_crossings, 0);
+    assert_eq!(eval.edge_node_crossings, 0);
+
+    let theme = Theme::linear_dark();
+    let svg = render_svg(&scene, &theme);
+    assert_valid_svg(&svg, "mindmap_svg");
+    assert!(
+        svg.contains(" C "),
+        "mindmap SVG should render smooth cubic Bezier curves"
+    );
+
+    let html = render_html(&scene, &theme);
+    assert!(html.starts_with("<!DOCTYPE html>") && html.contains("<svg"));
+
+    let uni = render_unicode(&scene);
+    assert!(uni.contains("◉") && (uni.contains("├─") || uni.contains("╰─")));
+    let asc = render_ascii(&scene);
+    assert!(asc.is_ascii(), "mindmap ASCII output leaked non-ASCII");
+
+    // Cross-platform PNG rendering across system, Latin-only, and fontless stacks
+    assert_valid_png(&render_png(&scene, &theme, 1.0), "mindmap_png");
+    assert_valid_png(
+        &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::without_cjk()),
+        "mindmap_latin_png",
+    );
+    assert_valid_png(
+        &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::empty()),
+        "mindmap_fontless_png",
+    );
+
+    // Adversarial malformed mindmaps must never panic
+    let broken = [
+        ("empty_mindmap", "mindmap\n"),
+        (
+            "wild_indent_and_unclosed_shapes",
+            "mindmap\n  root((A\n        ))BrokenBang\n  )UnclosedCloud\n\t\t\tDeepTab\nUnindentedSibling\n",
+        ),
+        (
+            "deep_20_level_mindmap",
+            &(0..20)
+                .map(|d| format!("{}node_{d}", "  ".repeat(d + 1)))
+                .fold("mindmap\n".to_string(), |mut acc, line| {
+                    acc.push_str(&line);
+                    acc.push('\n');
+                    acc
+                }),
+        ),
+    ];
+    for (name, src) in broken {
+        assert_pipeline_survives_adversarial_input(src, name);
+    }
+}

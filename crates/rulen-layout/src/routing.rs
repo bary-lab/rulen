@@ -398,6 +398,7 @@ pub fn route_edges(
             corner_radius,
             is_self_loop: plan.is_self,
             is_back_edge: plan.is_back,
+            is_bezier: false,
             seq_num: None,
         });
     }

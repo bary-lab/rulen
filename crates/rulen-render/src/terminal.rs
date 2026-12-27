@@ -1,7 +1,7 @@
 //! Terminal Unicode box-drawing and pure 7-bit ASCII diagram renderer for `rulen`
 //! with 4-bit junction mask resolution (`┌┐└┘├┤┬┴┼`), clean arrowheads, and box-safe edge labels.
 
-use rulen_ast::{ArrowKind, EdgeStyle, LayoutScene, NodeShape, Rect};
+use rulen_ast::{ArrowKind, DiagramKind, EdgeStyle, LayoutScene, NodeShape, Rect};
 
 const DIR_UP: u8 = 1;
 const DIR_DOWN: u8 = 2;
@@ -270,6 +270,9 @@ pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
     }
     if let Some(ref gantt) = scene.gantt {
         return render_terminal_gantt(scene, gantt, ascii);
+    }
+    if scene.kind == DiagramKind::Mindmap {
+        return render_terminal_mindmap(scene, ascii);
     }
     let sx = 1.0 / 8.0;
     let sy = 1.0 / 17.5;
@@ -551,4 +554,99 @@ fn render_terminal_gantt(
         out.push_str("(empty gantt)\n");
     }
     out
+}
+
+fn render_terminal_mindmap(scene: &LayoutScene, ascii: bool) -> String {
+    let mut out = String::new();
+    if let Some(ref title) = scene.title {
+        out.push_str(&sanitize_term_str(title, ascii));
+        out.push('\n');
+    }
+    if scene.nodes.is_empty() {
+        out.push_str("(empty mindmap)\n");
+        return out;
+    }
+    let id_to_idx: std::collections::HashMap<&str, usize> = scene
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id.as_str(), i))
+        .collect();
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); scene.nodes.len()];
+    let mut in_deg = vec![0usize; scene.nodes.len()];
+    for e in &scene.edges {
+        if let (Some(&u), Some(&v)) = (id_to_idx.get(e.from.as_str()), id_to_idx.get(e.to.as_str()))
+            && u != v
+            && !children[u].contains(&v)
+        {
+            children[u].push(v);
+            in_deg[v] += 1;
+        }
+    }
+    let root = (0..scene.nodes.len()).find(|&i| in_deg[i] == 0).unwrap_or(0);
+    let mut visited = vec![false; scene.nodes.len()];
+    let root_mark = if ascii { "(*)" } else { "◉" };
+    out.push_str(&format!(
+        "{root_mark} {}\n",
+        sanitize_term_str(&scene.nodes[root].label.replace('\n', " "), ascii)
+    ));
+    visited[root] = true;
+    let kids = &children[root];
+    for (ci, &c) in kids.iter().enumerate() {
+        render_mindmap_branch(
+            scene,
+            &children,
+            c,
+            "",
+            ci + 1 == kids.len(),
+            ascii,
+            &mut visited,
+            &mut out,
+        );
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_mindmap_branch(
+    scene: &LayoutScene,
+    children: &[Vec<usize>],
+    idx: usize,
+    prefix: &str,
+    is_last: bool,
+    ascii: bool,
+    visited: &mut [bool],
+    out: &mut String,
+) {
+    if visited[idx] {
+        return;
+    }
+    visited[idx] = true;
+    let branch = if ascii {
+        if is_last { "`-- " } else { "|-- " }
+    } else if is_last {
+        "╰─ "
+    } else {
+        "├─ "
+    };
+    let lbl = sanitize_term_str(&scene.nodes[idx].label.replace('\n', " "), ascii);
+    out.push_str(&format!("{prefix}{branch}{lbl}\n"));
+    let next_prefix = if ascii {
+        format!("{prefix}{}", if is_last { "    " } else { "|   " })
+    } else {
+        format!("{prefix}{}", if is_last { "   " } else { "│  " })
+    };
+    let kids = &children[idx];
+    for (ci, &c) in kids.iter().enumerate() {
+        render_mindmap_branch(
+            scene,
+            children,
+            c,
+            &next_prefix,
+            ci + 1 == kids.len(),
+            ascii,
+            visited,
+            out,
+        );
+    }
 }

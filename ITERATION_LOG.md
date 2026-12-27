@@ -253,3 +253,19 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - **Sub-1MB Zero-Dependency Release Verification (`v4.2.0`)**:
   - `target/release-lite/rulen`: **`800 KB` (`818,736 bytes`, `150 KB` under `950 KB` ceiling)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
   - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`45` tests) pass with 0 warnings.
+
+## v4.3.0 — Zero-Dep Browser Live Studio (`rulen serve`), Markdown Auto-Extractor (`rulen extract`), 6th Mermaid Dialect (`mindmap`) & 16-Panel Gallery
+- **Zero-Dep Interactive Browser Live Studio (`rulen serve [file] [--port 4172]`)**:
+  - Built pure-`std` `TcpListener` split-pane browser IDE (`crates/rulen-cli/src/serve.rs`) with live `.rulen`/Mermaid/DOT/JSON auto-dialect detection (`rulen_parse::detect_dialect`), instant sub-2ms SVG preview via `POST /api/render`, live 6-theme switcher + `--sketch`/`--autofix`/`--legend` toggles, live quantitative layout score pill (`score/100 · crossings · overlaps · ms`), file-change mtime hot reload (`GET /api/file?mtime=...`), and 1-click SVG / HD PNG / HTML5 download (`POST /api/export`).
+- **Real-World GitHub Markdown Auto-Extractor (`rulen extract <file.md> --out <dir>`)**:
+  - Built Markdown fenced diagram batch compiler (`crates/rulen-cli/src/extract.rs`) scanning `mermaid`/`mmd`, `dot`/`graphviz`, and `rulen`/`rl` blocks (ignoring non-diagram code blocks), emitting numbered/slugged `.svg`/`.png`/`.html` artifacts and structured JSON manifests (`--manifest json|<path>`) with resilient per-block error reporting without aborting the batch.
+- **6th Mermaid Dialect: `mindmap` (`rulen-parse`, `rulen-layout/src/mindmap.rs`, `rulen-render`)**:
+  - Added indentation-based Mermaid `mindmap` parser supporting `root((Central))`, `(Rounded)`, `[Square]`, `((Circle))`, `(((DoubleCircle)))`, `))Bang((` (14-point studio starburst `NodeShape::Bang`), `)Cloud(`, `{{Hexagon}}`, `::icon(...)`, and inline parenthetical labels (`Serving (vLLM)`).
+  - Implemented balanced bilateral horizontal tree layout (`crates/rulen-layout/src/mindmap.rs`) with 6 distinct branch limb tones inherited down each subtree and tapered smooth cubic Bezier links (`LayoutEdge.is_bezier`) rendered across SVG, pure-Rust HD PNG, interactive HTML5, and indented Unicode/ASCII terminal trees.
+- **CI Hygiene & Expanded Verification (`50` workspace tests)**:
+  - Removed redundant `tags: ["v*"]` trigger from `.github/workflows/ci.yml` (`release.yml` handles tags cleanly, avoiding duplicate macOS runner queue congestion).
+  - Added `examples/15_ai_platform_mindmap.mmd` (**100.0/100**, 0 crossings, 1.72 golden aspect ratio), rendered `renders/latest/15_ai_platform_mindmap.png`, and refreshed 4×4 16-panel `renders/flagship_gallery.png` (**avg `97.6 / 100`**, **14 of 16 at 0 crossings**).
+  - Added 5 new unit & cross-platform integration tests covering `rulen serve --port 0` (live HTTP API, PNG/HTML export & hot reload), `rulen extract` multi-dialect resilient Markdown batching, and `mindmap` parsing/layout/SVG/PNG/fontless PNG/adversarial inputs.
+- **Sub-900KB Zero-Dependency Release Verification (`v4.3.0`)**:
+  - `target/release-lite/rulen`: **`865 KB` (`886,128 bytes`, strictly `< 900 KB`)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
+  - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`50` tests) pass with 0 warnings.

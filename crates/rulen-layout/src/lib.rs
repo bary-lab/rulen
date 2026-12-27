@@ -4,6 +4,7 @@ pub mod containers;
 pub mod eval;
 pub mod grid;
 pub mod metrics;
+pub mod mindmap;
 pub mod roadmap;
 pub mod routing;
 pub mod sequence;
@@ -17,6 +18,7 @@ use rulen_ast::{
 };
 
 use crate::grid::layout_grid;
+use crate::mindmap::layout_mindmap;
 use crate::roadmap::{layout_gantt, layout_timeline};
 use crate::routing::route_edges;
 use crate::sequence::layout_sequence;
@@ -28,6 +30,7 @@ pub fn layout(diagram: &Diagram, seed: u64) -> LayoutScene {
         DiagramKind::Grid => return layout_grid(diagram, seed),
         DiagramKind::Timeline => return layout_timeline(diagram, seed),
         DiagramKind::Gantt => return layout_gantt(diagram, seed),
+        DiagramKind::Mindmap => return layout_mindmap(diagram, seed),
         _ => {}
     }
 
@@ -392,5 +395,65 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn mindmap_bilateral_layout_has_zero_overlaps_and_smooth_beziers() {
+        let mut d = Diagram {
+            kind: DiagramKind::Mindmap,
+            title: Some("Bilateral Mindmap".into()),
+            ..Diagram::default()
+        };
+        let mut root = Node::new("root", "AI Core", 0);
+        root.shape = rulen_ast::NodeShape::Circle;
+        root.tone = Tone::Primary;
+        d.nodes.push(root);
+
+        for (bi, tone) in [Tone::Accent, Tone::Success, Tone::Warning, Tone::Info]
+            .into_iter()
+            .enumerate()
+        {
+            let bid = format!("b{bi}");
+            let mut b = Node::new(&bid, format!("Branch {bi}"), d.nodes.len());
+            b.shape = rulen_ast::NodeShape::Rounded;
+            b.tone = tone;
+            d.nodes.push(b);
+            let mut e = Edge::new(d.edges.len(), "root", &bid);
+            e.end_arrow = rulen_ast::ArrowKind::None;
+            e.tone = tone;
+            d.edges.push(e);
+
+            for li in 0..2 {
+                let lid = format!("b{bi}_l{li}");
+                let mut l = Node::new(&lid, format!("Leaf {bi}.{li}"), d.nodes.len());
+                l.shape = if li == 0 {
+                    rulen_ast::NodeShape::Bang
+                } else {
+                    rulen_ast::NodeShape::Cloud
+                };
+                l.tone = tone;
+                d.nodes.push(l);
+                let mut le = Edge::new(d.edges.len(), &bid, &lid);
+                le.end_arrow = rulen_ast::ArrowKind::None;
+                le.tone = tone;
+                d.edges.push(le);
+            }
+        }
+
+        let scene = layout(&d, 0);
+        let ev = evaluate_scene(&scene);
+        assert_eq!(ev.node_overlaps, 0);
+        assert_eq!(ev.edge_crossings, 0);
+        assert_eq!(ev.edge_node_crossings, 0);
+        assert!(ev.score >= 95.0, "mindmap score too low: {}", ev.score);
+
+        // Verify bilateral split: limbs appear on BOTH right and left of root
+        let root_cx = scene.nodes[0].rect.cx();
+        assert!(scene.nodes.iter().any(|n| n.rect.cx() > root_cx + 40.0));
+        assert!(scene.nodes.iter().any(|n| n.rect.cx() < root_cx - 40.0));
+
+        // Verify smooth 4-point cubic Bezier links
+        assert_eq!(scene.edges.len(), 12);
+        assert!(scene.edges.iter().all(|e| e.is_bezier && e.points.len() == 4));
     }
 }

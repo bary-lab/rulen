@@ -266,6 +266,11 @@ pub fn measure_node(node: &Node) -> NodeMeasure {
             let h = (content_h + 36.0).max(68.0);
             (w.ceil(), h.ceil())
         }
+        NodeShape::Bang => {
+            let w = (text_block_w + icon_reserve + 54.0).max(152.0);
+            let h = (content_h + 38.0).max(70.0);
+            (w.ceil(), h.ceil())
+        }
         NodeShape::Circle | NodeShape::DoubleCircle => {
             let side = (text_block_w + 34.0)
                 .max(content_h + 34.0)

@@ -360,6 +360,7 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         corner_radius: 8.0,
                         is_self_loop: true,
                         is_back_edge: false,
+                        is_bezier: false,
                         seq_num,
                     });
                     cur_y += loop_h + 24.0;
@@ -409,6 +410,7 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         corner_radius: 0.0,
                         is_self_loop: false,
                         is_back_edge: !going_right,
+                        is_bezier: false,
                         seq_num,
                     });
 
