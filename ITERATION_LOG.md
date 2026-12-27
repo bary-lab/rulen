@@ -203,3 +203,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v3.7.0 — Crossing-Aware Corridor & Horizontal-Rail Orthogonal Router (`93.2–100.0` Across All Diagrams!)
 - Upgraded `rulen-layout::routing::route_orthogonal_forward` to score every candidate skip-tier corridor `(cx, exit_y, enter_y)` and every adjacent-rank trunk offset against previously routed edges (`count_polyline_crossings`).
 - Slashed `01_cloud_microservices` to **`93.9/100` (1 crossing)**, `06_layered_system_architecture` to **`94.0/100` (1 crossing)**, `bench/microservices.dot` to **`94.9/100` (1 crossing)**, and `03_gpu_raytracing_pipeline` to **`93.2/100` (0 crossings)** — lifting ALL 12 diagrams into the **`93.2–100.0` Tier (avg `96.4/100`)**!
+
+## v3.8.0 — Zero-Dependency `rulen-wasm` Browser/Edge Crate & Expanded Live E2E Suite
+- Added zero-dependency `crates/rulen-wasm` (`cdylib` + `rlib` C-ABI linear-memory exports + 45-line ESM wrapper `rulen.mjs`) for browser/edge/Obsidian/VS Code integration with zero `wasm-bindgen` bloat.
+- Expanded live CLI/MCP E2E tests across all 12 complex inputs (`01`..`11` + `bench/microservices.dot`), multimodal Base64 PNG MCP responses, `prompts/get` syntax guide, fenced DOT input, `rulen guide`, and raw stdout PNG streaming (`-o -`).

@@ -672,10 +672,11 @@ fn write_output_bytes(path: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn emit_text(output: Option<&str>, text: &str) -> Result<(), String> {
-    if let Some(path) = output {
-        write_output_bytes(path, text.as_bytes())
-    } else {
-        print!("{text}");
-        Ok(())
+    match output {
+        None | Some("-") => {
+            print!("{text}");
+            Ok(())
+        }
+        Some(path) => write_output_bytes(path, text.as_bytes()),
     }
 }

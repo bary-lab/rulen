@@ -8,10 +8,11 @@ members = [
     "crates/rulen-render",
     "crates/rulen-mcp",
     "crates/rulen-cli",
+    "crates/rulen-wasm",
 ]
 
 [workspace.package]
-version = "3.7.0"
+version = "3.8.0"
 edition = "2024"
 license = "MIT"
 
