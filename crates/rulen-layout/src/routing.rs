@@ -348,6 +348,7 @@ pub fn route_edges(
                 plan.pair_count,
                 nodes,
                 groups,
+                &out_edges,
                 &plan.from,
                 &plan.to,
                 pi,
@@ -769,6 +770,7 @@ fn route_orthogonal_forward(
     pair_count: usize,
     nodes: &[LayoutNode],
     groups: &[LayoutGroup],
+    existing_edges: &[LayoutEdge],
     from_id: &str,
     to_id: &str,
     edge_ord: usize,
@@ -799,7 +801,7 @@ fn route_orthogonal_forward(
             .collect();
 
         if !between_obs.is_empty() {
-            // If the simple 3-segment vertical-horizontal-vertical path is already clear of all obstacles, prefer it!
+            // If the simple 3-segment vertical-horizontal-vertical path is clear of all obstacles AND crossings, prefer it!
             let raw_simple_y = 0.5 * (p0.y + p1.y) + pair_bias;
             let simple_mid_y = repel_from_group_borders(
                 raw_simple_y,
@@ -815,11 +817,13 @@ fn route_orthogonal_forward(
             } else {
                 vec![p0, Point::new(p0.x, simple_mid_y), Point::new(p1.x, simple_mid_y), p1]
             };
-            if polyline_is_clear(&simple_pts, &between_obs, margin) {
+            if polyline_is_clear(&simple_pts, &between_obs, margin)
+                && count_polyline_crossings(&simple_pts, existing_edges) == 0
+            {
                 return simple_pts;
             }
 
-            // Pick a guaranteed-clear vertical corridor X minimizing total Manhattan travel + container cuts!
+            // Evaluate every guaranteed-clear vertical corridor X + exit/entry rail height against existing edges!
             let blocked_x = merge_intervals(
                 between_obs
                     .iter()
@@ -829,20 +833,8 @@ fn route_orthogonal_forward(
             let hint_x = waypoints.and_then(|w| w.first().map(|pt| pt.0 + pair_bias));
             let lane_jit = if p1.x >= p0.x { 4.5 } else { -4.5 }
                 + alternating_offset(edge_ord % 3) * 2.0;
-            let corridor_x = pick_best_corridor(
-                p0.x,
-                p1.x,
-                hint_x,
-                &blocked_x,
-                lane_jit,
-                groups,
-                y_lo,
-                y_hi,
-                true,
-            );
+            let cands = collect_corridor_candidates(&blocked_x, lane_jit);
 
-            // Place exit horizontal rail right below source tier and entry rail right above target tier,
-            // ordering rails monotonically by horizontal travel direction to avoid double-crossings!
             let top_obs_y = between_obs.iter().map(|o| o.y).fold(f64::INFINITY, f64::min);
             let bot_obs_y = between_obs
                 .iter()
@@ -850,40 +842,59 @@ fn route_orthogonal_forward(
                 .fold(f64::NEG_INFINITY, f64::max);
 
             let dir_bias = if p1.x >= p0.x { -6.0 } else { 6.0 };
-            let (exit_y, enter_y) = if p0.y < p1.y {
-                let ey = repel_from_group_borders(
-                    safe_clamp(0.5 * (p0.y + top_obs_y) + dir_bias, p0.y + 12.0, top_obs_y - 10.0),
-                    p0.x.min(corridor_x),
-                    p0.x.max(corridor_x),
-                    groups,
-                    true,
-                    p0.y + 10.0,
-                    top_obs_y - 8.0,
-                );
-                let ny = repel_from_group_borders(
-                    safe_clamp(0.5 * (bot_obs_y + p1.y) + dir_bias, bot_obs_y + 10.0, p1.y - 12.0),
-                    p1.x.min(corridor_x),
-                    p1.x.max(corridor_x),
-                    groups,
-                    true,
-                    bot_obs_y + 8.0,
-                    p1.y - 10.0,
-                );
-                (ey, ny)
+            let mut best_pts = simple_pts;
+            let mut best_cost = if polyline_is_clear(&best_pts, &between_obs, margin) {
+                (count_polyline_crossings(&best_pts, existing_edges) as f64) * 380.0
+                    + (p0.x - p1.x).abs()
             } else {
-                let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + dir_bias, bot_obs_y + 10.0, p0.y - 12.0);
-                let ny = safe_clamp(0.5 * (top_obs_y + p1.y) + dir_bias, p1.y + 12.0, top_obs_y - 10.0);
-                (ey, ny)
+                f64::INFINITY
             };
 
-            return vec![
-                p0,
-                Point::new(p0.x, exit_y),
-                Point::new(corridor_x, exit_y),
-                Point::new(corridor_x, enter_y),
-                Point::new(p1.x, enter_y),
-                p1,
-            ];
+            for cx in cands {
+                for &rail_shift in &[0.0_f64, -10.0, 10.0] {
+                    let (exit_y, enter_y) = if p0.y < p1.y {
+                        let ey = repel_from_group_borders(
+                            safe_clamp(0.5 * (p0.y + top_obs_y) + dir_bias + rail_shift, p0.y + 10.0, top_obs_y - 8.0),
+                            p0.x.min(cx),
+                            p0.x.max(cx),
+                            groups,
+                            true,
+                            p0.y + 10.0,
+                            top_obs_y - 8.0,
+                        );
+                        let ny = repel_from_group_borders(
+                            safe_clamp(0.5 * (bot_obs_y + p1.y) + dir_bias + rail_shift, bot_obs_y + 8.0, p1.y - 10.0),
+                            p1.x.min(cx),
+                            p1.x.max(cx),
+                            groups,
+                            true,
+                            bot_obs_y + 8.0,
+                            p1.y - 10.0,
+                        );
+                        (ey, ny)
+                    } else {
+                        let ey = safe_clamp(0.5 * (p0.y + bot_obs_y) + dir_bias + rail_shift, bot_obs_y + 8.0, p0.y - 10.0);
+                        let ny = safe_clamp(0.5 * (top_obs_y + p1.y) + dir_bias + rail_shift, p1.y + 10.0, top_obs_y - 8.0);
+                        (ey, ny)
+                    };
+                    let cand_pts = vec![
+                        p0,
+                        Point::new(p0.x, exit_y),
+                        Point::new(cx, exit_y),
+                        Point::new(cx, enter_y),
+                        Point::new(p1.x, enter_y),
+                        p1,
+                    ];
+                    let cross = count_polyline_crossings(&cand_pts, existing_edges);
+                    let geo_cost = corridor_geo_cost(cx, p0.x, p1.x, hint_x, groups, y_lo, y_hi, true);
+                    let total_cost = (cross as f64) * 380.0 + geo_cost + rail_shift.abs() * 0.6;
+                    if total_cost < best_cost {
+                        best_cost = total_cost;
+                        best_pts = cand_pts;
+                    }
+                }
+            }
+            return best_pts;
         }
     } else if !src_side.is_vertical() && !dst_side.is_vertical() {
         let x_lo = p0.x.min(p1.x) + 6.0;
@@ -909,7 +920,9 @@ fn route_orthogonal_forward(
             } else {
                 vec![p0, Point::new(simple_mid_x, p0.y), Point::new(simple_mid_x, p1.y), p1]
             };
-            if polyline_is_clear(&simple_pts, &between_obs, margin) {
+            if polyline_is_clear(&simple_pts, &between_obs, margin)
+                && count_polyline_crossings(&simple_pts, existing_edges) == 0
+            {
                 return simple_pts;
             }
 
@@ -921,17 +934,7 @@ fn route_orthogonal_forward(
             );
             let hint_y = waypoints.and_then(|w| w.first().map(|pt| pt.1 + pair_bias));
             let lane_jit = alternating_offset(edge_ord % 5) * 4.5;
-            let corridor_y = pick_best_corridor(
-                p0.y,
-                p1.y,
-                hint_y,
-                &blocked_y,
-                lane_jit,
-                groups,
-                x_lo,
-                x_hi,
-                false,
-            );
+            let cands = collect_corridor_candidates(&blocked_y, lane_jit);
 
             let left_obs_x = between_obs.iter().map(|o| o.x).fold(f64::INFINITY, f64::min);
             let right_obs_x = between_obs
@@ -940,24 +943,40 @@ fn route_orthogonal_forward(
                 .fold(f64::NEG_INFINITY, f64::max);
 
             let rail_off = alternating_offset(edge_ord % 5) * 5.0;
-            let (exit_x, enter_x) = if p0.x < p1.x {
-                let ex = safe_clamp(0.5 * (p0.x + left_obs_x) + rail_off, p0.x + 12.0, left_obs_x - 10.0);
-                let nx = safe_clamp(0.5 * (right_obs_x + p1.x) + rail_off, right_obs_x + 10.0, p1.x - 12.0);
-                (ex, nx)
+            let mut best_pts = simple_pts;
+            let mut best_cost = if polyline_is_clear(&best_pts, &between_obs, margin) {
+                (count_polyline_crossings(&best_pts, existing_edges) as f64) * 380.0
+                    + (p0.y - p1.y).abs()
             } else {
-                let ex = safe_clamp(0.5 * (p0.x + right_obs_x) + rail_off, right_obs_x + 10.0, p0.x - 12.0);
-                let nx = safe_clamp(0.5 * (left_obs_x + p1.x) + rail_off, p1.x + 12.0, left_obs_x - 10.0);
-                (ex, nx)
+                f64::INFINITY
             };
-
-            return vec![
-                p0,
-                Point::new(exit_x, p0.y),
-                Point::new(exit_x, corridor_y),
-                Point::new(enter_x, corridor_y),
-                Point::new(enter_x, p1.y),
-                p1,
-            ];
+            for cy in cands {
+                let (exit_x, enter_x) = if p0.x < p1.x {
+                    let ex = safe_clamp(0.5 * (p0.x + left_obs_x) + rail_off, p0.x + 12.0, left_obs_x - 10.0);
+                    let nx = safe_clamp(0.5 * (right_obs_x + p1.x) + rail_off, right_obs_x + 10.0, p1.x - 12.0);
+                    (ex, nx)
+                } else {
+                    let ex = safe_clamp(0.5 * (p0.x + right_obs_x) + rail_off, right_obs_x + 10.0, p0.x - 12.0);
+                    let nx = safe_clamp(0.5 * (left_obs_x + p1.x) + rail_off, p1.x + 12.0, left_obs_x - 10.0);
+                    (ex, nx)
+                };
+                let cand_pts = vec![
+                    p0,
+                    Point::new(exit_x, p0.y),
+                    Point::new(exit_x, cy),
+                    Point::new(enter_x, cy),
+                    Point::new(enter_x, p1.y),
+                    p1,
+                ];
+                let cross = count_polyline_crossings(&cand_pts, existing_edges);
+                let geo_cost = corridor_geo_cost(cy, p0.y, p1.y, hint_y, groups, x_lo, x_hi, false);
+                let total_cost = (cross as f64) * 380.0 + geo_cost;
+                if total_cost < best_cost {
+                    best_cost = total_cost;
+                    best_pts = cand_pts;
+                }
+            }
+            return best_pts;
         }
     }
 
@@ -971,7 +990,7 @@ fn route_orthogonal_forward(
         return vec![p0, Point::new(p1.x, p0.y)];
     }
 
-    // Standard adjacent-rank orthogonal 3-segment channel routing with container-border repulsion!
+    // Standard adjacent-rank orthogonal 3-segment channel routing with crossing-aware rail selection!
     if src_side.is_vertical() && dst_side.is_vertical() {
         let raw_mid_y = 0.5 * (p0.y + p1.y) + pair_bias;
         let bucket = (raw_mid_y / 14.0).round() as i32;
@@ -980,21 +999,39 @@ fn route_orthogonal_forward(
         let nudge = alternating_offset(slot) * 10.0;
         let lo = p0.y.min(p1.y) + 14.0;
         let hi = p0.y.max(p1.y) - 14.0;
-        let mid_y = if lo < hi {
-            let clamped = (raw_mid_y + nudge).clamp(lo, hi);
-            repel_from_group_borders(
-                clamped,
+        if lo < hi {
+            let base = repel_from_group_borders(
+                (raw_mid_y + nudge).clamp(lo, hi),
                 p0.x.min(p1.x),
                 p0.x.max(p1.x),
                 groups,
                 true,
                 lo,
                 hi,
-            )
+            );
+            let mut best_y = base;
+            let mut best_cost = f64::INFINITY;
+            for &delta in &[0.0_f64, -10.0, 10.0, -20.0, 20.0] {
+                let cy = repel_from_group_borders(
+                    (base + delta).clamp(lo, hi),
+                    p0.x.min(p1.x),
+                    p0.x.max(p1.x),
+                    groups,
+                    true,
+                    lo,
+                    hi,
+                );
+                let cand = [p0, Point::new(p0.x, cy), Point::new(p1.x, cy), p1];
+                let c = (count_polyline_crossings(&cand, existing_edges) as f64) * 300.0 + delta.abs() * 0.5;
+                if c < best_cost {
+                    best_cost = c;
+                    best_y = cy;
+                }
+            }
+            vec![p0, Point::new(p0.x, best_y), Point::new(p1.x, best_y), p1]
         } else {
-            raw_mid_y
-        };
-        vec![p0, Point::new(p0.x, mid_y), Point::new(p1.x, mid_y), p1]
+            vec![p0, Point::new(p0.x, raw_mid_y), Point::new(p1.x, raw_mid_y), p1]
+        }
     } else if !src_side.is_vertical() && !dst_side.is_vertical() {
         let raw_mid_x = 0.5 * (p0.x + p1.x) + pair_bias;
         let bucket = (raw_mid_x / 14.0).round() as i32;
@@ -1003,21 +1040,39 @@ fn route_orthogonal_forward(
         let nudge = alternating_offset(slot) * 10.0;
         let lo = p0.x.min(p1.x) + 14.0;
         let hi = p0.x.max(p1.x) - 14.0;
-        let mid_x = if lo < hi {
-            let clamped = (raw_mid_x + nudge).clamp(lo, hi);
-            repel_from_group_borders(
-                clamped,
+        if lo < hi {
+            let base = repel_from_group_borders(
+                (raw_mid_x + nudge).clamp(lo, hi),
                 p0.y.min(p1.y),
                 p0.y.max(p1.y),
                 groups,
                 false,
                 lo,
                 hi,
-            )
+            );
+            let mut best_x = base;
+            let mut best_cost = f64::INFINITY;
+            for &delta in &[0.0_f64, -10.0, 10.0, -20.0, 20.0] {
+                let cx = repel_from_group_borders(
+                    (base + delta).clamp(lo, hi),
+                    p0.y.min(p1.y),
+                    p0.y.max(p1.y),
+                    groups,
+                    false,
+                    lo,
+                    hi,
+                );
+                let cand = [p0, Point::new(cx, p0.y), Point::new(cx, p1.y), p1];
+                let c = (count_polyline_crossings(&cand, existing_edges) as f64) * 300.0 + delta.abs() * 0.5;
+                if c < best_cost {
+                    best_cost = c;
+                    best_x = cx;
+                }
+            }
+            vec![p0, Point::new(best_x, p0.y), Point::new(best_x, p1.y), p1]
         } else {
-            raw_mid_x
-        };
-        vec![p0, Point::new(mid_x, p0.y), Point::new(mid_x, p1.y), p1]
+            vec![p0, Point::new(raw_mid_x, p0.y), Point::new(raw_mid_x, p1.y), p1]
+        }
     } else {
         // L-shape perpendicular connection
         if src_side.is_vertical() {
@@ -1269,18 +1324,7 @@ fn merge_intervals(mut ivs: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     out
 }
 
-#[allow(clippy::too_many_arguments)]
-fn pick_best_corridor(
-    c0: f64,
-    c1: f64,
-    hint: Option<f64>,
-    blocked: &[(f64, f64)],
-    jitter: f64,
-    groups: &[LayoutGroup],
-    span_lo: f64,
-    span_hi: f64,
-    vertical_corridor: bool,
-) -> f64 {
+fn collect_corridor_candidates(blocked: &[(f64, f64)], jitter: f64) -> Vec<f64> {
     let mut cands = Vec::new();
     if let Some(&(lo, _)) = blocked.first() {
         cands.push(lo - 14.0 - jitter.abs());
@@ -1298,52 +1342,84 @@ fn pick_best_corridor(
             cands.push(mid + jitter.clamp(-max_jit, max_jit));
         }
     }
-    if cands.is_empty() {
-        return 0.5 * (c0 + c1);
-    }
-
     cands
-        .into_iter()
-        .min_by(|&a, &b| {
-            let score = |x: f64| -> f64 {
-                // True Manhattan travel distance `|c0 - x| + |x - c1|`
-                let mut cost = (c0 - x).abs() + (x - c1).abs();
-                if let Some(h) = hint {
-                    cost += (x - h).abs() * 0.25;
+}
+
+#[allow(clippy::too_many_arguments)]
+fn corridor_geo_cost(
+    x: f64,
+    c0: f64,
+    c1: f64,
+    hint: Option<f64>,
+    groups: &[LayoutGroup],
+    span_lo: f64,
+    span_hi: f64,
+    vertical_corridor: bool,
+) -> f64 {
+    let mut cost = (c0 - x).abs() + (x - c1).abs();
+    if let Some(h) = hint {
+        cost += (x - h).abs() * 0.20;
+    }
+    for g in groups {
+        let overlaps_span = if vertical_corridor {
+            g.rect.bottom() > span_lo && g.rect.y < span_hi
+        } else {
+            g.rect.right() > span_lo && g.rect.x < span_hi
+        };
+        if !overlaps_span {
+            continue;
+        }
+        let (g_lo, g_hi) = if vertical_corridor {
+            (g.rect.x, g.rect.right())
+        } else {
+            (g.rect.y, g.rect.bottom())
+        };
+        let inside_g = x > g_lo + 4.0 && x < g_hi - 4.0;
+        let c0_in = c0 >= g_lo && c0 <= g_hi;
+        let c1_in = c1 >= g_lo && c1 <= g_hi;
+        if inside_g && (!c0_in || !c1_in) {
+            cost += 90.0;
+        }
+        if (x - g_lo).abs() < 8.0 || (x - g_hi).abs() < 8.0 {
+            cost += 60.0;
+        }
+    }
+    cost
+}
+
+fn count_polyline_crossings(cand: &[Point], existing: &[LayoutEdge]) -> usize {
+    let mut hits = 0usize;
+    for s1 in cand.windows(2) {
+        let (a, b) = (s1[0], s1[1]);
+        for e in existing {
+            for s2 in e.points.windows(2) {
+                if segs_cross(a, b, s2[0], s2[1]) {
+                    hits += 1;
                 }
-                // Strongly prefer corridors that avoid cutting through unrelated intermediate containers
-                for g in groups {
-                    let overlaps_span = if vertical_corridor {
-                        g.rect.bottom() > span_lo && g.rect.y < span_hi
-                    } else {
-                        g.rect.right() > span_lo && g.rect.x < span_hi
-                    };
-                    if !overlaps_span {
-                        continue;
-                    }
-                    let (g_lo, g_hi) = if vertical_corridor {
-                        (g.rect.x, g.rect.right())
-                    } else {
-                        (g.rect.y, g.rect.bottom())
-                    };
-                    let inside_g = x > g_lo + 4.0 && x < g_hi - 4.0;
-                    let c0_in = c0 >= g_lo && c0 <= g_hi;
-                    let c1_in = c1 >= g_lo && c1 <= g_hi;
-                    if inside_g && (!c0_in || !c1_in) {
-                        cost += 90.0;
-                    }
-                    // Penalize riding directly along a container's outer border
-                    if (x - g_lo).abs() < 8.0 || (x - g_hi).abs() < 8.0 {
-                        cost += 60.0;
-                    }
-                }
-                cost
-            };
-            score(a)
-                .partial_cmp(&score(b))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .unwrap_or(0.5 * (c0 + c1))
+            }
+        }
+    }
+    hits
+}
+
+fn segs_cross(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let eps = 1.5;
+    if a.dist(c) < eps || a.dist(d) < eps || b.dist(c) < eps || b.dist(d) < eps {
+        return false;
+    }
+    if a.x.max(b.x) < c.x.min(d.x) - 0.1
+        || c.x.max(d.x) < a.x.min(b.x) - 0.1
+        || a.y.max(b.y) < c.y.min(d.y) - 0.1
+        || c.y.max(d.y) < a.y.min(b.y) - 0.1
+    {
+        return false;
+    }
+    let cross = |p: Point, q: Point, r: Point| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    let o1 = cross(a, b, c);
+    let o2 = cross(a, b, d);
+    let o3 = cross(c, d, a);
+    let o4 = cross(c, d, b);
+    (o1 * o2 < -1e-6) && (o3 * o4 < -1e-6)
 }
 
 fn pick_clear_corridor(orig: f64, blocked: &[(f64, f64)], jitter: f64) -> f64 {
