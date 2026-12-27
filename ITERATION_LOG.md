@@ -188,3 +188,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v3.3.0 — Zero-Dependency Structured JSON Graph IR Input (`json_input`)
 - Implemented zero-dependency recursive-descent JSON parser & `Diagram` mapper (`rulen-parse::json_input`) auto-detected in `rulen_parse::parse()`, allowing LLMs with Structured Output mode to emit 100% syntax-error-free JSON graph objects (nodes, nested groups, ER fields, sequence participants/messages, edges, themes, sketch) and convert seamlessly via `rulen convert`.
 - Added `examples/11_json_graph_agent.json` showcasing the AI Structured JSON -> Multimodal Vision MCP feedback loop.
+
+## v3.4.0 — Native Graphviz DOT (`digraph`/`graph`) Drop-In Compatibility Parser
+- Implemented zero-dependency Graphviz DOT lexer & recursive parser (`rulen-parse::dot`) auto-detected in `rulen_parse::parse()`, supporting `digraph`/`graph`, `rankdir`, arbitrary-depth `subgraph cluster_*`, node shapes (`cylinder`, `diamond`, `parallelogram`, `ellipse`, `hexagon`, `note`), chained edges, dashed/dotted/bold styles, `\n` title+subtitle splitting, and automatic icon/tone enrichment.
+- Verified direct zero-rewrite rendering of `bench/microservices.dot` via `rulen render bench/microservices.dot --autofix`.

@@ -1,6 +1,7 @@
 //! Parser for `rulen` native DSL, Mermaid subsets, Graphviz DOT, and structured JSON Graph IR,
 //! plus canonical DSL formatter and AI-friendly self-healing diagnostics.
 
+pub mod dot;
 pub mod format;
 pub mod json_input;
 pub mod mermaid;
@@ -93,11 +94,13 @@ pub fn preprocess_input(input: &str) -> String {
     input.trim_start_matches('\u{FEFF}').to_string()
 }
 
-/// Auto-detect Structured JSON, Mermaid, or Native `rulen` DSL and parse into a `Diagram` IR.
+/// Auto-detect Structured JSON, Graphviz DOT, Mermaid, or Native `rulen` DSL and parse into a `Diagram` IR.
 pub fn parse(input: &str) -> Result<Diagram, ParseError> {
     let cleaned = preprocess_input(input);
     let res = if json_input::is_json_graph(&cleaned) {
         json_input::parse_json_graph(&cleaned)
+    } else if dot::is_dot(&cleaned) {
+        dot::parse_dot(&cleaned)
     } else if mermaid::is_mermaid(&cleaned) {
         mermaid::parse_mermaid(&cleaned)
     } else {
