@@ -354,6 +354,8 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         start_arrow: ArrowKind::None,
                         end_arrow: *arrow,
                         tone: *tone,
+                        custom_stroke: None,
+                        custom_stroke_width: None,
                         points: pts,
                         corner_radius: 8.0,
                         is_self_loop: true,
@@ -401,6 +403,8 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
                         start_arrow: ArrowKind::None,
                         end_arrow: *arrow,
                         tone: *tone,
+                        custom_stroke: None,
+                        custom_stroke_width: None,
                         points: vec![Point::new(x0, arrow_y), Point::new(x1, arrow_y)],
                         corner_radius: 0.0,
                         is_self_loop: false,
@@ -548,6 +552,9 @@ pub fn layout_sequence(diag: &Diagram, seed: u64) -> LayoutScene {
         seq_blocks,
         dividers,
         notes,
+        timeline_sections: Vec::new(),
+        timeline_cols: Vec::new(),
+        gantt: None,
         seed_used: seed,
     }
 }

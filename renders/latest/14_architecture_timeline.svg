@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="803" height="386" viewBox="0 0 803.0 386.0" fill="none">
+  <defs>
+    <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+    <pattern id="bg-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.05" fill="rgba(148,163,184,0.133)"/>
+    </pattern>
+    <linearGradient id="grad-neutral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161B26"/>
+      <stop offset="100%" stop-color="#121620"/>
+    </linearGradient>
+    <linearGradient id="grad-primary" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#252B43"/>
+      <stop offset="100%" stop-color="#1B1F31"/>
+    </linearGradient>
+    <linearGradient id="grad-accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#183542"/>
+      <stop offset="100%" stop-color="#132530"/>
+    </linearGradient>
+    <linearGradient id="grad-success" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1A3536"/>
+      <stop offset="100%" stop-color="#15252A"/>
+    </linearGradient>
+    <linearGradient id="grad-warning" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#363226"/>
+      <stop offset="100%" stop-color="#252420"/>
+    </linearGradient>
+    <linearGradient id="grad-danger" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#362731"/>
+      <stop offset="100%" stop-color="#241D26"/>
+    </linearGradient>
+    <linearGradient id="grad-info" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#202E44"/>
+      <stop offset="100%" stop-color="#182131"/>
+    </linearGradient>
+    <linearGradient id="grad-muted" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#282E3A"/>
+      <stop offset="100%" stop-color="#1C212C"/>
+    </linearGradient>
+  </defs>
+  <rect width="803.0" height="386.0" fill="#0B0E14"/>
+  <rect width="803.0" height="386.0" fill="url(#bg-grid)"/>
+  <g id="header">
+    <rect x="34" y="24" width="4" height="22.0" rx="2" fill="#818CF8"/>
+    <text x="48" y="42" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.02em" fill="#F1F5F9">rulen Architecture Evolution (v1.0 → v4.2)</text>
+    <line x1="34" y1="58.0" x2="769.0" y2="58.0" stroke="#232B3D" stroke-width="1" opacity="0.6"/>
+  </g>
+  <g id="timeline">
+    <rect x="44.0" y="80.0" width="338.0" height="34.0" rx="10" fill="#141826" stroke="#515B96" stroke-width="1.2"/>
+    <rect x="45.5" y="86.0" width="4" height="22.0" rx="2" fill="#818CF8"/>
+    <text x="58.0" y="101.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="700" fill="#A7AFFA">Foundation</text>
+    <rect x="408.0" y="80.0" width="343.0" height="34.0" rx="10" fill="#0D1E25" stroke="#267A91" stroke-width="1.2"/>
+    <rect x="409.5" y="86.0" width="4" height="22.0" rx="2" fill="#22D3EE"/>
+    <text x="422.0" y="101.2" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="700" fill="#64E0F3">AI &amp; Interop</text>
+    <line x1="56.0" y1="162.0" x2="746.1" y2="162.0" stroke="#232B3D" stroke-width="3" stroke-linecap="round"/>
+    <polygon points="755.1,162.0 744.1,156.5 744.1,167.5" fill="#818CF8"/>
+    <line x1="122.0" y1="177.0" x2="122.0" y2="304.0" stroke="#606AB4" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <rect x="74.0" y="147.0" width="96.0" height="30.0" rx="15" fill="#818CF8" stroke="#606AB4" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="122.0" y="166.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">v1.0 Core</text>
+    <rect x="44.0" y="204.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="45.5" y="211.0" width="3.5" height="24.0" rx="1.75" fill="#818CF8"/>
+    <text x="57.0" y="226.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Pure-Rust Sugiyama</text>
+    <rect x="44.0" y="254.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="45.5" y="261.0" width="3.5" height="24.0" rx="1.75" fill="#818CF8"/>
+    <text x="57.0" y="276.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Zero External Crates</text>
+    <rect x="44.0" y="304.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="45.5" y="311.0" width="3.5" height="24.0" rx="1.75" fill="#818CF8"/>
+    <text x="57.0" y="326.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">SVG + SDF PNG Engine</text>
+    <line x1="304.0" y1="177.0" x2="304.0" y2="304.0" stroke="#606AB4" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <rect x="255.2" y="147.0" width="97.6" height="30.0" rx="15" fill="#818CF8" stroke="#606AB4" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="304.0" y="166.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">v2.0 Studio</text>
+    <rect x="226.0" y="204.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="227.5" y="211.0" width="3.5" height="24.0" rx="1.75" fill="#818CF8"/>
+    <text x="239.0" y="226.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">6 Curated Themes</text>
+    <rect x="226.0" y="254.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="227.5" y="261.0" width="3.5" height="24.0" rx="1.75" fill="#818CF8"/>
+    <text x="239.0" y="276.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">36 Vector Tech Icons</text>
+    <rect x="226.0" y="304.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-primary)" stroke="#606AB4" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="227.5" y="311.0" width="3.5" height="24.0" rx="1.75" fill="#818CF8"/>
+    <text x="239.0" y="326.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">TrueType Latin + CJK</text>
+    <line x1="486.0" y1="177.0" x2="486.0" y2="304.0" stroke="#2596AE" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <rect x="433.8" y="147.0" width="104.4" height="30.0" rx="15" fill="#22D3EE" stroke="#2596AE" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="486.0" y="166.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="700" fill="#0B0E14">v3.x Agentic</text>
+    <rect x="408.0" y="204.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="409.5" y="211.0" width="3.5" height="24.0" rx="1.75" fill="#22D3EE"/>
+    <text x="421.0" y="226.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Vision MCP image/png</text>
+    <rect x="408.0" y="254.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="409.5" y="261.0" width="3.5" height="24.0" rx="1.75" fill="#22D3EE"/>
+    <text x="421.0" y="276.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Structured JSON IR</text>
+    <rect x="408.0" y="304.0" width="156.0" height="38.0" rx="10.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="409.5" y="311.0" width="3.5" height="24.0" rx="1.75" fill="#22D3EE"/>
+    <text x="421.0" y="326.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Graphviz .dot + WASM</text>
+    <line x1="670.5" y1="177.0" x2="670.5" y2="304.0" stroke="#2596AE" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <rect x="620.9" y="147.0" width="99.1" height="30.0" rx="15" fill="#22D3EE" stroke="#2596AE" stroke-width="1.6" filter="url(#card-shadow)"/>
+    <text x="670.5" y="166.2" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="12" font-weight="700" fill="#0B0E14">v4.2 GitHub</text>
+    <rect x="590.0" y="204.0" width="161.0" height="38.0" rx="10.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="591.5" y="211.0" width="3.5" height="24.0" rx="1.75" fill="#22D3EE"/>
+    <text x="603.0" y="226.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Full classDef &amp; linkStyle</text>
+    <rect x="590.0" y="254.0" width="161.0" height="38.0" rx="10.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="591.5" y="261.0" width="3.5" height="24.0" rx="1.75" fill="#22D3EE"/>
+    <text x="603.0" y="276.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">Timeline &amp; Gantt Engine</text>
+    <rect x="590.0" y="304.0" width="161.0" height="38.0" rx="10.0" fill="url(#grad-accent)" stroke="#2596AE" stroke-width="1.35" filter="url(#card-shadow)"/>
+    <rect x="591.5" y="311.0" width="3.5" height="24.0" rx="1.75" fill="#22D3EE"/>
+    <text x="603.0" y="326.9" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif" font-size="11.5" font-weight="500" fill="#F1F5F9">3-OS Prebuilt Releases</text>
+  </g>
+</svg>

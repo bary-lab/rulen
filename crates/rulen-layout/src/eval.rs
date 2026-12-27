@@ -58,7 +58,7 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
         }
     }
 
-    // 3. Edge segments slicing through non-endpoint node bodies
+    // 3. Edge segments slicing through non-endpoint node bodies (strict 0-inset border check!)
     let mut edge_node_crossings = 0usize;
     for e in &scene.edges {
         for s in 0..e.points.len().saturating_sub(1) {
@@ -68,7 +68,7 @@ pub fn evaluate_scene(scene: &LayoutScene) -> LayoutEval {
                 if n.id == e.from || n.id == e.to {
                     continue;
                 }
-                if segment_intersects_rect(a, b, n.rect.inset(2.0)) {
+                if segment_intersects_rect(a, b, n.rect) {
                     edge_node_crossings += 1;
                 }
             }

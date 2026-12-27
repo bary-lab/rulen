@@ -1,0 +1,19 @@
+%%{init: {'theme': 'linear-dark'}}%%
+gantt
+    title rulen v4.2 Engineering Roadmap · 2026 Q1-Q2
+    dateFormat YYYY-MM-DD
+
+    section Core Engine
+    Sugiyama & Brandes-Kopf   :done, core1, 2026-01-05, 18d
+    Crossing-Aware Router     :done, core2, after core1, 14d
+    ER Obstacle Clearance     :active, core3, after core2, 10d
+
+    section GitHub Mermaid Compat
+    classDef / style / linkStyle :done, mmd1, 2026-01-20, 14d
+    Timeline & Gantt Dialect     :active, mmd2, after mmd1, 12d
+    v4.2 Release Freeze          :milestone, m1, after mmd2, 0d
+
+    section Distribution & AI
+    3-OS CI & Prebuilt Archives  :crit, dist1, 2026-02-08, 12d
+    WASM Edge & Vision MCP       :dist2, after dist1, 14d
+    GA Launch v4.2.0             :crit, milestone, m2, after dist2, 0d

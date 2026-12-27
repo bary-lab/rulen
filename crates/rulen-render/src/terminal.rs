@@ -265,6 +265,12 @@ fn mask_to_char(m: u8, dashed: bool, ascii: bool) -> char {
 }
 
 pub fn render_terminal(scene: &LayoutScene, ascii: bool) -> String {
+    if !scene.timeline_cols.is_empty() {
+        return render_terminal_timeline(scene, ascii);
+    }
+    if let Some(ref gantt) = scene.gantt {
+        return render_terminal_gantt(scene, gantt, ascii);
+    }
     let sx = 1.0 / 8.0;
     let sy = 1.0 / 17.5;
 
@@ -447,4 +453,102 @@ fn rect_to_grid(
     let x1 = to_x(r.right()).max(x0 + 4);
     let y1 = to_y(r.bottom()).max(y0 + 2);
     (x0, y0, x1, y1)
+}
+
+fn sanitize_term_str(s: &str, ascii: bool) -> String {
+    if !ascii {
+        return s.to_string();
+    }
+    s.chars()
+        .map(|ch| {
+            if ch.is_ascii() {
+                ch
+            } else {
+                match ch {
+                    '·' | '•' => '.',
+                    '—' | '–' => '-',
+                    '→' => '>',
+                    '←' => '<',
+                    _ => '?',
+                }
+            }
+        })
+        .collect()
+}
+
+fn render_terminal_timeline(scene: &LayoutScene, ascii: bool) -> String {
+    let mut out = String::new();
+    if let Some(ref title) = scene.title {
+        out.push_str(&sanitize_term_str(title, ascii));
+        out.push('\n');
+    }
+    let bullet = if ascii { "*" } else { "●" };
+    let stem = if ascii { "|" } else { "│" };
+    let arrow = if ascii { "->" } else { "─▸" };
+    let mut last_sec: Option<&str> = None;
+    for col in &scene.timeline_cols {
+        if col.section.as_deref() != last_sec {
+            if let Some(ref sec) = col.section {
+                out.push_str(&format!("\n[{}]\n", sanitize_term_str(sec, ascii)));
+            }
+            last_sec = col.section.as_deref();
+        }
+        out.push_str(&format!(
+            "  {bullet} {} {arrow}\n",
+            sanitize_term_str(&col.period_label, ascii)
+        ));
+        for (_, lines) in &col.event_cards {
+            out.push_str(&format!(
+                "  {stem}   - {}\n",
+                sanitize_term_str(&lines.join(" "), ascii)
+            ));
+        }
+    }
+    if out.is_empty() {
+        out.push_str("(empty timeline)\n");
+    }
+    out
+}
+
+fn render_terminal_gantt(
+    scene: &LayoutScene,
+    gantt: &rulen_ast::LayoutGanttChart,
+    ascii: bool,
+) -> String {
+    let mut out = String::new();
+    if let Some(ref title) = scene.title {
+        out.push_str(&sanitize_term_str(title, ascii));
+        out.push('\n');
+    }
+    let grid_x = gantt.chart_rect.x + gantt.label_col_w;
+    let grid_w = (gantt.chart_rect.w - gantt.label_col_w).max(1.0);
+    let track_cols = 42usize;
+    let fill_ch = if ascii { '#' } else { '█' };
+    let mile_ch = if ascii { '*' } else { '◆' };
+    let dot_ch = if ascii { '.' } else { '·' };
+
+    for b in &gantt.bars {
+        let mut track = vec![dot_ch; track_cols];
+        let s_col = (((b.bar_rect.x - grid_x) / grid_w) * (track_cols as f64))
+            .round()
+            .clamp(0.0, (track_cols - 1) as f64) as usize;
+        if b.is_milestone {
+            track[s_col] = mile_ch;
+        } else {
+            let e_col = (((b.bar_rect.right() - grid_x) / grid_w) * (track_cols as f64))
+                .ceil()
+                .clamp((s_col + 1) as f64, track_cols as f64) as usize;
+            for cell in &mut track[s_col..e_col] {
+                *cell = fill_ch;
+            }
+        }
+        let bar_s: String = track.into_iter().collect();
+        let lbl = sanitize_term_str(&b.label, ascii);
+        let meta = sanitize_term_str(&b.meta_label, ascii);
+        out.push_str(&format!("{lbl:<24} |{bar_s}| {meta}\n"));
+    }
+    if out.is_empty() {
+        out.push_str("(empty gantt)\n");
+    }
+    out
 }

@@ -4,6 +4,7 @@ pub mod containers;
 pub mod eval;
 pub mod grid;
 pub mod metrics;
+pub mod roadmap;
 pub mod routing;
 pub mod sequence;
 pub mod sugiyama;
@@ -16,6 +17,7 @@ use rulen_ast::{
 };
 
 use crate::grid::layout_grid;
+use crate::roadmap::{layout_gantt, layout_timeline};
 use crate::routing::route_edges;
 use crate::sequence::layout_sequence;
 use crate::sugiyama::{run_sugiyama, SugiyamaConfig};
@@ -24,6 +26,8 @@ pub fn layout(diagram: &Diagram, seed: u64) -> LayoutScene {
     match diagram.kind {
         DiagramKind::Sequence => return layout_sequence(diagram, seed),
         DiagramKind::Grid => return layout_grid(diagram, seed),
+        DiagramKind::Timeline => return layout_timeline(diagram, seed),
+        DiagramKind::Gantt => return layout_gantt(diagram, seed),
         _ => {}
     }
 
@@ -173,6 +177,9 @@ pub(crate) fn finalize_scene(
         seq_blocks: Vec::new(),
         dividers: Vec::new(),
         notes: Vec::new(),
+        timeline_sections: Vec::new(),
+        timeline_cols: Vec::new(),
+        gantt: None,
         seed_used: seed,
     }
 }
@@ -281,5 +288,109 @@ mod tests {
         assert!(vpc.rect.y <= k8s.rect.y);
         assert!(vpc.rect.right() >= k8s.rect.right());
         assert!(vpc.rect.bottom() >= k8s.rect.bottom());
+    }
+
+    #[test]
+    fn er_orthogonal_routing_clears_non_endpoint_tables_with_margin() {
+        use rulen_ast::{ArrowKind, NodeShape, TableField};
+
+        let make_tbl = |id: &str, cols: &[(&str, &str, bool, bool)], ord: usize| {
+            let mut n = Node::new(id, id, ord);
+            n.shape = NodeShape::Table;
+            n.subtitle = Some(format!("core.{id}"));
+            n.fields = cols
+                .iter()
+                .map(|&(name, ty, pk, fk)| TableField {
+                    name: name.to_string(),
+                    ty: ty.to_string(),
+                    pk,
+                    fk,
+                    uk: false,
+                    nullable: false,
+                    comment: None,
+                })
+                .collect();
+            n
+        };
+
+        // Wider intermediate `addresses` table sitting between `orders` and `shipments`
+        let mut d = Diagram {
+            kind: DiagramKind::Er,
+            direction: Direction::Lr,
+            ..Diagram::default()
+        };
+        d.nodes.push(make_tbl(
+            "orders",
+            &[("id", "uuid", true, false), ("total_cents", "bigint", false, false)],
+            0,
+        ));
+        d.nodes.push(make_tbl(
+            "addresses",
+            &[
+                ("id", "uuid", true, false),
+                ("order_id", "uuid", false, true),
+                ("full_international_shipping_street_address", "varchar(255)", false, false),
+            ],
+            1,
+        ));
+        d.nodes.push(make_tbl(
+            "shipments",
+            &[
+                ("id", "uuid", true, false),
+                ("order_id", "uuid", false, true),
+                ("address_id", "uuid", false, true),
+            ],
+            2,
+        ));
+        let mut e1 = Edge::new(0, "orders", "addresses");
+        e1.start_arrow = ArrowKind::CrowOne;
+        e1.end_arrow = ArrowKind::CrowZeroMany;
+        let mut e2 = Edge::new(1, "addresses", "shipments");
+        e2.start_arrow = ArrowKind::CrowOne;
+        e2.end_arrow = ArrowKind::CrowZeroMany;
+        let mut e3 = Edge::new(2, "orders", "shipments");
+        e3.start_arrow = ArrowKind::CrowOne;
+        e3.end_arrow = ArrowKind::CrowZeroOne;
+        d.edges.extend([e1, e2, e3]);
+
+        let scene = layout(&d, 0);
+        let ev = evaluate_scene(&scene);
+        assert_eq!(ev.node_overlaps, 0);
+        assert_eq!(ev.edge_node_crossings, 0, "ER connector clipped a non-endpoint table!");
+
+        // Also assert every ER connector maintains >= 4px clearance from non-endpoint table borders
+        // and never attaches inside a table header band
+        for e in &scene.edges {
+            for w in e.points.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                for n in &scene.nodes {
+                    if n.id == e.from || n.id == e.to {
+                        continue;
+                    }
+                    let expanded = n.rect.expand(4.0);
+                    let hits_x = a.x.max(b.x) > expanded.x && a.x.min(b.x) < expanded.right();
+                    let hits_y = a.y.max(b.y) > expanded.y && a.y.min(b.y) < expanded.bottom();
+                    assert!(
+                        !(hits_x && hits_y),
+                        "edge {}->{} grazed non-endpoint table {}",
+                        e.from,
+                        e.to,
+                        n.id
+                    );
+                }
+            }
+            for (ep_id, pt) in [(&e.from, e.points.first()), (&e.to, e.points.last())] {
+                if let (Some(n), Some(p)) = (scene.nodes.iter().find(|x| &x.id == ep_id), pt) {
+                    let hdr_h = if n.subtitle.is_some() { 50.0 } else { 38.0 };
+                    assert!(
+                        p.y >= n.rect.y + hdr_h,
+                        "ER connector on {} landed inside table header (y={:.1} < {:.1})",
+                        n.id,
+                        p.y,
+                        n.rect.y + hdr_h
+                    );
+                }
+            }
+        }
     }
 }

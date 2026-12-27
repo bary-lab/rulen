@@ -18,12 +18,14 @@ pub fn render_html(scene: &LayoutScene, theme: &Theme) -> String {
     let muted = theme.text_secondary.to_hex();
     let accent = theme.primary.to_hex();
 
-    // Serialize lightweight node/edge metadata JSON for the click inspector & search bar
+    // Serialize lightweight node/edge/roadmap metadata JSON for the click inspector & search bar
     let mut nodes_json = String::from("[");
-    for (i, n) in scene.nodes.iter().enumerate() {
-        if i > 0 {
+    let mut item_count = 0usize;
+    for n in &scene.nodes {
+        if item_count > 0 {
             nodes_json.push(',');
         }
+        item_count += 1;
         let _ = write!(
             nodes_json,
             r#"{{"id":{},"label":{},"sub":{},"badge":{},"x":{:.1},"y":{:.1},"w":{:.1},"h":{:.1}}}"#,
@@ -36,6 +38,46 @@ pub fn render_html(scene: &LayoutScene, theme: &Theme) -> String {
             n.rect.w,
             n.rect.h
         );
+    }
+    for col in &scene.timeline_cols {
+        for (ei, (cr, lines)) in col.event_cards.iter().enumerate() {
+            if item_count > 0 {
+                nodes_json.push(',');
+            }
+            item_count += 1;
+            let _ = write!(
+                nodes_json,
+                r#"{{"id":{},"label":{},"sub":{},"badge":{},"x":{:.1},"y":{:.1},"w":{:.1},"h":{:.1}}}"#,
+                js_str(&format!("tl_{}_{ei}", col.period_label)),
+                js_str(&lines.join(" ")),
+                js_str(col.section.as_deref().unwrap_or("")),
+                js_str(&col.period_label),
+                cr.x,
+                cr.y,
+                cr.w,
+                cr.h
+            );
+        }
+    }
+    if let Some(ref gantt) = scene.gantt {
+        for b in &gantt.bars {
+            if item_count > 0 {
+                nodes_json.push(',');
+            }
+            item_count += 1;
+            let _ = write!(
+                nodes_json,
+                r#"{{"id":{},"label":{},"sub":{},"badge":{},"x":{:.1},"y":{:.1},"w":{:.1},"h":{:.1}}}"#,
+                js_str(&b.id),
+                js_str(&b.label),
+                js_str(if b.is_milestone { "Milestone" } else { "Task" }),
+                js_str(&b.meta_label),
+                b.bar_rect.x,
+                b.bar_rect.y,
+                b.bar_rect.w,
+                b.bar_rect.h
+            );
+        }
     }
     nodes_json.push(']');
 

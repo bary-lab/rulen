@@ -11,6 +11,8 @@ pub enum DiagramKind {
     State,
     Er,
     Grid,
+    Timeline,
+    Gantt,
 }
 
 impl DiagramKind {
@@ -21,6 +23,8 @@ impl DiagramKind {
             "state" | "fsm" | "statediagram" | "statediagram-v2" => Some(Self::State),
             "er" | "erd" | "erdiagram" | "schema" => Some(Self::Er),
             "grid" | "tier" | "tiers" | "layered" | "layers" => Some(Self::Grid),
+            "timeline" | "roadmap" => Some(Self::Timeline),
+            "gantt" | "schedule" => Some(Self::Gantt),
             _ => None,
         }
     }
@@ -32,6 +36,8 @@ impl DiagramKind {
             Self::State => "state",
             Self::Er => "er",
             Self::Grid => "grid",
+            Self::Timeline => "timeline",
+            Self::Gantt => "gantt",
         }
     }
 }
@@ -234,6 +240,9 @@ pub struct Node {
     pub tone: Tone,
     pub custom_fill: Option<String>,
     pub custom_stroke: Option<String>,
+    pub custom_text: Option<String>,
+    pub custom_stroke_width: Option<f64>,
+    pub custom_dashed: bool,
     pub parent: Option<String>,
     pub fields: Vec<TableField>,
     pub order: usize,
@@ -254,6 +263,9 @@ impl Node {
             tone: Tone::Neutral,
             custom_fill: None,
             custom_stroke: None,
+            custom_text: None,
+            custom_stroke_width: None,
+            custom_dashed: false,
             parent: None,
             fields: Vec::new(),
             order,
@@ -309,6 +321,8 @@ pub struct Edge {
     pub start_arrow: ArrowKind,
     pub end_arrow: ArrowKind,
     pub tone: Tone,
+    pub custom_stroke: Option<String>,
+    pub custom_stroke_width: Option<f64>,
     pub weight: u32,
 }
 
@@ -323,6 +337,8 @@ impl Edge {
             start_arrow: ArrowKind::None,
             end_arrow: ArrowKind::Filled,
             tone: Tone::Neutral,
+            custom_stroke: None,
+            custom_stroke_width: None,
             weight: 1,
         }
     }
@@ -404,6 +420,41 @@ pub enum SeqEvent {
     Divider(String),
 }
 
+/// A chronological period column in a `timeline` diagram.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimelinePeriod {
+    pub section: Option<String>,
+    pub label: String,
+    pub events: Vec<String>,
+}
+
+/// Visual status tag for a `gantt` bar or milestone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GanttStatus {
+    #[default]
+    Normal,
+    Done,
+    Active,
+    Critical,
+    Milestone,
+}
+
+/// A scheduled task bar or milestone in a `gantt` roadmap diagram.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GanttTask {
+    pub id: String,
+    pub label: String,
+    pub section: String,
+    pub status: GanttStatus,
+    pub is_crit: bool,
+    pub is_milestone: bool,
+    pub start_day: f64,
+    pub duration_days: f64,
+    pub start_label: String,
+    pub end_label: String,
+    pub after: Option<String>,
+}
+
 /// Complete parsed diagram IR.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Diagram {
@@ -422,6 +473,9 @@ pub struct Diagram {
     pub edges: Vec<Edge>,
     pub participants: Vec<SeqParticipant>,
     pub seq_events: Vec<SeqEvent>,
+    pub timeline_periods: Vec<TimelinePeriod>,
+    pub gantt_tasks: Vec<GanttTask>,
+    pub gantt_uses_dates: bool,
     pub metadata: BTreeMap<String, String>,
 }
 
@@ -561,6 +615,9 @@ pub struct LayoutNode {
     pub tone: Tone,
     pub custom_fill: Option<String>,
     pub custom_stroke: Option<String>,
+    pub custom_text: Option<String>,
+    pub custom_stroke_width: Option<f64>,
+    pub custom_dashed: bool,
     pub parent: Option<String>,
     pub fields: Vec<TableField>,
     pub rect: Rect,
@@ -595,6 +652,8 @@ pub struct LayoutEdge {
     pub start_arrow: ArrowKind,
     pub end_arrow: ArrowKind,
     pub tone: Tone,
+    pub custom_stroke: Option<String>,
+    pub custom_stroke_width: Option<f64>,
     pub points: Vec<Point>,
     pub corner_radius: f64,
     pub is_self_loop: bool,
@@ -664,6 +723,51 @@ pub struct LegendItem {
     pub edge_style: Option<EdgeStyle>,
 }
 
+/// Laid-out section header band for `timeline` or `gantt` roadmaps.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutRoadmapSection {
+    pub label: String,
+    pub rect: Rect,
+    pub tone: Tone,
+}
+
+/// Laid-out chronological column in a `timeline` diagram.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutTimelineColumn {
+    pub section: Option<String>,
+    pub period_label: String,
+    pub period_rect: Rect,
+    pub spine_y: f64,
+    pub tone: Tone,
+    pub event_cards: Vec<(Rect, Vec<String>)>,
+}
+
+/// Laid-out scheduled bar or milestone in a `gantt` chart.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutGanttBar {
+    pub id: String,
+    pub label: String,
+    pub row_rect: Rect,
+    pub bar_rect: Rect,
+    pub tone: Tone,
+    pub status: GanttStatus,
+    pub is_crit: bool,
+    pub is_milestone: bool,
+    pub meta_label: String,
+}
+
+/// Laid-out `gantt` roadmap chart grid, time axis, section bands, bars, and dependencies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutGanttChart {
+    pub chart_rect: Rect,
+    pub label_col_w: f64,
+    pub header_h: f64,
+    pub ticks: Vec<(f64, String)>,
+    pub sections: Vec<LayoutRoadmapSection>,
+    pub bars: Vec<LayoutGanttBar>,
+    pub deps: Vec<(Point, Point, Tone)>,
+}
+
 /// Laid-out diagram ready for SVG, PNG, or Terminal rendering and quality evaluation.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LayoutScene {
@@ -683,6 +787,9 @@ pub struct LayoutScene {
     pub seq_blocks: Vec<LayoutSeqBlock>,
     pub dividers: Vec<LayoutDivider>,
     pub notes: Vec<LayoutNote>,
+    pub timeline_sections: Vec<LayoutRoadmapSection>,
+    pub timeline_cols: Vec<LayoutTimelineColumn>,
+    pub gantt: Option<LayoutGanttChart>,
     pub seed_used: u64,
 }
 

@@ -37,6 +37,9 @@ impl Color {
 
     pub fn parse_hex(s: &str) -> Option<Self> {
         let s = s.trim().trim_start_matches('#');
+        if !s.is_ascii() {
+            return None;
+        }
         match s.len() {
             6 => {
                 let r = u8::from_str_radix(&s[0..2], 16).ok()?;
@@ -59,6 +62,75 @@ impl Color {
             }
             _ => None,
         }
+    }
+
+    /// Parse `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb(r,g,b)`, `rgba(r,g,b,a)`, or standard CSS named colors.
+    pub fn parse_css(s: &str) -> Option<Self> {
+        let t = s.trim();
+        if t.starts_with('#') {
+            return Self::parse_hex(t);
+        }
+        let low = t.to_ascii_lowercase();
+        if let Some(inner) = low.strip_prefix("rgb(").and_then(|v| v.strip_suffix(')')) {
+            let mut nums = inner.split(',').map(|p| p.trim().parse::<u8>().ok());
+            if let (Some(Some(r)), Some(Some(g)), Some(Some(b)), None) =
+                (nums.next(), nums.next(), nums.next(), nums.next())
+            {
+                return Some(Self::rgb(r, g, b));
+            }
+            return None;
+        }
+        if let Some(inner) = low.strip_prefix("rgba(").and_then(|v| v.strip_suffix(')')) {
+            let parts: Vec<&str> = inner.split(',').map(|p| p.trim()).collect();
+            if parts.len() == 4 {
+                let r = parts[0].parse::<u8>().ok()?;
+                let g = parts[1].parse::<u8>().ok()?;
+                let b = parts[2].parse::<u8>().ok()?;
+                let a_f = parts[3].parse::<f64>().ok()?;
+                if !a_f.is_finite() {
+                    return None;
+                }
+                let a = (a_f.clamp(0.0, 1.0) * 255.0).round() as u8;
+                return Some(Self::rgba(r, g, b, a));
+            }
+            return None;
+        }
+        match low.as_str() {
+            "white" => Some(Self::hex(0xFFFFFF)),
+            "black" => Some(Self::hex(0x000000)),
+            "red" => Some(Self::hex(0xEF4444)),
+            "crimson" => Some(Self::hex(0xDC2626)),
+            "rose" => Some(Self::hex(0xF43F5E)),
+            "pink" => Some(Self::hex(0xEC4899)),
+            "orange" => Some(Self::hex(0xF97316)),
+            "coral" => Some(Self::hex(0xFB7185)),
+            "amber" => Some(Self::hex(0xF59E0B)),
+            "yellow" | "gold" => Some(Self::hex(0xEAB308)),
+            "lime" => Some(Self::hex(0x84CC16)),
+            "green" => Some(Self::hex(0x22C55E)),
+            "emerald" => Some(Self::hex(0x10B981)),
+            "teal" => Some(Self::hex(0x14B8A6)),
+            "cyan" | "aqua" => Some(Self::hex(0x06B6D4)),
+            "sky" => Some(Self::hex(0x0EA5E9)),
+            "blue" => Some(Self::hex(0x3B82F6)),
+            "navy" => Some(Self::hex(0x1E3A8A)),
+            "indigo" => Some(Self::hex(0x6366F1)),
+            "violet" => Some(Self::hex(0x8B5CF6)),
+            "purple" => Some(Self::hex(0xA855F7)),
+            "magenta" => Some(Self::hex(0xD946EF)),
+            "slate" => Some(Self::hex(0x475569)),
+            "gray" | "grey" => Some(Self::hex(0x64748B)),
+            "lightgray" | "lightgrey" => Some(Self::hex(0xCBD5E1)),
+            "darkgray" | "darkgrey" => Some(Self::hex(0x334155)),
+            "brown" => Some(Self::hex(0x92400E)),
+            "transparent" | "none" => Some(Self::rgba(0, 0, 0, 0)),
+            _ => None,
+        }
+    }
+
+    /// Perceived brightness in `0..=255` (ITU-R BT.601) for automatic readable text contrast.
+    pub fn luminance(self) -> f64 {
+        0.299 * (self.r as f64) + 0.587 * (self.g as f64) + 0.114 * (self.b as f64)
     }
 
     pub fn to_hex(self) -> String {
@@ -468,5 +540,37 @@ impl Theme {
             Tone::Neutral => self.edge_stroke,
             _ => self.tone_color(tone),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_css_hex_rgb_named_colors_and_luminance_safely() {
+        assert_eq!(Color::parse_css("#f0a"), Some(Color::rgb(255, 0, 170)));
+        assert_eq!(Color::parse_css("#1e293b"), Some(Color::rgb(30, 41, 59)));
+        assert_eq!(
+            Color::parse_css("#10b98180"),
+            Some(Color::rgba(16, 185, 129, 128))
+        );
+        assert_eq!(
+            Color::parse_css("rgb(249, 115, 22)"),
+            Some(Color::rgb(249, 115, 22))
+        );
+        assert_eq!(
+            Color::parse_css("rgba(99, 102, 241, 0.5)"),
+            Some(Color::rgba(99, 102, 241, 128))
+        );
+        assert_eq!(Color::parse_css("Crimson"), Some(Color::hex(0xDC2626)));
+        assert_eq!(Color::parse_css("transparent"), Some(Color::rgba(0, 0, 0, 0)));
+        assert_eq!(Color::parse_css("none"), Some(Color::rgba(0, 0, 0, 0)));
+        assert_eq!(Color::parse_css("not-a-color"), None);
+        // Non-ASCII strings must never panic on byte-slicing
+        assert_eq!(Color::parse_hex("#中文配色"), None);
+        assert_eq!(Color::parse_css("#🚀✨"), None);
+        assert!(Color::hex(0xFFFFFF).luminance() > 250.0);
+        assert!(Color::hex(0x09090B).luminance() < 15.0);
     }
 }

@@ -33,6 +33,9 @@ fn all_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
         "examples/10_uml_class_architecture.mmd",
         "examples/11_json_graph_agent.json",
         "bench/microservices.dot",
+        "examples/12_mermaid_github_styled.mmd",
+        "examples/13_product_roadmap_gantt.mmd",
+        "examples/14_architecture_timeline.mmd",
     ];
 
     for rel in files {

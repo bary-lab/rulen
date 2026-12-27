@@ -234,3 +234,22 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - **Sub-1MB Release Verification (`v4.1.0`)**:
   - `target/release-lite/rulen`: **`751 KB` (`768,928 bytes`)**, `0` external crates, links only `/usr/lib/libSystem.B.dylib`.
   - Updated `README.md` & `README_ZH.md` with GitHub CI/Release badges and prebuilt binary install instructions.
+
+## v4.2.0 — Real-World GitHub Mermaid Compatibility (`classDef`/`style`/`linkStyle`/`%%{init}%%`), `timeline`/`gantt` Roadmap Dialect & ER Orthogonal Obstacle Clearance
+- **Full Real-World GitHub Mermaid CSS Styling & Init Directives**:
+  - Added single- and multi-line `%%{init: {'theme': '...', 'look': 'handDrawn'}}%%` directive extraction in `rulen-parse::mermaid` (mapping Mermaid themes `dark`/`default`/`neutral`/`forest` and native `rulen` themes, plus `look: 'handDrawn'` -> sketch mode).
+  - Implemented CSS property parsing (`fill`, `stroke`, `color`, `stroke-width`, `stroke-dasharray`) with `#RGB`/`#RRGGBB`/`#RRGGBBAA`/`rgb()`/`rgba()`/named CSS color parsing (`rulen-theme::Color::parse_css`) and automatic ITU-R BT.601 luminance contrast (`Color::luminance`).
+  - Supported `classDef <names> ...`, `class A,B <cls>`, inline `A[Label]:::cls` (multi-class safe), per-node `style A ...` (CSS specificity override after `classDef`), and `linkStyle default` / `linkStyle 0,2 ...` across `rulen-ast`, `rulen-layout`, and all renderers (SVG, pure-Rust HD PNG, interactive HTML5) — including custom cylinder top-cap tinting and dashed diamond/card outlines.
+- **5th Mermaid Dialect: `timeline` & `gantt` Roadmap Diagrams**:
+  - Added `DiagramKind::Timeline` and `DiagramKind::Gantt` AST/layout models plus zero-dependency Gregorian calendar math (`civil_to_days`/`days_to_civil`) in `rulen-parse::mermaid`, dedicated studio roadmap layout engine (`crates/rulen-layout/src/roadmap.rs`), and full rendering in SVG, pure-Rust HD PNG, interactive HTML5 inspector, and Unicode/ASCII terminal output.
+  - Supports `timeline` titles, sections, periods, and multi-event cards along a glowing chronological spine, as well as `gantt` titles, sections, `done`/`active`/`crit`/`milestone` statuses, calendar dates, durations (`d`/`w`/`M`/`h`), and `after` dependency connectors.
+- **Visual Defect Fix: ER Orthogonal Obstacle Clearance & Strict Collision Evaluation**:
+  - Fixed ER table fallback ports in `rulen-layout::routing` so connectors never land inside entity table headers, widened ER table obstacle margins to `12.0px`, guarded sibling-table channel clamping against wider cards, added heavy obstacle-clip penalties (`+50,000`) to candidate corridor/channel scoring, and upgraded `avoid_obstacles` with 3-pass interior trunk shifting.
+  - Tightened `rulen-layout::eval` edge-node collision checks to strict `0.0px` inset (`n.rect`) and added 3-iteration sibling group / outside-node separation stabilization in `rulen-layout::sugiyama`.
+  - Verified visually on `renders/latest/04_ecommerce_er.png` (`99.3/100`, 0 crossings, zero clipping across `addresses` or any table border) and `renders/latest/01_cloud_microservices.png` (jumped from `93.9` / 1 crossing to **`98.0/100`, 0 crossings**!).
+- **New Flagship Examples, 15-Panel Gallery & Expanded Test Coverage (`45` workspace tests)**:
+  - Added `examples/12_mermaid_github_styled.mmd` (`100.0/100`), `examples/13_product_roadmap_gantt.mmd` (`100.0/100`), and `examples/14_architecture_timeline.mmd` (`100.0/100`); regenerated `renders/latest/` and 3×5 15-panel `renders/flagship_gallery.png` (**avg `97.4 / 100`**, **13 of 15 at 0 crossings**, 0 overlaps, 0 edge-node hits).
+  - Added 6 new unit & integration tests across `rulen-theme`, `rulen-parse`, `rulen-layout`, and `rulen-cli` (incl. cross-platform fontless/Latin-only PNG tests for `classDef`/`timeline`/`gantt` and geometric ER obstacle-clearance assertions).
+- **Sub-1MB Zero-Dependency Release Verification (`v4.2.0`)**:
+  - `target/release-lite/rulen`: **`800 KB` (`818,736 bytes`, `150 KB` under `950 KB` ceiling)**, `0` external crates, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
+  - `cargo clippy --workspace --all-targets -- -D warnings` and `RUSTFLAGS="-D warnings" cargo test --workspace --quiet` (`45` tests) pass with 0 warnings.

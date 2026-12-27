@@ -3,8 +3,9 @@
 //! Bezier-filleted orthogonal edges, arrowheads, vector icons, and TrueType Latin+CJK text.
 
 use rulen_ast::{
-    ArrowKind, EdgeStyle, LayoutActivation, LayoutEdge, LayoutGroup, LayoutLifeline, LayoutNode,
-    LayoutNote, LayoutScene, LayoutSeqBlock, NodeShape, Point, Rect, Tone,
+    ArrowKind, EdgeStyle, GanttStatus, LayoutActivation, LayoutEdge, LayoutGanttChart, LayoutGroup,
+    LayoutLifeline, LayoutNode, LayoutNote, LayoutScene, LayoutSeqBlock, NodeShape, Point, Rect,
+    Tone,
 };
 use rulen_theme::icons::{resolve_icon, IconOp};
 use rulen_theme::{Color, GridPattern, Theme};
@@ -105,6 +106,12 @@ pub fn render_png_with_fonts(
         if let Some(lr) = e.label_rect {
             draw_edge_label(&mut c, e, lr, theme);
         }
+    }
+    if !scene.timeline_cols.is_empty() {
+        draw_timeline(&mut c, scene, theme);
+    }
+    if let Some(ref gantt) = scene.gantt {
+        draw_gantt(&mut c, gantt, theme);
     }
     if !scene.legend_items.is_empty() {
         draw_legend_bar(&mut c, scene, logical_w, logical_h, theme);
@@ -1036,17 +1043,15 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
     let stroke = n
         .custom_stroke
         .as_deref()
-        .and_then(Color::parse_hex)
+        .and_then(Color::parse_css)
         .unwrap_or(pal.border);
-    let (fill_top, fill_bot) = if let Some(ref cf) = n.custom_fill {
-        if let Some(col) = Color::parse_hex(cf) {
-            (col, col)
-        } else {
-            (pal.fill_top, pal.fill_bottom)
-        }
+    let has_custom_fill = n.custom_fill.as_deref().and_then(Color::parse_css).is_some();
+    let (fill_top, fill_bot) = if let Some(col) = n.custom_fill.as_deref().and_then(Color::parse_css) {
+        (col, col)
     } else {
         (pal.fill_top, pal.fill_bottom)
     };
+    let sw = n.custom_stroke_width.unwrap_or(1.45) as f32;
     let r = n.rect;
 
     match n.shape {
@@ -1092,7 +1097,11 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
                 }
             } else {
                 let closed = [pts[0], pts[1], pts[2], pts[3], pts[0]];
-                c.draw_polyline(&closed, 1.5, stroke);
+                if n.custom_dashed {
+                    c.draw_dashed_polyline(&closed, sw, stroke, 5.0, 4.0);
+                } else {
+                    c.draw_polyline(&closed, sw, stroke);
+                }
             }
         }
         NodeShape::Hexagon => {
@@ -1108,7 +1117,11 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
             c.fill_polygon(&pts, fill_top, fill_bot);
             let mut closed = pts.to_vec();
             closed.push(pts[0]);
-            c.draw_polyline(&closed, 1.5, stroke);
+            if n.custom_dashed {
+                c.draw_dashed_polyline(&closed, sw, stroke, 5.0, 4.0);
+            } else {
+                c.draw_polyline(&closed, sw, stroke);
+            }
         }
         NodeShape::Queue => {
             let sk = 14.0;
@@ -1120,13 +1133,22 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
             ];
             c.fill_polygon(&pts, fill_top, fill_bot);
             let closed = [pts[0], pts[1], pts[2], pts[3], pts[0]];
-            c.draw_polyline(&closed, 1.5, stroke);
+            if n.custom_dashed {
+                c.draw_dashed_polyline(&closed, sw, stroke, 5.0, 4.0);
+            } else {
+                c.draw_polyline(&closed, sw, stroke);
+            }
         }
         NodeShape::Cylinder => {
             let ry = 10.0_f64.min(r.h * 0.16);
             let rx = r.w * 0.5;
             let top_y = r.y + ry;
             let bot_y = r.bottom() - ry;
+            let cap_fill = if has_custom_fill {
+                fill_top.lerp(stroke, 0.18)
+            } else {
+                pal.fill_top.lerp(pal.accent, 0.12)
+            };
             c.draw_rrect_shadow(r, 14.0, theme.card_shadow, 7.0, 4.0);
             // Body rectangle + bottom half-ellipse
             let mut body = vec![Point::new(r.x, top_y), Point::new(r.x, bot_y)];
@@ -1136,37 +1158,42 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
             }
             body.push(Point::new(r.right(), top_y));
             c.fill_polygon(&body, fill_top, fill_bot);
-            c.draw_polyline(&body, 1.5, stroke);
+            c.draw_polyline(&body, sw, stroke);
             // Top cap ellipse
             c.draw_ellipse(
                 r.cx() as f32,
                 top_y as f32,
                 rx as f32,
                 ry as f32,
-                Some(pal.fill_top.lerp(pal.accent, 0.12)),
-                Some((stroke, 1.5)),
+                Some(cap_fill),
+                Some((stroke, sw)),
             );
         }
         NodeShape::Circle => {
             let rad = (r.w.min(r.h) * 0.5) as f32;
             c.draw_circle(r.cx() as f32, r.cy() as f32 + 3.0, rad, Some(theme.card_shadow.with_alpha(theme.card_shadow.a / 2)), None);
-            c.draw_circle(r.cx() as f32, r.cy() as f32, rad, Some(fill_top), Some((stroke, 1.5)));
+            c.draw_circle(r.cx() as f32, r.cy() as f32, rad, Some(fill_top), Some((stroke, sw)));
         }
         NodeShape::DoubleCircle => {
             let rad = (r.w.min(r.h) * 0.5) as f32;
-            c.draw_circle(r.cx() as f32, r.cy() as f32, rad, Some(fill_top), Some((stroke, 1.5)));
+            c.draw_circle(r.cx() as f32, r.cy() as f32, rad, Some(fill_top), Some((stroke, sw)));
             c.draw_circle(r.cx() as f32, r.cy() as f32, rad - 5.0, None, Some((stroke.with_alpha(190), 1.2)));
         }
         NodeShape::Cloud => {
             let rad = (r.h * 0.42).min(24.0) as f32;
             c.draw_rrect_shadow(r, rad, theme.card_shadow, 6.0, 3.0);
             c.draw_rrect_grad(r, rad, fill_top, fill_bot, None, None);
-            c.draw_rrect_dashed_stroke(r, rad, stroke, 1.5, 5.0, 3.0);
+            c.draw_rrect_dashed_stroke(r, rad, stroke, sw, 5.0, 3.0);
         }
         NodeShape::Pill => {
             let rad = (r.h * 0.5) as f32;
             c.draw_rrect_shadow(r, rad, theme.card_shadow, 6.0, 3.0);
-            c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, 1.5)), None);
+            if n.custom_dashed {
+                c.draw_rrect_grad(r, rad, fill_top, fill_bot, None, None);
+                c.draw_rrect_dashed_stroke(r, rad, stroke, sw, 5.0, 4.0);
+            } else {
+                c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, sw)), None);
+            }
         }
         NodeShape::Note => {
             let fold = 12.0;
@@ -1207,8 +1234,13 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
                     c.draw_polyline(sp, sw, col);
                 }
             } else {
-                c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, 1.4)), None);
-                if theme.is_dark {
+                if n.custom_dashed {
+                    c.draw_rrect_grad(r, rad, fill_top, fill_bot, None, None);
+                    c.draw_rrect_dashed_stroke(r, rad, stroke, sw, 5.0, 4.0);
+                } else {
+                    c.draw_rrect_grad(r, rad, fill_top, fill_bot, Some((stroke, sw)), None);
+                }
+                if theme.is_dark && !has_custom_fill {
                     c.draw_line(
                         (r.x + rad as f64) as f32,
                         r.y as f32 + 1.0,
@@ -1219,7 +1251,10 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
                     );
                 }
             }
-            if n.tone != Tone::Neutral && matches!(n.shape, NodeShape::Card | NodeShape::Rounded) {
+            if !has_custom_fill
+                && n.tone != Tone::Neutral
+                && matches!(n.shape, NodeShape::Card | NodeShape::Rounded)
+            {
                 c.draw_rrect_fill(
                     Rect::new(r.x + 1.5, r.y + 8.0, 3.5, (r.h - 16.0).max(12.0)),
                     1.75,
@@ -1232,8 +1267,33 @@ fn draw_node(c: &mut Canvas, n: &LayoutNode, theme: &Theme, sketch: bool) {
     draw_node_content(c, n, theme);
 }
 
+fn resolve_png_node_text_colors(n: &LayoutNode, theme: &Theme) -> (Color, Color) {
+    if let Some(col) = n.custom_text.as_deref().and_then(Color::parse_css) {
+        let sub = col.lerp(
+            if col.luminance() > 140.0 {
+                Color::hex(0x94A3B8)
+            } else {
+                Color::hex(0x64748B)
+            },
+            0.35,
+        );
+        return (col, sub);
+    }
+    if let Some(fill) = n.custom_fill.as_deref().and_then(Color::parse_css)
+        && fill.a > 0
+    {
+        if fill.luminance() > 155.0 {
+            return (Color::hex(0x0F172A), Color::hex(0x475569));
+        } else {
+            return (Color::hex(0xF8FAFC), Color::hex(0xCBD5E1));
+        }
+    }
+    (theme.text_primary, theme.text_secondary)
+}
+
 fn draw_node_content(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
     let pal = theme.resolve_tone(n.tone);
+    let (fg_primary, fg_secondary) = resolve_png_node_text_colors(n, theme);
     let r = n.rect;
     let cy_off = if n.shape == NodeShape::Cylinder { 6.0 } else { 0.0 };
 
@@ -1269,7 +1329,7 @@ fn draw_node_content(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
                 13.0,
                 FontStyle::Bold,
                 TextAlign::Left,
-                theme.text_primary,
+                fg_primary,
             );
         }
         for (i, line) in n.subtitle_lines.iter().enumerate() {
@@ -1280,7 +1340,7 @@ fn draw_node_content(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
                 10.8,
                 FontStyle::Regular,
                 TextAlign::Left,
-                theme.text_secondary,
+                fg_secondary,
             );
         }
     } else {
@@ -1293,7 +1353,7 @@ fn draw_node_content(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
                 13.0,
                 FontStyle::Bold,
                 TextAlign::Center,
-                theme.text_primary,
+                fg_primary,
             );
         }
         for (i, line) in n.subtitle_lines.iter().enumerate() {
@@ -1304,7 +1364,7 @@ fn draw_node_content(c: &mut Canvas, n: &LayoutNode, theme: &Theme) {
                 10.8,
                 FontStyle::Regular,
                 TextAlign::Center,
-                theme.text_secondary,
+                fg_secondary,
             );
         }
     }
@@ -1481,11 +1541,18 @@ fn draw_edge(c: &mut Canvas, e: &LayoutEdge, theme: &Theme, sketch: bool) {
     if e.points.len() < 2 {
         return;
     }
-    let color = theme.edge_color(e.tone);
-    let sw = match e.style {
-        EdgeStyle::Thick => 2.5,
-        _ => 1.65,
-    };
+    let color = e
+        .custom_stroke
+        .as_deref()
+        .and_then(Color::parse_css)
+        .unwrap_or_else(|| theme.edge_color(e.tone));
+    let sw = e
+        .custom_stroke_width
+        .map(|w| w as f32)
+        .unwrap_or(match e.style {
+            EdgeStyle::Thick => 2.5,
+            _ => 1.65,
+        });
 
     let sampled = if sketch {
         crate::sketch::sketch_polyline(&e.points, 1.15, (e.id as u64) * 41 + 7)
@@ -2116,6 +2183,317 @@ fn sample_rrect_outline(r: Rect, rad: f64) -> Vec<Point> {
     pts
 }
 
+fn draw_timeline(c: &mut Canvas, scene: &LayoutScene, theme: &Theme) {
+    for sec in &scene.timeline_sections {
+        let pal = theme.resolve_tone(sec.tone);
+        let r = sec.rect;
+        c.draw_rrect_grad(
+            r,
+            10.0,
+            pal.group_bg,
+            pal.group_bg,
+            Some((pal.group_border, 1.2)),
+            None,
+        );
+        c.draw_rrect_fill(
+            Rect::new(r.x + 1.5, r.y + 6.0, 4.0, (r.h - 12.0).max(8.0)),
+            2.0,
+            pal.accent,
+        );
+        c.draw_text(
+            &sec.label,
+            (r.x + 14.0) as f32,
+            (r.cy() + 4.2) as f32,
+            12.0,
+            FontStyle::Bold,
+            TextAlign::Left,
+            pal.badge_text,
+        );
+    }
+
+    if let (Some(first), Some(last)) = (scene.timeline_cols.first(), scene.timeline_cols.last()) {
+        let sy = first.spine_y;
+        let x0 = first.period_rect.x - 18.0;
+        let x1 = last.period_rect.right() + 26.0;
+        c.draw_line(x0 as f32, sy as f32, x1 as f32, sy as f32, 3.0, theme.divider);
+        let tip = [
+            Point::new(x1 + 9.0, sy),
+            Point::new(x1 - 2.0, sy - 5.5),
+            Point::new(x1 - 2.0, sy + 5.5),
+        ];
+        c.fill_polygon(&tip, theme.primary, theme.primary);
+    }
+
+    for col in &scene.timeline_cols {
+        let pal = theme.resolve_tone(col.tone);
+        let pr = col.period_rect;
+        if let Some((last_card, _)) = col.event_cards.last() {
+            c.draw_dashed_line(
+                pr.cx() as f32,
+                pr.bottom() as f32,
+                pr.cx() as f32,
+                last_card.y as f32,
+                1.6,
+                pal.border,
+                4.0,
+                3.0,
+            );
+        }
+        c.draw_rrect_shadow(pr, 15.0, theme.card_shadow, 5.5, 3.0);
+        c.draw_rrect_grad(pr, 15.0, pal.accent, pal.accent, Some((pal.border, 1.6)), None);
+        let pill_fg = if pal.accent.luminance() > 155.0 {
+            Color::hex(0x0B0E14)
+        } else {
+            Color::hex(0xFFFFFF)
+        };
+        c.draw_text(
+            &col.period_label,
+            pr.cx() as f32,
+            (pr.cy() + 4.2) as f32,
+            12.0,
+            FontStyle::Bold,
+            TextAlign::Center,
+            pill_fg,
+        );
+
+        let rad = theme.card_radius.min(10.0) as f32;
+        for (cr, lines) in &col.event_cards {
+            c.draw_rrect_shadow(*cr, rad, theme.card_shadow, 5.0, 3.0);
+            c.draw_rrect_grad(*cr, rad, pal.fill_top, pal.fill_bottom, Some((pal.border, 1.35)), None);
+            c.draw_rrect_fill(
+                Rect::new(cr.x + 1.5, cr.y + 7.0, 3.5, (cr.h - 14.0).max(8.0)),
+                1.75,
+                pal.accent,
+            );
+            let total_h = (lines.len().max(1) as f64) * 16.5;
+            let ty0 = cr.cy() - total_h * 0.5 + 12.2;
+            for (li, line) in lines.iter().enumerate() {
+                c.draw_text(
+                    line,
+                    (cr.x + 13.0) as f32,
+                    (ty0 + (li as f64) * 16.5) as f32,
+                    11.5,
+                    FontStyle::Regular,
+                    TextAlign::Left,
+                    theme.text_primary,
+                );
+            }
+        }
+    }
+}
+
+fn draw_gantt(c: &mut Canvas, gantt: &LayoutGanttChart, theme: &Theme) {
+    let cr = gantt.chart_rect;
+    let grid_x = cr.x + gantt.label_col_w;
+
+    c.draw_rrect_shadow(cr, 12.0, theme.card_shadow, 7.0, 4.0);
+    c.draw_rrect_grad(
+        cr,
+        12.0,
+        theme.card_bottom,
+        theme.card_bottom,
+        Some((theme.card_border, 1.4)),
+        None,
+    );
+    // Axis header band clipped cleanly to rounded top
+    c.draw_rrect_grad(
+        Rect::new(cr.x, cr.y, cr.w, gantt.header_h),
+        12.0,
+        theme.table_header_bg,
+        theme.table_header_bg,
+        None,
+        Some(Rect::new(cr.x, cr.y, cr.w, gantt.header_h)),
+    );
+    c.draw_text(
+        "TASK / MILESTONE",
+        (cr.x + 16.0) as f32,
+        (cr.y + gantt.header_h * 0.5 + 4.0) as f32,
+        11.0,
+        FontStyle::Mono,
+        TextAlign::Left,
+        theme.text_muted,
+    );
+
+    for (idx, b) in gantt.bars.iter().enumerate() {
+        if idx % 2 == 1 {
+            c.draw_rrect_fill(
+                Rect::new(b.row_rect.x + 1.0, b.row_rect.y, b.row_rect.w - 2.0, b.row_rect.h),
+                0.0,
+                theme.table_row_alt,
+            );
+        }
+    }
+
+    for sec in &gantt.sections {
+        let pal = theme.resolve_tone(sec.tone);
+        let sr = sec.rect;
+        c.draw_rrect_fill(
+            Rect::new(sr.x + 1.0, sr.y, sr.w - 2.0, sr.h),
+            0.0,
+            pal.group_bg,
+        );
+        c.draw_rrect_fill(Rect::new(sr.x + 1.0, sr.y, 3.5, sr.h), 0.0, pal.accent);
+        c.draw_text(
+            &sec.label,
+            (sr.x + 14.0) as f32,
+            (sr.cy() + 4.0) as f32,
+            11.5,
+            FontStyle::Bold,
+            TextAlign::Left,
+            pal.badge_text,
+        );
+    }
+
+    c.draw_line(
+        grid_x as f32,
+        cr.y as f32,
+        grid_x as f32,
+        cr.bottom() as f32,
+        1.2,
+        theme.card_border,
+    );
+    c.draw_line(
+        cr.x as f32,
+        (cr.y + gantt.header_h) as f32,
+        cr.right() as f32,
+        (cr.y + gantt.header_h) as f32,
+        1.2,
+        theme.card_border,
+    );
+    for (tx, lbl) in &gantt.ticks {
+        c.draw_dashed_line(
+            *tx as f32,
+            (cr.y + gantt.header_h) as f32,
+            *tx as f32,
+            cr.bottom() as f32,
+            1.0,
+            theme.divider,
+            3.0,
+            4.0,
+        );
+        c.draw_text(
+            lbl,
+            (*tx + 4.0) as f32,
+            (cr.y + gantt.header_h * 0.5 + 4.0) as f32,
+            10.5,
+            FontStyle::Mono,
+            TextAlign::Left,
+            theme.text_secondary,
+        );
+    }
+
+    for &(p0, p1, tone) in &gantt.deps {
+        let col = theme.resolve_tone(tone).border;
+        let raw = if p1.x >= p0.x - 1.0 {
+            vec![p0, Point::new(p0.x, p1.y), p1]
+        } else {
+            let drop_y = p0.y + 7.0;
+            vec![
+                p0,
+                Point::new(p0.x, drop_y),
+                Point::new(p1.x - 8.0, drop_y),
+                Point::new(p1.x - 8.0, p1.y),
+                p1,
+            ]
+        };
+        let pts = sample_rounded_polyline(&raw, 5.0);
+        c.draw_dashed_polyline(&pts, 1.25, col, 3.0, 3.0);
+    }
+
+    for b in &gantt.bars {
+        let pal = theme.resolve_tone(b.tone);
+        c.draw_text(
+            &b.label,
+            (b.row_rect.x + 16.0) as f32,
+            (b.row_rect.cy() + 4.0) as f32,
+            11.8,
+            FontStyle::Regular,
+            TextAlign::Left,
+            theme.text_primary,
+        );
+        let br = b.bar_rect;
+        if b.is_milestone {
+            let pts = [
+                Point::new(br.cx(), br.y),
+                Point::new(br.right(), br.cy()),
+                Point::new(br.cx(), br.bottom()),
+                Point::new(br.x, br.cy()),
+            ];
+            c.fill_polygon(&pts, pal.accent, pal.accent);
+            let mut closed = pts.to_vec();
+            closed.push(pts[0]);
+            c.draw_polyline(&closed, 1.6, theme.text_primary);
+            c.draw_text(
+                &b.meta_label,
+                (br.right() + 7.0) as f32,
+                (br.cy() + 3.5) as f32,
+                10.0,
+                FontStyle::Mono,
+                TextAlign::Left,
+                pal.badge_text,
+            );
+        } else {
+            let (fill, stroke) = match b.status {
+                GanttStatus::Done => (pal.accent.lerp(theme.card_bottom, 0.42), pal.accent),
+                GanttStatus::Critical => (theme.danger, theme.danger.lerp(Color::hex(0xFFFFFF), 0.3)),
+                GanttStatus::Active => (pal.accent, pal.accent.lerp(Color::hex(0xFFFFFF), 0.35)),
+                _ => (pal.accent.lerp(pal.fill_top, 0.22), pal.border),
+            };
+            c.draw_rrect_grad(
+                br,
+                6.0,
+                fill,
+                fill,
+                Some((stroke, if b.is_crit { 2.0 } else { 1.3 })),
+                None,
+            );
+            if b.status == GanttStatus::Done && br.w >= 26.0 {
+                c.draw_rrect_fill(
+                    Rect::new(br.x + 1.5, br.y + 3.0, 4.0, (br.h - 6.0).max(6.0)),
+                    2.0,
+                    theme.success,
+                );
+            }
+            if br.w >= 46.0 {
+                let tag_fg = if fill.luminance() > 155.0 {
+                    Color::hex(0x0B0E14)
+                } else {
+                    Color::hex(0xF8FAFC)
+                };
+                c.draw_text(
+                    &b.meta_label,
+                    (br.right() - 8.0) as f32,
+                    (br.cy() + 3.5) as f32,
+                    10.0,
+                    FontStyle::Mono,
+                    TextAlign::Right,
+                    tag_fg,
+                );
+            } else {
+                c.draw_text(
+                    &b.meta_label,
+                    (br.right() + 7.0) as f32,
+                    (br.cy() + 3.5) as f32,
+                    10.0,
+                    FontStyle::Mono,
+                    TextAlign::Left,
+                    theme.text_muted,
+                );
+            }
+        }
+    }
+
+    // Crisp outer border on top
+    c.draw_rrect_grad(
+        cr,
+        12.0,
+        Color::rgba(0, 0, 0, 0),
+        Color::rgba(0, 0, 0, 0),
+        Some((theme.card_border, 1.4)),
+        None,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2139,6 +2517,9 @@ mod tests {
                 tone: Tone::Primary,
                 custom_fill: None,
                 custom_stroke: None,
+                custom_text: None,
+                custom_stroke_width: None,
+                custom_dashed: false,
                 parent: None,
                 fields: Vec::new(),
                 rect: Rect::new(60.0, 96.0, 260.0, 72.0),
@@ -2156,6 +2537,8 @@ mod tests {
                 start_arrow: ArrowKind::None,
                 end_arrow: ArrowKind::Filled,
                 tone: Tone::Accent,
+                custom_stroke: None,
+                custom_stroke_width: None,
                 points: vec![Point::new(320.0, 120.0), Point::new(360.0, 120.0), Point::new(360.0, 150.0)],
                 corner_radius: 6.0,
                 is_self_loop: true,

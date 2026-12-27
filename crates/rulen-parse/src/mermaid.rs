@@ -1,18 +1,141 @@
-//! Mermaid compatibility parser (`flowchart`/`graph`, `sequenceDiagram`, `stateDiagram-v2`, `erDiagram`).
+//! Mermaid compatibility parser (`flowchart`/`graph`, `sequenceDiagram`, `stateDiagram-v2`,
+//! `erDiagram`, `classDiagram`, `timeline`, `gantt`) with full GitHub Mermaid CSS styling
+//! (`classDef`, `class`, `:::cls`, `style`, `linkStyle`) and `%%{init:...}%%` directives.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rulen_ast::{
-    ArrowKind, Cardinality, Diagram, DiagramKind, Direction, Edge, EdgeStyle, Group, NodeShape,
-    NoteSide, SeqBlockKind, SeqEvent, SeqParticipant, TableField, Tone,
+    ArrowKind, Cardinality, Diagram, DiagramKind, Direction, Edge, EdgeStyle, GanttStatus,
+    GanttTask, Group, NodeShape, NoteSide, SeqBlockKind, SeqEvent, SeqParticipant, TableField,
+    TimelinePeriod, Tone,
 };
 
 use crate::native::unquote;
 use crate::ParseError;
 
+#[derive(Debug, Clone, Default)]
+struct MmdInitConfig {
+    theme: Option<String>,
+    sketch: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct MmdCssStyle {
+    fill: Option<String>,
+    stroke: Option<String>,
+    color: Option<String>,
+    stroke_width: Option<f64>,
+    edge_dash: Option<EdgeStyle>,
+    node_dashed: bool,
+    tone: Option<Tone>,
+}
+
+/// Extract and strip `%%{init: ...}%%` directives (single-line or multi-line) while preserving line count.
+fn extract_init_directives(input: &str) -> (String, MmdInitConfig) {
+    let mut cfg = MmdInitConfig::default();
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+
+    while let Some(start) = rest.find("%%{") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 3..];
+        if let Some(end) = after.find("}%%") {
+            let body = &after[..end];
+            parse_init_body(body, &mut cfg);
+            // Preserve newline count for accurate diagnostic line numbers
+            for ch in body.chars() {
+                if ch == '\n' {
+                    out.push('\n');
+                }
+            }
+            rest = &after[end + 3..];
+        } else {
+            // Unclosed directive: skip to end without panicking
+            rest = "";
+            break;
+        }
+    }
+    out.push_str(rest);
+    (out, cfg)
+}
+
+fn parse_init_body(body: &str, cfg: &mut MmdInitConfig) {
+    if let Some(raw_theme) = extract_init_string_field(body, "theme") {
+        let mapped = match raw_theme.trim().to_ascii_lowercase().as_str() {
+            "dark" => "linear-dark",
+            "default" | "base" | "neutral" | "light" => "stripe-light",
+            "forest" => "notion",
+            "linear-dark" => "linear-dark",
+            "stripe-light" => "stripe-light",
+            "blueprint" => "blueprint",
+            "notion" => "notion",
+            "nord" => "nord",
+            "vercel-mono" | "vercel" | "mono" => "vercel-mono",
+            _ => raw_theme.trim(),
+        };
+        if !mapped.is_empty() {
+            cfg.theme = Some(mapped.to_string());
+        }
+    }
+    if let Some(look) = extract_init_string_field(body, "look") {
+        let low = look.trim().to_ascii_lowercase();
+        if low == "handdrawn" || low == "hand-drawn" || low == "sketch" {
+            cfg.sketch = true;
+        }
+    }
+}
+
+/// Extract a string value for key `field` inside single- or double-quoted JS/JSON object text.
+fn extract_init_string_field(body: &str, field: &str) -> Option<String> {
+    let low = body.to_ascii_lowercase();
+    let mut search_from = 0usize;
+    while let Some(rel) = low[search_from..].find(field) {
+        let pos = search_from + rel;
+        let before_ok = pos == 0
+            || matches!(
+                body.as_bytes()[pos - 1],
+                b'{' | b',' | b' ' | b'\t' | b'\n' | b'\r' | b'\'' | b'"'
+            );
+        let mut cur = pos + field.len();
+        search_from = cur;
+        if !before_ok {
+            continue;
+        }
+        // Skip optional closing quote around key
+        if cur < body.len() && matches!(body.as_bytes()[cur], b'\'' | b'"') {
+            cur += 1;
+        }
+        while cur < body.len() && body.as_bytes()[cur].is_ascii_whitespace() {
+            cur += 1;
+        }
+        if cur >= body.len() || body.as_bytes()[cur] != b':' {
+            continue;
+        }
+        cur += 1;
+        while cur < body.len() && body.as_bytes()[cur].is_ascii_whitespace() {
+            cur += 1;
+        }
+        if cur >= body.len() {
+            return None;
+        }
+        let q = body.as_bytes()[cur];
+        if q == b'\'' || q == b'"' {
+            cur += 1;
+            let start = cur;
+            while cur < body.len() && body.as_bytes()[cur] != q {
+                let step = body[cur..].chars().next().map_or(1, char::len_utf8);
+                cur += step;
+            }
+            return Some(body[start..cur].to_string());
+        }
+    }
+    None
+}
+
 /// Detect whether the source begins with a Mermaid diagram header.
 pub fn is_mermaid(input: &str) -> bool {
-    for raw in input.lines() {
+    let (cleaned, _) = extract_init_directives(input);
+    for raw in cleaned.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with("%%") {
             continue;
@@ -25,15 +148,20 @@ pub fn is_mermaid(input: &str) -> bool {
             || low.starts_with("sequencediagram")
             || low.starts_with("statediagram")
             || low.starts_with("erdiagram")
-            || low.starts_with("classdiagram");
+            || low.starts_with("classdiagram")
+            || low == "timeline"
+            || low.starts_with("timeline ")
+            || low == "gantt"
+            || low.starts_with("gantt ");
     }
     false
 }
 
 pub fn parse_mermaid(input: &str) -> Result<Diagram, ParseError> {
+    let (cleaned, init_cfg) = extract_init_directives(input);
     let mut header_idx = 0usize;
     let mut header_line = "";
-    for (idx, raw) in input.lines().enumerate() {
+    for (idx, raw) in cleaned.lines().enumerate() {
         let trimmed = raw.trim();
         if trimmed.is_empty() || trimmed.starts_with("%%") {
             continue;
@@ -44,33 +172,47 @@ pub fn parse_mermaid(input: &str) -> Result<Diagram, ParseError> {
     }
 
     let low = header_line.to_ascii_lowercase();
-    let rest: Vec<(usize, &str)> = input
+    let rest: Vec<(usize, &str)> = cleaned
         .lines()
         .enumerate()
         .skip(header_idx + 1)
         .collect();
 
-    if low.starts_with("flowchart") || low.starts_with("graph") {
+    let mut diag = if low.starts_with("flowchart") || low.starts_with("graph") {
         let dir = header_line
             .split_whitespace()
             .nth(1)
             .and_then(Direction::from_str_loose)
             .unwrap_or(Direction::Tb);
-        parse_mermaid_flowchart(dir, &rest)
+        parse_mermaid_flowchart(dir, &rest)?
     } else if low.starts_with("sequencediagram") {
-        parse_mermaid_sequence(&rest)
+        parse_mermaid_sequence(&rest)?
     } else if low.starts_with("statediagram") {
-        parse_mermaid_state(&rest)
+        parse_mermaid_state(&rest)?
     } else if low.starts_with("erdiagram") {
-        parse_mermaid_er(&rest)
+        parse_mermaid_er(&rest)?
     } else if low.starts_with("classdiagram") {
-        parse_mermaid_class(&rest)
+        parse_mermaid_class(&rest)?
+    } else if low == "timeline" || low.starts_with("timeline ") {
+        parse_mermaid_timeline(&rest)?
+    } else if low == "gantt" || low.starts_with("gantt ") {
+        parse_mermaid_gantt(&rest)?
     } else {
-        Err(ParseError::new(
+        return Err(ParseError::new(
             header_idx + 1,
             format!("unrecognized Mermaid header: {header_line}"),
-        ))
+        ));
+    };
+
+    if diag.theme.is_none()
+        && let Some(t) = init_cfg.theme
+    {
+        diag.theme = Some(t);
     }
+    if init_cfg.sketch {
+        diag.sketch = true;
+    }
+    Ok(diag)
 }
 
 fn strip_mmd_comment(line: &str) -> &str {
@@ -91,8 +233,11 @@ fn parse_mermaid_flowchart(
         ..Diagram::default()
     };
     let mut group_stack: Vec<String> = Vec::new();
-    let mut class_tones: BTreeMap<String, Tone> = BTreeMap::new();
+    let mut class_defs: BTreeMap<String, MmdCssStyle> = BTreeMap::new();
     let mut pending_classes: Vec<(String, String)> = Vec::new();
+    let mut pending_node_styles: Vec<(String, MmdCssStyle)> = Vec::new();
+    let mut link_default_style: Option<MmdCssStyle> = None;
+    let mut link_indexed_styles: Vec<(Vec<usize>, MmdCssStyle)> = Vec::new();
 
     for &(idx, raw) in lines {
         let line_no = idx + 1;
@@ -100,7 +245,17 @@ fn parse_mermaid_flowchart(
         if cleaned.is_empty() {
             continue;
         }
-        for stmt in split_semicolons(cleaned) {
+        let cleaned_low = cleaned.to_ascii_lowercase();
+        let stmts: Vec<&str> = if cleaned_low.starts_with("classdef ")
+            || cleaned_low.starts_with("style ")
+            || cleaned_low.starts_with("linkstyle ")
+        {
+            vec![cleaned.trim_end_matches(';').trim()]
+        } else {
+            split_semicolons(cleaned)
+        };
+
+        for stmt in stmts {
             let stmt = stmt.trim();
             if stmt.is_empty() {
                 continue;
@@ -139,10 +294,15 @@ fn parse_mermaid_flowchart(
             if low.starts_with("classdef ") {
                 let mut parts = stmt.split_whitespace();
                 let _ = parts.next();
-                if let Some(cls) = parts.next() {
+                if let Some(cls_csv) = parts.next() {
                     let style_str: String = parts.collect::<Vec<_>>().join(" ");
-                    let tone = infer_tone_from_css(&style_str);
-                    class_tones.insert(cls.to_string(), tone);
+                    let parsed_css = parse_mermaid_css(&style_str);
+                    for cls in cls_csv.split(',') {
+                        let cls = cls.trim();
+                        if !cls.is_empty() {
+                            class_defs.insert(cls.to_string(), parsed_css.clone());
+                        }
+                    }
                 }
                 continue;
             }
@@ -164,22 +324,33 @@ fn parse_mermaid_flowchart(
                 let _ = parts.next();
                 if let Some(nid) = parts.next() {
                     let css: String = parts.collect::<Vec<_>>().join(" ");
-                    let (fill_hex, stroke_hex) = extract_css_colors(&css);
-                    let tone = infer_tone_from_css(&css);
-                    let idx = diag.ensure_node(nid, group_stack.last().map(String::as_str));
-                    if let Some(f) = fill_hex {
-                        diag.nodes[idx].custom_fill = Some(f);
-                    }
-                    if let Some(s) = stroke_hex {
-                        diag.nodes[idx].custom_stroke = Some(s);
-                    }
-                    if diag.nodes[idx].tone == Tone::Neutral {
-                        diag.nodes[idx].tone = tone;
+                    let parsed_css = parse_mermaid_css(&css);
+                    diag.ensure_node(nid, group_stack.last().map(String::as_str));
+                    pending_node_styles.push((nid.to_string(), parsed_css));
+                }
+                continue;
+            }
+            if low.starts_with("linkstyle ") {
+                let mut parts = stmt.split_whitespace();
+                let _ = parts.next();
+                if let Some(target) = parts.next() {
+                    let css: String = parts.collect::<Vec<_>>().join(" ");
+                    let parsed_css = parse_mermaid_css(&css);
+                    if target.eq_ignore_ascii_case("default") {
+                        link_default_style = Some(parsed_css);
+                    } else {
+                        let idxs: Vec<usize> = target
+                            .split(',')
+                            .filter_map(|t| t.trim().parse::<usize>().ok())
+                            .collect();
+                        if !idxs.is_empty() {
+                            link_indexed_styles.push((idxs, parsed_css));
+                        }
                     }
                 }
                 continue;
             }
-            if low.starts_with("linkstyle ") || low.starts_with("click ") {
+            if low.starts_with("click ") {
                 continue;
             }
 
@@ -188,11 +359,31 @@ fn parse_mermaid_flowchart(
         }
     }
 
+    // Apply classDef styles first (`class A,B cls` and `A[Label]:::cls`)
     for (nid, cls) in pending_classes {
-        if let Some(&tone) = class_tones.get(&cls)
+        if let Some(css) = class_defs.get(&cls)
             && let Some(n) = diag.find_node_mut(&nid)
         {
-            n.tone = tone;
+            apply_css_to_node(n, css);
+        }
+    }
+    // Apply per-node `style A ...` second so inline style overrides classDef cleanly
+    for (nid, css) in pending_node_styles {
+        if let Some(n) = diag.find_node_mut(&nid) {
+            apply_css_to_node(n, &css);
+        }
+    }
+    // Apply `linkStyle default ...` and indexed `linkStyle 0,2 ...` to edges
+    if let Some(ref def_css) = link_default_style {
+        for e in &mut diag.edges {
+            apply_css_to_edge(e, def_css);
+        }
+    }
+    for (idxs, css) in link_indexed_styles {
+        for idx in idxs {
+            if let Some(e) = diag.edges.get_mut(idx) {
+                apply_css_to_edge(e, &css);
+            }
         }
     }
 
@@ -444,11 +635,17 @@ fn parse_mmd_node_atom(
     parent: Option<&str>,
     pending_classes: &mut Vec<(String, String)>,
 ) -> Option<String> {
-    // Strip optional `:::className`
-    let (core, cls) = if let Some(pos) = atom.find(":::") {
-        (atom[..pos].trim(), Some(atom[pos + 3..].trim().to_string()))
+    // Strip optional `:::className` (or multiple chained `:::c1:::c2`)
+    let (core, classes): (&str, Vec<String>) = if let Some(pos) = atom.find(":::") {
+        let cls_list = atom[pos + 3..]
+            .split(":::")
+            .flat_map(|s| s.split(','))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        (atom[..pos].trim(), cls_list)
     } else {
-        (atom.trim(), None)
+        (atom.trim(), Vec::new())
     };
     if core.is_empty() {
         return None;
@@ -468,7 +665,7 @@ fn parse_mmd_node_atom(
         return None;
     }
 
-    if let Some(c) = cls {
+    for c in classes {
         pending_classes.push((id.clone(), c));
     }
 
@@ -1248,24 +1445,472 @@ fn split_unbracketed(s: &str, delim: char) -> Vec<&str> {
     out
 }
 
-fn extract_css_colors(css: &str) -> (Option<String>, Option<String>) {
-    let mut fill = None;
-    let mut stroke = None;
-    for part in css.split(',') {
-        let p = part.trim();
+/// Parse Mermaid `timeline` roadmap diagrams (`title`, `section`, `period : event1 : event2`, `: continuation`).
+fn parse_mermaid_timeline(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
+    let mut diag = Diagram {
+        kind: DiagramKind::Timeline,
+        ..Diagram::default()
+    };
+    let mut cur_section: Option<String> = None;
+
+    for &(_idx, raw) in lines {
+        let line = strip_mmd_comment(raw).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "title ") {
+            let t = unquote(rest.trim());
+            if !t.is_empty() {
+                diag.title = Some(t);
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "section ") {
+            let s = unquote(rest.trim());
+            if !s.is_empty() {
+                cur_section = Some(s);
+            }
+            continue;
+        }
+        if let Some(after_colon) = line.strip_prefix(':') {
+            // Continuation event(s) for the previous period column
+            let events: Vec<String> = after_colon
+                .split(':')
+                .map(|e| unquote(e.trim()).replace("<br/>", "\n").replace("<br>", "\n"))
+                .filter(|e| !e.is_empty())
+                .collect();
+            if let Some(last) = diag.timeline_periods.last_mut() {
+                last.events.extend(events);
+            } else if !events.is_empty() {
+                diag.timeline_periods.push(TimelinePeriod {
+                    section: cur_section.clone(),
+                    label: "Milestone".to_string(),
+                    events,
+                });
+            }
+            continue;
+        }
+
+        if let Some((period_raw, evs_raw)) = line.split_once(':') {
+            let period = unquote(period_raw.trim());
+            let events: Vec<String> = evs_raw
+                .split(':')
+                .map(|e| unquote(e.trim()).replace("<br/>", "\n").replace("<br>", "\n"))
+                .filter(|e| !e.is_empty())
+                .collect();
+            if !period.is_empty() {
+                diag.timeline_periods.push(TimelinePeriod {
+                    section: cur_section.clone(),
+                    label: period,
+                    events,
+                });
+            }
+        } else {
+            // Period header on its own line (events follow on `: ...` lines)
+            diag.timeline_periods.push(TimelinePeriod {
+                section: cur_section.clone(),
+                label: unquote(line),
+                events: Vec::new(),
+            });
+        }
+    }
+
+    Ok(diag)
+}
+
+/// Parse Mermaid `gantt` schedule/roadmap diagrams (`title`, `dateFormat`, `section`, `task :tags, id, start, dur`).
+fn parse_mermaid_gantt(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
+    let mut diag = Diagram {
+        kind: DiagramKind::Gantt,
+        ..Diagram::default()
+    };
+    let mut cur_section = String::from("Schedule");
+    let mut task_ends: HashMap<String, f64> = HashMap::new();
+    let mut prev_end: Option<f64> = None;
+    let mut uses_dates = false;
+
+    for &(_idx, raw) in lines {
+        let line = strip_mmd_comment(raw).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "title ") {
+            let t = unquote(rest.trim());
+            if !t.is_empty() {
+                diag.title = Some(t);
+            }
+            continue;
+        }
+        if let Some(rest) = strip_prefix_ci(line, "section ") {
+            let s = unquote(rest.trim());
+            if !s.is_empty() {
+                cur_section = s;
+            }
+            continue;
+        }
+        if strip_prefix_ci(line, "dateformat ").is_some()
+            || strip_prefix_ci(line, "axisformat ").is_some()
+            || strip_prefix_ci(line, "excludes ").is_some()
+            || strip_prefix_ci(line, "todaymarker ").is_some()
+            || strip_prefix_ci(line, "tickinterval ").is_some()
+            || strip_prefix_ci(line, "weekday ").is_some()
+            || strip_prefix_ci(line, "click ").is_some()
+        {
+            continue;
+        }
+
+        let Some((label_raw, spec_raw)) = line.split_once(':') else {
+            continue;
+        };
+        let label = unquote(label_raw.trim());
+        if label.is_empty() {
+            continue;
+        }
+
+        let mut is_done = false;
+        let mut is_active = false;
+        let mut is_crit = false;
+        let mut is_milestone = false;
+        let mut task_id: Option<String> = None;
+        let mut after_id: Option<String> = None;
+        let mut after_day: Option<f64> = None;
+        let mut explicit_start: Option<f64> = None;
+        let mut explicit_end: Option<f64> = None;
+        let mut duration: Option<f64> = None;
+
+        for raw_tok in spec_raw.split(',') {
+            let tok = raw_tok.trim();
+            if tok.is_empty() {
+                continue;
+            }
+            let low = tok.to_ascii_lowercase();
+            match low.as_str() {
+                "done" => {
+                    is_done = true;
+                    continue;
+                }
+                "active" => {
+                    is_active = true;
+                    continue;
+                }
+                "crit" => {
+                    is_crit = true;
+                    continue;
+                }
+                "milestone" => {
+                    is_milestone = true;
+                    continue;
+                }
+                _ => {}
+            }
+            if let Some(rest) = strip_prefix_ci(tok, "after ") {
+                let mut max_end: Option<f64> = None;
+                for dep in rest.split_whitespace() {
+                    if after_id.is_none() {
+                        after_id = Some(dep.to_string());
+                    }
+                    if let Some(&e) = task_ends.get(dep) {
+                        max_end = Some(max_end.map_or(e, |cur| cur.max(e)));
+                    }
+                }
+                if max_end.is_some() {
+                    after_day = max_end;
+                }
+                continue;
+            }
+            if let Some(day) = parse_gantt_date_to_days(tok) {
+                uses_dates = true;
+                if explicit_start.is_none() && after_day.is_none() {
+                    explicit_start = Some(day);
+                } else {
+                    explicit_end = Some(day);
+                }
+                continue;
+            }
+            if let Some(dur) = parse_gantt_duration_days(tok) {
+                duration = Some(dur);
+                continue;
+            }
+            if task_id.is_none() {
+                task_id = Some(tok.to_string());
+            }
+        }
+
+        let start_day = explicit_start
+            .or(after_day)
+            .or(prev_end)
+            .unwrap_or(0.0);
+        let duration_days = if is_milestone {
+            0.0
+        } else if let Some(dur) = duration {
+            dur.max(0.5)
+        } else if let Some(end_d) = explicit_end {
+            (end_d - start_day).max(1.0)
+        } else {
+            7.0
+        };
+        let end_day = start_day + duration_days;
+
+        let id = task_id.unwrap_or_else(|| format!("task_{}", diag.gantt_tasks.len() + 1));
+        task_ends.insert(id.clone(), end_day);
+        prev_end = Some(end_day);
+
+        let status = if is_milestone {
+            GanttStatus::Milestone
+        } else if is_crit {
+            GanttStatus::Critical
+        } else if is_done {
+            GanttStatus::Done
+        } else if is_active {
+            GanttStatus::Active
+        } else {
+            GanttStatus::Normal
+        };
+
+        let start_label = if uses_dates {
+            format_epoch_day_short(start_day.round() as i64)
+        } else {
+            format!("Day {}", start_day.round() as i64)
+        };
+        let end_label = if uses_dates {
+            format_epoch_day_short(end_day.round() as i64)
+        } else {
+            format!("Day {}", end_day.round() as i64)
+        };
+
+        diag.gantt_tasks.push(GanttTask {
+            id,
+            label,
+            section: cur_section.clone(),
+            status,
+            is_crit,
+            is_milestone,
+            start_day,
+            duration_days,
+            start_label,
+            end_label,
+            after: after_id,
+        });
+    }
+
+    diag.gantt_uses_dates = uses_dates;
+    Ok(diag)
+}
+
+/// Howard Hinnant's exact O(1) civil calendar `(year, month, day)` -> days since 1970-01-01.
+pub fn civil_to_days(year: i64, month: u32, day: u32) -> i64 {
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let m = month as u64;
+    let d = day as u64;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + (doe as i64) - 719_468
+}
+
+/// Exact inverse: days since 1970-01-01 -> `(year, month, day)`.
+pub fn days_to_civil(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    (year, m as u32, d as u32)
+}
+
+pub fn format_epoch_day_short(day: i64) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let (_, m, d) = days_to_civil(day);
+    let mon = MONTHS.get(m.saturating_sub(1) as usize).copied().unwrap_or("Jan");
+    format!("{mon} {d:02}")
+}
+
+fn parse_gantt_date_to_days(tok: &str) -> Option<f64> {
+    let sep = if tok.contains('-') {
+        '-'
+    } else if tok.contains('/') {
+        '/'
+    } else {
+        return None;
+    };
+    let parts: Vec<&str> = tok.split(sep).collect();
+    if parts.len() == 3 {
+        let a = parts[0].parse::<i64>().ok()?;
+        let b = parts[1].parse::<u32>().ok()?;
+        let c = parts[2].parse::<u32>().ok()?;
+        let (y, m, d) = if parts[0].len() == 4 {
+            (a, b, c)
+        } else if parts[2].len() == 4 {
+            (c as i64, b, a as u32)
+        } else {
+            return None;
+        };
+        if (1..=12).contains(&m) && (1..=31).contains(&d) && (1970..=2200).contains(&y) {
+            return Some(civil_to_days(y, m, d) as f64);
+        }
+    } else if parts.len() == 2 && parts[0].len() == 4 {
+        let y = parts[0].parse::<i64>().ok()?;
+        let m = parts[1].parse::<u32>().ok()?;
+        if (1..=12).contains(&m) && (1970..=2200).contains(&y) {
+            return Some(civil_to_days(y, m, 1) as f64);
+        }
+    }
+    None
+}
+
+fn parse_gantt_duration_days(tok: &str) -> Option<f64> {
+    let t = tok.trim();
+    if t.len() < 2 {
+        return None;
+    }
+    let last = t.as_bytes()[t.len() - 1];
+    let num_s = &t[..t.len() - 1];
+    let v = num_s.parse::<f64>().ok()?;
+    if !v.is_finite() || v < 0.0 || v > 3650.0 {
+        return None;
+    }
+    match last {
+        b'd' | b'D' => Some(v),
+        b'w' | b'W' => Some(v * 7.0),
+        b'M' => Some(v * 30.0),
+        b'h' | b'H' => Some((v / 24.0).max(0.25)),
+        b'm' => Some((v / 1440.0).max(0.1)),
+        _ => None,
+    }
+}
+
+fn parse_mermaid_css(css: &str) -> MmdCssStyle {
+    let mut style = MmdCssStyle::default();
+    // Split on ',' or ';' outside parentheses (so `rgb(30, 41, 59)` stays intact!)
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut paren = 0i32;
+    for (i, ch) in css.char_indices() {
+        match ch {
+            '(' => paren += 1,
+            ')' => paren = (paren - 1).max(0),
+            ',' | ';' if paren == 0 => {
+                parts.push(&css[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&css[start..]);
+
+    for raw in parts {
+        let p = raw.trim();
         if let Some((k, v)) = p.split_once(':') {
             let key = k.trim().to_ascii_lowercase();
-            let val = v.trim();
-            if val.starts_with('#') && (val.len() == 4 || val.len() == 7 || val.len() == 9) {
-                if key == "fill" {
-                    fill = Some(val.to_string());
-                } else if key == "stroke" {
-                    stroke = Some(val.to_string());
+            let val = v.trim().trim_end_matches("!important").trim();
+            if val.is_empty() {
+                continue;
+            }
+            match key.as_str() {
+                "fill" if is_css_color_token(val) => {
+                    style.fill = Some(val.to_string());
                 }
+                "stroke" if is_css_color_token(val) => {
+                    style.stroke = Some(val.to_string());
+                }
+                "color" if is_css_color_token(val) => {
+                    style.color = Some(val.to_string());
+                }
+                "stroke-width" => {
+                    let num = val
+                        .trim_end_matches("px")
+                        .trim_end_matches("pt")
+                        .trim();
+                    if let Ok(w) = num.parse::<f64>()
+                        && w.is_finite()
+                        && w > 0.0
+                    {
+                        style.stroke_width = Some(w.clamp(0.5, 8.0));
+                    }
+                }
+                "stroke-dasharray" => {
+                    let low = val.to_ascii_lowercase();
+                    if low != "none" && low != "0" {
+                        let first = val
+                            .split(|c: char| c.is_whitespace() || c == ',')
+                            .find_map(|n| n.parse::<f64>().ok())
+                            .unwrap_or(5.0);
+                        style.edge_dash = Some(if first <= 2.5 {
+                            EdgeStyle::Dotted
+                        } else {
+                            EdgeStyle::Dashed
+                        });
+                        style.node_dashed = true;
+                    }
+                }
+                _ => {}
             }
         }
     }
-    (fill, stroke)
+    style.tone = Some(infer_tone_from_css(css));
+    style
+}
+
+fn is_css_color_token(val: &str) -> bool {
+    let v = val.trim();
+    if let Some(hex) = v.strip_prefix('#') {
+        return hex.is_ascii()
+            && matches!(hex.len(), 3 | 6 | 8)
+            && hex.bytes().all(|b| b.is_ascii_hexdigit());
+    }
+    let low = v.to_ascii_lowercase();
+    if (low.starts_with("rgb(") || low.starts_with("rgba(")) && low.ends_with(')') {
+        return true;
+    }
+    v.is_ascii() && v.bytes().all(|b| b.is_ascii_alphabetic()) && v.len() >= 3 && v.len() <= 20
+}
+
+fn apply_css_to_node(node: &mut rulen_ast::Node, css: &MmdCssStyle) {
+    if let Some(ref f) = css.fill {
+        node.custom_fill = Some(f.clone());
+    }
+    if let Some(ref s) = css.stroke {
+        node.custom_stroke = Some(s.clone());
+    }
+    if let Some(ref c) = css.color {
+        node.custom_text = Some(c.clone());
+    }
+    if let Some(sw) = css.stroke_width {
+        node.custom_stroke_width = Some(sw);
+    }
+    if css.node_dashed {
+        node.custom_dashed = true;
+    }
+    if node.tone == Tone::Neutral
+        && let Some(t) = css.tone
+    {
+        node.tone = t;
+    }
+}
+
+fn apply_css_to_edge(edge: &mut Edge, css: &MmdCssStyle) {
+    if let Some(ref s) = css.stroke {
+        edge.custom_stroke = Some(s.clone());
+    }
+    if let Some(sw) = css.stroke_width {
+        edge.custom_stroke_width = Some(sw);
+    }
+    if let Some(dash_style) = css.edge_dash {
+        edge.style = dash_style;
+    }
+    if edge.tone == Tone::Neutral
+        && let Some(t) = css.tone
+    {
+        edge.tone = t;
+    }
 }
 
 fn infer_tone_from_css(css: &str) -> Tone {
@@ -1352,5 +1997,98 @@ mod tests {
         let ds = parse_mermaid(st).expect("mmd state");
         assert_eq!(ds.kind, DiagramKind::State);
         assert_eq!(ds.edges.len(), 3);
+    }
+
+    #[test]
+    fn parses_mermaid_classdef_style_linkstyle_and_init_directives() {
+        let src = r#"
+            %%{
+              init: {
+                'theme': 'dark',
+                'look': 'handDrawn'
+              }
+            }%%
+            flowchart LR
+              classDef api fill:#1e293b,stroke:#38bdf8,color:#f8fafc,stroke-width:2.5px
+              classDef warn fill:#451a03,stroke:#fbbf24,color:white,stroke-dasharray:5 4
+              A[Gateway]:::api --> B[Worker]
+              B --> C{Fallback}:::warn
+              class B api
+              style B fill:#052e16,stroke:#34d399,color:#dcfce7,stroke-width:3px
+              linkStyle default stroke:#64748b,stroke-width:1.5px
+              linkStyle 0 stroke:#38bdf8,stroke-width:2.5px
+              linkStyle 1 stroke:orange,stroke-dasharray:6 4
+        "#;
+        assert!(is_mermaid(src));
+        let d = parse_mermaid(src).expect("parse styled mermaid");
+        assert_eq!(d.theme.as_deref(), Some("linear-dark"));
+        assert!(d.sketch);
+
+        let a = d.find_node("A").unwrap();
+        assert_eq!(a.custom_fill.as_deref(), Some("#1e293b"));
+        assert_eq!(a.custom_stroke.as_deref(), Some("#38bdf8"));
+        assert_eq!(a.custom_text.as_deref(), Some("#f8fafc"));
+        assert_eq!(a.custom_stroke_width, Some(2.5));
+
+        // Per-node `style B` must override `class B api`
+        let b = d.find_node("B").unwrap();
+        assert_eq!(b.custom_fill.as_deref(), Some("#052e16"));
+        assert_eq!(b.custom_stroke.as_deref(), Some("#34d399"));
+        assert_eq!(b.custom_text.as_deref(), Some("#dcfce7"));
+        assert_eq!(b.custom_stroke_width, Some(3.0));
+
+        let c = d.find_node("C").unwrap();
+        assert!(c.custom_dashed);
+        assert_eq!(c.custom_text.as_deref(), Some("white"));
+
+        assert_eq!(d.edges.len(), 2);
+        assert_eq!(d.edges[0].custom_stroke.as_deref(), Some("#38bdf8"));
+        assert_eq!(d.edges[0].custom_stroke_width, Some(2.5));
+        assert_eq!(d.edges[1].custom_stroke.as_deref(), Some("orange"));
+        assert_eq!(d.edges[1].style, EdgeStyle::Dashed);
+    }
+
+    #[test]
+    fn parses_mermaid_timeline_and_gantt_roadmaps() {
+        let tl = r#"
+            %%{init: {'theme': 'nord'}}%%
+            timeline
+              title Release History
+              section Core
+                2025 Q4 : Engine v1 : SVG Backend
+                        : Pure-Rust PNG
+              section Interop
+                2026 Q1 : Mermaid classDef : Timeline & Gantt
+        "#;
+        assert!(is_mermaid(tl));
+        let dt = parse_mermaid(tl).expect("parse timeline");
+        assert_eq!(dt.kind, DiagramKind::Timeline);
+        assert_eq!(dt.theme.as_deref(), Some("nord"));
+        assert_eq!(dt.title.as_deref(), Some("Release History"));
+        assert_eq!(dt.timeline_periods.len(), 2);
+        assert_eq!(dt.timeline_periods[0].events.len(), 3);
+        assert_eq!(dt.timeline_periods[1].section.as_deref(), Some("Interop"));
+
+        let gn = r#"
+            gantt
+              title Platform Schedule
+              dateFormat YYYY-MM-DD
+              section Build
+              Design API :done, t1, 2026-01-01, 10d
+              Implement  :active, crit, t2, after t1, 2w
+              Ship v4.2  :milestone, m1, after t2, 0d
+        "#;
+        assert!(is_mermaid(gn));
+        let dg = parse_mermaid(gn).expect("parse gantt");
+        assert_eq!(dg.kind, DiagramKind::Gantt);
+        assert_eq!(dg.title.as_deref(), Some("Platform Schedule"));
+        assert!(dg.gantt_uses_dates);
+        assert_eq!(dg.gantt_tasks.len(), 3);
+        assert_eq!(dg.gantt_tasks[0].duration_days, 10.0);
+        assert_eq!(dg.gantt_tasks[1].duration_days, 14.0);
+        assert!(dg.gantt_tasks[1].is_crit);
+        assert_eq!(dg.gantt_tasks[1].start_day, dg.gantt_tasks[0].start_day + 10.0);
+        assert!(dg.gantt_tasks[2].is_milestone);
+        assert_eq!(days_to_civil(civil_to_days(2026, 2, 28)), (2026, 2, 28));
     }
 }

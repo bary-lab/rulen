@@ -519,3 +519,113 @@ fn adversarial_mcp_jsonrpc_error_handling_and_depth_guards() {
     assert!(cjk_png.contains("\"isError\":false"));
     assert!(cjk_png.contains("\"type\":\"image\"") && cjk_png.contains("iVBORw0KGgo"));
 }
+
+#[test]
+fn github_mermaid_classdef_style_linkstyle_and_init_end_to_end() {
+    let src = r#"
+        %%{init: {'theme': 'dark'}}%%
+        flowchart LR
+          classDef edge fill:#0F172A,stroke:#38BDF8,color:#E0F2FE,stroke-width:2px
+          classDef pastel fill:#FEF3C7,stroke:#D97706,stroke-width:2px
+          classDef crit fill:#450A0A,stroke:#F87171,color:white,stroke-dasharray:5 4
+          A([Edge 网关 🚀]):::edge -->|TLS| B[Cache 缓存]:::pastel
+          B -.->|Alert| C{Incident 告警}:::crit
+          class A edge
+          style B fill:#FEF3C7,stroke:#F59E0B
+          linkStyle default stroke:#64748B,stroke-width:1.5px
+          linkStyle 0 stroke:#38BDF8,stroke-width:2.5px
+          linkStyle 1 stroke:#F87171,stroke-dasharray:6 4
+    "#;
+    let diag = parse(src).expect("parse github styled mermaid");
+    assert_eq!(diag.theme.as_deref(), Some("linear-dark"));
+    let scene = layout(&diag, 0);
+    let eval = evaluate_scene(&scene);
+    assert_eq!(eval.node_overlaps, 0);
+    assert_eq!(eval.edge_node_crossings, 0);
+
+    let theme = Theme::by_name(diag.theme.as_deref().unwrap_or("linear-dark"));
+    let svg = render_svg(&scene, &theme);
+    assert_valid_svg(&svg, "github_mmd_svg");
+    // Verify custom node fill/stroke/text, auto-contrast dark text on light pastel fill, and linkStyle stroke
+    assert!(svg.contains("#0F172A") && svg.contains("#38BDF8") && svg.contains("#E0F2FE"));
+    assert!(svg.contains("#FEF3C7") && svg.contains("#0F172A")); // auto-contrast dark text on pastel yellow
+    assert!(svg.contains("#F87171") && svg.contains("stroke-dasharray=\"5 4\""));
+
+    let html = render_html(&scene, &theme);
+    assert!(html.starts_with("<!DOCTYPE html>") && html.contains("#38BDF8"));
+
+    let png_sys = render_png(&scene, &theme, 1.0);
+    assert_valid_png(&png_sys, "github_mmd_png_sys");
+    let png_latin = render_png_with_fonts(&scene, &theme, 1.0, &FontStack::without_cjk());
+    assert_valid_png(&png_latin, "github_mmd_png_latin");
+    let png_empty = render_png_with_fonts(&scene, &theme, 1.0, &FontStack::empty());
+    assert_valid_png(&png_empty, "github_mmd_png_empty");
+}
+
+#[test]
+fn mermaid_timeline_and_gantt_all_renderers_and_malformed_inputs() {
+    let timeline_src = r#"
+        %%{init: {'theme': 'linear-dark'}}%%
+        timeline
+          title 产品路线图 · Product Timeline 🚀
+          section Phase 1
+            2026 Q1 : Core Engine 核心引擎 : Zero Deps
+                    : HD PNG Rasterizer
+          section Phase 2
+            2026 Q2 : GitHub Mermaid CSS : Timeline & Gantt
+    "#;
+    let gantt_src = r#"
+        %%{init: {'theme': 'stripe-light'}}%%
+        gantt
+          title 研发排期 · Delivery Roadmap 🔥
+          dateFormat YYYY-MM-DD
+          section Core
+          Architecture 设计 :done, t1, 2026-01-01, 14d
+          Implementation    :active, crit, t2, after t1, 2w
+          Release v4.2      :milestone, m1, after t2, 0d
+    "#;
+
+    for (name, src) in [("timeline_e2e", timeline_src), ("gantt_e2e", gantt_src)] {
+        let diag = parse(src).unwrap_or_else(|e| panic!("{name}: parse err: {e}"));
+        let scene = layout(&diag, 0);
+        let eval = evaluate_scene(&scene);
+        assert!(eval.score >= 95.0, "{name}: low eval score {}", eval.score);
+
+        let theme = Theme::by_name(diag.theme.as_deref().unwrap_or("linear-dark"));
+        let svg = render_svg(&scene, &theme);
+        assert_valid_svg(&svg, name);
+        let html = render_html(&scene, &theme);
+        assert!(html.starts_with("<!DOCTYPE html>") && html.contains("<svg"));
+        let uni = render_unicode(&scene);
+        assert!(!uni.trim().is_empty());
+        let asc = render_ascii(&scene);
+        assert!(asc.is_ascii(), "{name}: non-ASCII leaked into ASCII output");
+
+        // Verify PNG across system, Latin-only, and fontless stacks
+        assert_valid_png(&render_png(&scene, &theme, 1.0), name);
+        assert_valid_png(
+            &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::without_cjk()),
+            name,
+        );
+        assert_valid_png(
+            &render_png_with_fonts(&scene, &theme, 1.0, &FontStack::empty()),
+            name,
+        );
+        assert!(!to_rulen_dsl(&diag).is_empty());
+    }
+
+    // Adversarial malformed timeline & gantt inputs must never panic
+    let broken_cases = [
+        ("empty_timeline", "timeline\n"),
+        ("orphan_timeline_events", "timeline\n  : orphan1 : orphan2\n  section\n  2026\n"),
+        ("empty_gantt", "gantt\n  title Empty\n"),
+        (
+            "broken_gantt_dates_and_refs",
+            "gantt\n  dateFormat INVALID\n  section Broken\n  Task A : crit, active, done, after nonexistent, -5d\n  Task B : 9999-99-99, 999999d\n  Bare line without colon\n  : empty label\n",
+        ),
+        ("unclosed_init_directive", "%%{init: {'theme': 'dark'\nflowchart LR\n  A --> B\n"),
+    ];
+    for (name, src) in broken_cases {
+        assert_pipeline_survives_adversarial_input(src, name);
+    }
+}

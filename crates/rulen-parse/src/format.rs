@@ -40,6 +40,40 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
     }
     out.push('\n');
 
+    if diag.kind == DiagramKind::Timeline {
+        let mut last_sec: Option<&str> = None;
+        for p in &diag.timeline_periods {
+            if p.section.as_deref() != last_sec {
+                if let Some(ref sec) = p.section {
+                    let _ = writeln!(out, "section {sec}");
+                }
+                last_sec = p.section.as_deref();
+            }
+            if p.events.is_empty() {
+                let _ = writeln!(out, "  {}", p.label);
+            } else {
+                let _ = writeln!(out, "  {} : {}", p.label, p.events.join(" : "));
+            }
+        }
+        return out;
+    }
+
+    if diag.kind == DiagramKind::Gantt {
+        let mut last_sec = "";
+        for t in &diag.gantt_tasks {
+            if t.section != last_sec {
+                let _ = writeln!(out, "section {}", t.section);
+                last_sec = &t.section;
+            }
+            let _ = writeln!(
+                out,
+                "  {} : {}, {}, {:.0}d",
+                t.label, t.id, t.start_label, t.duration_days
+            );
+        }
+        return out;
+    }
+
     if diag.kind == DiagramKind::Sequence {
         for p in &diag.participants {
             let kw = if p.is_actor { "actor" } else { "participant" };

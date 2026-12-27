@@ -1,0 +1,24 @@
+%%{init: {'theme': 'linear-dark'}}%%
+flowchart LR
+    classDef edge fill:#0F172A,stroke:#38BDF8,color:#E0F2FE,stroke-width:2px
+    classDef compute fill:#1E1B4B,stroke:#818CF8,color:#EEF2FF,stroke-width:2px
+    classDef data fill:#052E16,stroke:#34D399,color:#DCFCE7,stroke-width:2px
+    classDef alert fill:#450A0A,stroke:#F87171,color:#FEE2E2,stroke-width:2.5px,stroke-dasharray:5 4
+
+    Client([Browser / SDK]):::edge -->|TLS 1.3| CDN[Cloudflare Edge]
+    CDN -->|mTLS| GW[Envoy API Gateway]
+    subgraph Mesh [Zero-Trust Compute Plane]
+      GW -->|gRPC| Auth[Auth & Policy]:::compute
+      GW -->|gRPC| Core[Order Engine]:::compute
+      Core -.->|Events| Bus[/Kafka Event Bus/]
+    end
+    Auth --> Redis[(Redis Cache)]:::data
+    Core --> PG[(PostgreSQL 16)]:::data
+    Bus --> DLQ{Dead Letter Queue}:::alert
+
+    class CDN,GW edge
+    style Bus fill:#451A03,stroke:#FBBF24,color:#FEF3C7,stroke-width:2px
+    linkStyle default stroke:#64748B,stroke-width:1.7px
+    linkStyle 0,1 stroke:#38BDF8,stroke-width:2.2px
+    linkStyle 4 stroke:#FBBF24,stroke-width:2px,stroke-dasharray:6 4
+    linkStyle 7 stroke:#F87171,stroke-width:2.2px

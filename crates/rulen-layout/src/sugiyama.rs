@@ -303,6 +303,9 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
             tone: n.tone,
             custom_fill: n.custom_fill.clone(),
             custom_stroke: n.custom_stroke.clone(),
+            custom_text: n.custom_text.clone(),
+            custom_stroke_width: n.custom_stroke_width,
+            custom_dashed: n.custom_dashed,
             parent: n.parent.clone(),
             fields: n.fields.clone(),
             rect: Rect::new(x, y, m.w, m.h),
@@ -341,9 +344,14 @@ pub fn run_sugiyama(diag: &Diagram, cfg: SugiyamaConfig) -> SugiyamaResult {
         separate_sibling_groups(diag, &mut layout_nodes, &mut layout_groups, horizontal);
     }
 
-    // Guarantee zero node-node overlaps even after container adjustments
+    // Guarantee zero node-node overlaps AND zero outside-node/container-border collisions!
     resolve_any_node_overlaps(&mut layout_nodes, horizontal);
     if !diag.groups.is_empty() {
+        for _ in 0..3 {
+            layout_groups = compute_group_bounds(diag, &layout_nodes);
+            separate_sibling_groups(diag, &mut layout_nodes, &mut layout_groups, horizontal);
+            resolve_any_node_overlaps(&mut layout_nodes, horizontal);
+        }
         layout_groups = compute_group_bounds(diag, &layout_nodes);
     }
 

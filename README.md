@@ -4,13 +4,13 @@
 [![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**A sub-1MB (`751 KB`), zero-dependency, pure-Rust AI-native architecture & flowchart engine.**
+**A sub-1MB (`800 KB`), zero-dependency, pure-Rust AI-native architecture & flowchart engine.**
 
 [中文文档](README_ZH.md) · [Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
 ---
 
-`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers** (pan/zoom, search, node inspector), **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **735 KB** binary with **zero external dependencies**.
+`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **GitHub-grade Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`/`timeline`/`gantt` with full `classDef`/`class`/`:::cls`/`style`/`linkStyle`/`%%{init}%%`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers** (pan/zoom, search, node inspector), **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **800 KB** binary with **zero external dependencies**.
 
 Built from the ground up for **modern AI coding agents**: its slim `<1,000`-token MCP stdio server returns **native multimodal `image/png` Base64 blocks** alongside quantitative layout scores so Vision agents can visually inspect and self-critique their own diagrams, accepts zero-syntax-error **Structured JSON IR**, auto-strips Markdown code fences, emits contextual self-healing parse hints, and ships a zero-dependency **`rulen-wasm`** crate for browser/edge embedding.
 
@@ -24,28 +24,31 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
 | **Cold CLI Spawn (1 SVG)** | **`3.76 ms`** | `58.54 ms` | `572.38 ms` |
 | **Cold CLI Spawn (1 PNG)** | **`37.20 ms`** *(CJK+Latin)* / **`17.2 ms`** *(Latin)* | `81.54 ms` *(Cairo C)* | `591.23 ms` *(Headless Chrome)* |
 | **Batch 100 SVGs (in-proc)** | **`51.03 ms`** wall (**`0.481 ms/fig`**) | `6,142.28 ms` | `55,696.82 ms`* |
-| **Input Dialects** | **Native `.rulen` + Mermaid (`classDiagram`) + Graphviz `.dot` + JSON IR** | `.dot` only | Mermaid only |
+| **Input Dialects** | **Native `.rulen` + GitHub Mermaid (`classDef`/`timeline`/`gantt`/`classDiagram`) + Graphviz `.dot` + JSON IR** | `.dot` only | Mermaid only |
 | **Default Aesthetics** | **6 themes + 36 icons + `--sketch` + `--legend` + halos** | 1995 monochrome boxes | Flat boxes + clipped headers |
 | **AI / Vision Agent Loop** | **`<1,000`-tok MCP + Multimodal `image/png` + `prompts/get` + `eval --autofix`** | None | None |
 
 ---
 
-## Twelve Flagship Engineering Diagrams (Avg Score `96.4 / 100`, 9 of 12 at 0 Crossings)
+## Fifteen Flagship Engineering Diagrams (Avg Score `97.4 / 100`, 13 of 15 at 0 Crossings)
 
-![Twelve Flagship Engineering Diagrams](renders/flagship_gallery.png)
+![Fifteen Flagship Engineering Diagrams](renders/flagship_gallery.png)
 
-1. **Cloud-Native Microservices** (`examples/01_cloud_microservices.rulen`) — 3-level nested VPC/EKS/Data clusters + crossing-aware router + halos, `linear-dark` (**93.9/100**, 1 crossing).
+1. **Cloud-Native Microservices** (`examples/01_cloud_microservices.rulen`) — 3-level nested VPC/EKS/Data clusters + crossing-aware router + halos, `linear-dark` (**98.0/100**, **0 crossings**!).
 2. **Multi-Agent MCP Sequence** (`examples/02_multi_agent_mcp_sequence.rulen`) — `autonumber` 1–17, phase divider, dog-ear note, nested `loop`/`par`/`alt`, `stripe-light` (**98.8/100**, 0 crossings).
 3. **GPU Real-Time Ray Tracing Pipeline** (`examples/03_gpu_raytracing_pipeline.rulen`) — Vulkan KHR RT DAG + ReSTIR temporal feedback loop, `blueprint` (**93.2/100**, 0 crossings).
-4. **E-Commerce Core ER Schema** (`examples/04_ecommerce_er.rulen`) — 8 tables, **column-level `PK → FK` precision row ports**, crow's-foot cardinality, `notion` (**99.4/100**, 0 crossings).
+4. **E-Commerce Core ER Schema** (`examples/04_ecommerce_er.rulen`) — 8 tables, **column-level `PK → FK` precision row ports + obstacle-clear orthogonal routing**, crow's-foot cardinality, `notion` (**99.3/100**, 0 crossings).
 5. **Raft Consensus State Machine** (`examples/05_raft_consensus_fsm.rulen`) — Concentric rainbow back-edge arches + corner-extreme self-loops, `nord` (**93.8/100**, **0 crossings**!).
 6. **Layered AI Platform Architecture** (`examples/06_layered_system_architecture.rulen`) — 5 editorial grid tiers with exact intra-tier permutation solver + crossing-aware corridors, `linear-dark` (**94.0/100**, 1 crossing).
 7. **Disaggregated LLM Serving Cluster** (`examples/08_llm_inference_cluster.rulen`) — Prefill/Decode GPU pools + 400GbE RDMA KV fabric, `vercel-mono` (**93.4/100**, 0 crossings).
 8. **Whiteboard Sketch Mode** (`examples/09_whiteboard_sketch_demo.rulen`) — Excalidraw-meets-Linear double-stroke organic ink, `notion` + `--sketch` (**100.0/100**, 0 crossings).
-9. **Drop-In Mermaid Flowchart** (`examples/07_mermaid_compat.mmd`) — Zero-migration Mermaid `flowchart` rendered across all 6 themes (**98.4/100**, 0 crossings).
+9. **GitHub Mermaid `classDef` + `style` + `linkStyle`** (`examples/12_mermaid_github_styled.mmd`) — Real-world `%%{init}%%`, `classDef`, `class`, inline `:::cls`, per-node `style`, dashed shapes & custom colored `linkStyle` arrows (**100.0/100**, 0 crossings).
 10. **Mermaid `classDiagram` UML** (`examples/10_uml_class_architecture.mmd`) — Namespaces, stereotypes (`<<interface>>`, `<<service>>`), fields/methods, UML arrows (**100.0/100**, 0 crossings).
-11. **AI Structured JSON IR + Auto-Legend** (`examples/11_json_graph_agent.json`) — Zero-syntax-error LLM Structured Output JSON + frosted glass auto-legend bar (**97.4/100**, 0 crossings).
-12. **Zero-Rewrite Graphviz `.dot` Drop-In** (`bench/microservices.dot`) — Legacy `digraph` + nested `subgraph cluster_*` upgraded directly to Linear Dark with auto icons/tones (**94.9/100**, 1 crossing).
+11. **Mermaid `gantt` Engineering Roadmap** (`examples/13_product_roadmap_gantt.mmd`) — Sections, `done`/`active`/`crit` status bars, milestones, calendar grid & `after` dependency connectors (**100.0/100**, 0 crossings).
+12. **Mermaid `timeline` Architecture Evolution** (`examples/14_architecture_timeline.mmd`) — Section bands, chronological glowing spine, period badges & wrapped milestone cards (**100.0/100**, 0 crossings).
+13. **Drop-In Mermaid Flowchart** (`examples/07_mermaid_compat.mmd`) — Zero-migration Mermaid `flowchart` rendered across all 6 themes (**98.4/100**, 0 crossings).
+14. **AI Structured JSON IR + Auto-Legend** (`examples/11_json_graph_agent.json`) — Zero-syntax-error LLM Structured Output JSON + frosted glass auto-legend bar (**97.4/100**, 0 crossings).
+15. **Zero-Rewrite Graphviz `.dot` Drop-In** (`bench/microservices.dot`) — Legacy `digraph` + nested `subgraph cluster_*` upgraded directly to Linear Dark with auto icons/tones (**94.9/100**, 1 crossing).
 
 ---
 
@@ -53,15 +56,15 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
 
 - **4 Auto-Detected Input Dialects (Zero Migration Friction)**:
   - **Native `.rulen` DSL**: Ultra-compact declarative syntax (`group`, `tier`, `entity`, `participant`, `autonumber`, `legend: auto`, `sketch: true`).
-  - **Mermaid Compatibility**: Auto-detects `flowchart`/`graph` (incl. `classDef`, `class`, `style` hex colors), `sequenceDiagram` (`autonumber`), `stateDiagram-v2`, `erDiagram`, and **`classDiagram`** (namespaces, stereotypes, UML arrows).
+  - **GitHub-Grade Mermaid Compatibility**: Auto-detects `flowchart`/`graph` (full `classDef`, `class`, inline `:::cls`, per-node `style`, `linkStyle <idx|default>`, `%%{init:...}%%`, hex/`rgb()`/`rgba()`/named CSS colors & auto-contrast text), `sequenceDiagram` (`autonumber`), `stateDiagram-v2`, `erDiagram`, **`classDiagram`** (namespaces, stereotypes, UML arrows), and **`timeline` / `gantt` roadmaps** (sections, milestones, `done`/`active`/`crit` bars, `after` dependencies).
   - **Graphviz DOT Compatibility**: Direct drop-in parsing for `digraph`/`graph`, `rankdir`, nested `subgraph cluster_*`, node shapes, edge styles, `\n` subtitles, and automatic icon/tone enrichment.
   - **Structured JSON Graph IR**: Zero-dependency JSON graph schema built for LLM Structured Outputs — eliminates syntax errors completely.
   - **LLM-Forgiving Preprocessing**: Automatic Markdown code-fence (` ```rulen `, ` ```mermaid `, ` ```dot `, ` ```json `) & UTF-8 BOM stripping, plus contextual self-healing `ParseError` (`snippet` + actionable `hint`).
 - **World-Class Layout & Crossing-Aware Orthogonal Routing**:
   - Sugiyama hierarchical pipeline (FAS cycle removal with `[*]` root pinning & solid-over-dashed weighting, span tightening, label-aware rank gaps, hierarchical prefix-barycenter cluster ordering, 4-pass Brandes-Köpf alignment, intra-cluster gap compaction).
   - Exact intra-tier permutation coordinate descent (`rulen-layout::grid`) for layered architecture grids.
-  - Dedicated engines for **Sequence** (`autonumber`, `== Phase ==` dividers, folded dog-ear notes, nested fragments), **State**, **ER** (automatic monotonic column-level `PK → FK` row ports), and **UML Class** diagrams.
-  - **Crossing-aware corridor & horizontal-rail orthogonal router** scoring candidate corridors and rail offsets against previously routed edges (`93.2–100.0` across all 12 diagrams), container-border repulsion, concentric rainbow back-edges, corner-extreme self-loops, **surface-matched circuit-schematic overpass halos**, and zero-occlusion pill edge labels.
+  - Dedicated engines for **Sequence** (`autonumber`, `== Phase ==` dividers, folded dog-ear notes, nested fragments), **State**, **ER** (automatic monotonic column-level `PK → FK` row ports with strict non-endpoint obstacle clearance), **UML Class**, and **`timeline` / `gantt` Roadmap** diagrams.
+  - **Crossing-aware corridor & horizontal-rail orthogonal router** scoring candidate corridors and rail offsets against previously routed edges (`93.2–100.0` across all 15 diagrams, avg `97.4/100`), container-border repulsion, concentric rainbow back-edges, corner-extreme self-loops, **surface-matched circuit-schematic overpass halos**, and zero-occlusion pill edge labels.
 - **Five Zero-Dependency Native Renderers + Browser WASM**:
   - **Vector SVG**: Clean semantic layers, ambient shadows, gradients, dot/blueprint/paper grids, 36 crisp 24×24 vector tech icons, frosted glass auto-legend bar (`--legend`).
   - **Pure-Rust HD PNG**: Analytical SDF rounded rects & shadows, zero-`sqrt` axis-aligned lines, demand-paged TrueType (`ttf`/`ttc` `glyf`) Latin + CJK rasterizer with Format-0 pair kerning, and pure-Rust LZ77 + Fixed-Huffman DEFLATE encoder.
@@ -84,31 +87,34 @@ Prebuilt sub-1MB static binaries + `SHA256SUMS.txt` are published for macOS (`ar
 
 ```bash
 # macOS (Apple Silicon)
-curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-macos-arm64.tar.gz | tar -xz
-sudo mv rulen-v4.1.0-macos-arm64/rulen /usr/local/bin/
+curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.2.0-macos-arm64.tar.gz | tar -xz
+sudo mv rulen-v4.2.0-macos-arm64/rulen /usr/local/bin/
 
 # Linux (x86_64)
-curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-linux-x86_64.tar.gz | tar -xz
-sudo mv rulen-v4.1.0-linux-x86_64/rulen /usr/local/bin/
+curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.2.0-linux-x86_64.tar.gz | tar -xz
+sudo mv rulen-v4.2.0-linux-x86_64/rulen /usr/local/bin/
 ```
 
 ```powershell
 # Windows (x86_64 PowerShell)
-Invoke-WebRequest -Uri https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-windows-x86_64.zip -OutFile rulen.zip
+Invoke-WebRequest -Uri https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.2.0-windows-x86_64.zip -OutFile rulen.zip
 Expand-Archive rulen.zip -DestinationPath .
-.\rulen-v4.1.0-windows-x86_64\rulen.exe --version
+.\rulen-v4.2.0-windows-x86_64\rulen.exe --version
 ```
 
 ### Build from Source (`release-lite` <= 950 KB)
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 751 KB (768,928 B)!
+ls -lh target/release-lite/rulen   # 800 KB (818,736 B)!
 ```
 
 ### CLI Usage
 ```bash
-# Render .rulen, Mermaid .mmd (incl. classDiagram), Graphviz .dot, or JSON IR
+# Render .rulen, GitHub Mermaid (classDef/timeline/gantt/classDiagram), Graphviz .dot, or JSON IR
 rulen render examples/01_cloud_microservices.rulen --autofix -o arch.svg
+rulen render examples/12_mermaid_github_styled.mmd --autofix --scale 2.0 -o styled_mermaid.png
+rulen render examples/13_product_roadmap_gantt.mmd --scale 2.0 -o roadmap_gantt.png
+rulen render examples/14_architecture_timeline.mmd --scale 2.0 -o timeline.png
 rulen render bench/microservices.dot --autofix --theme linear-dark --scale 2.0 -o dot_upgraded.png
 rulen render examples/10_uml_class_architecture.mmd --autofix -o uml.png
 rulen render examples/11_json_graph_agent.json --autofix --legend -o ai_pipeline.png
