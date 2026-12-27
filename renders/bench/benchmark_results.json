@@ -1,6 +1,6 @@
 {
   "footprint": {
-    "rulen_binary_bytes": 719072,
+    "rulen_binary_bytes": 752336,
     "dot_binary_bytes": 34592,
     "graphviz_cellar_bytes": 7906041,
     "mmdc_node_modules_bytes": 378247663,
@@ -8,54 +8,54 @@
     "mmdc_total_bytes": 987260950
   },
   "timing_ms": {
-    "rulen_cold_svg_median": 3.2,
-    "rulen_cold_png1x_median": 35.99,
-    "dot_cold_svg_median": 54.81,
-    "dot_cold_png_median": 77.46,
-    "mmdc_cold_svg_median": 492.88,
-    "mmdc_cold_png_median": 542.19,
-    "rulen_batch100_inproc_svg": 50.17,
-    "rulen_batch100_inproc_log": "Benchmarked 100 svg renders across 9 diagram(s): total=47.38ms, avg=0.474ms/diagram, output=3017 KB",
-    "rulen_100_cli_spawns_svg": 285.41,
-    "dot_100_cli_spawns_svg": 6297.03,
-    "dot_100_cli_spawns_png": 9189.59,
-    "mmdc_5_cli_spawns_svg": 2647.73,
-    "mmdc_100_projected_svg": 52954.58
+    "rulen_cold_svg_median": 3.76,
+    "rulen_cold_png1x_median": 37.2,
+    "dot_cold_svg_median": 58.54,
+    "dot_cold_png_median": 81.54,
+    "mmdc_cold_svg_median": 572.38,
+    "mmdc_cold_png_median": 591.23,
+    "rulen_batch100_inproc_svg": 51.03,
+    "rulen_batch100_inproc_log": "Benchmarked 100 svg renders across 10 diagram(s): total=48.13ms, avg=0.481ms/diagram, output=2938 KB",
+    "rulen_100_cli_spawns_svg": 353.75,
+    "dot_100_cli_spawns_svg": 6142.28,
+    "dot_100_cli_spawns_png": 8897.5,
+    "mmdc_5_cli_spawns_svg": 2784.84,
+    "mmdc_100_projected_svg": 55696.82
   },
   "evals": {
     "01_cloud_microservices": {
       "baseline": {
-        "score": 65.7,
-        "edge_crossings": 7,
+        "score": 84.1,
+        "edge_crossings": 3,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 0,
-        "bend_count": 40,
-        "total_edge_length": 5959,
-        "avg_edge_length": 397,
+        "bend_count": 36,
+        "total_edge_length": 5929,
+        "avg_edge_length": 395,
         "width": 1251,
         "height": 1303,
         "aspect_ratio": 0.96,
         "seed": 0,
         "notes": [
-          "7 edge crossing(s)"
+          "3 edge crossing(s)"
         ]
       },
       "optimized": {
-        "score": 89.6,
-        "edge_crossings": 2,
+        "score": 93.9,
+        "edge_crossings": 1,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 0,
-        "bend_count": 36,
-        "total_edge_length": 5032,
-        "avg_edge_length": 335,
-        "width": 1232,
-        "height": 1281,
-        "aspect_ratio": 0.96,
-        "seed": 8,
+        "bend_count": 40,
+        "total_edge_length": 4897,
+        "avg_edge_length": 326,
+        "width": 1327,
+        "height": 1192,
+        "aspect_ratio": 1.11,
+        "seed": 2,
         "notes": [
-          "2 edge crossing(s)"
+          "1 edge crossing(s)"
         ]
       }
     },
@@ -97,8 +97,8 @@
     },
     "03_gpu_raytracing_pipeline": {
       "baseline": {
-        "score": 73.1,
-        "edge_crossings": 2,
+        "score": 82.1,
+        "edge_crossings": 0,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 1,
@@ -110,23 +110,22 @@
         "aspect_ratio": 5.06,
         "seed": 0,
         "notes": [
-          "1 edge segment(s) pass through a node",
-          "2 edge crossing(s)"
+          "1 edge segment(s) pass through a node"
         ]
       },
       "optimized": {
-        "score": 92.8,
+        "score": 93.2,
         "edge_crossings": 0,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 0,
         "bend_count": 26,
-        "total_edge_length": 3270,
-        "avg_edge_length": 234,
+        "total_edge_length": 3267,
+        "avg_edge_length": 233,
         "width": 2836,
-        "height": 583,
-        "aspect_ratio": 4.86,
-        "seed": 9,
+        "height": 598,
+        "aspect_ratio": 4.74,
+        "seed": 7,
         "notes": [
           "Clean layout: zero overlaps, zero edge-node collisions, zero crossings"
         ]
@@ -170,20 +169,20 @@
     },
     "05_raft_consensus_fsm": {
       "baseline": {
-        "score": 73.6,
-        "edge_crossings": 4,
+        "score": 82.5,
+        "edge_crossings": 2,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 0,
         "bend_count": 31,
-        "total_edge_length": 7304,
-        "avg_edge_length": 487,
+        "total_edge_length": 7438,
+        "avg_edge_length": 496,
         "width": 2316,
         "height": 576,
         "aspect_ratio": 4.02,
         "seed": 0,
         "notes": [
-          "4 edge crossing(s)"
+          "2 edge crossing(s)"
         ]
       },
       "optimized": {
@@ -206,37 +205,37 @@
     },
     "06_layered_system_architecture": {
       "baseline": {
-        "score": 65.5,
-        "edge_crossings": 7,
+        "score": 79.2,
+        "edge_crossings": 4,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 0,
         "bend_count": 30,
-        "total_edge_length": 5112,
-        "avg_edge_length": 426,
-        "width": 1222,
+        "total_edge_length": 4958,
+        "avg_edge_length": 413,
+        "width": 1233,
         "height": 1129,
-        "aspect_ratio": 1.08,
+        "aspect_ratio": 1.09,
         "seed": 0,
         "notes": [
-          "7 edge crossing(s)"
+          "4 edge crossing(s)"
         ]
       },
       "optimized": {
-        "score": 89.3,
-        "edge_crossings": 2,
+        "score": 94.0,
+        "edge_crossings": 1,
         "node_overlaps": 0,
         "label_overlaps": 0,
         "edge_node_crossings": 0,
         "bend_count": 30,
-        "total_edge_length": 4249,
-        "avg_edge_length": 354,
-        "width": 1229,
+        "total_edge_length": 4095,
+        "avg_edge_length": 341,
+        "width": 1239,
         "height": 1129,
-        "aspect_ratio": 1.09,
-        "seed": 3,
+        "aspect_ratio": 1.1,
+        "seed": 1,
         "notes": [
-          "2 edge crossing(s)"
+          "1 edge crossing(s)"
         ]
       }
     },

@@ -207,3 +207,13 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 ## v3.8.0 — Zero-Dependency `rulen-wasm` Browser/Edge Crate & Expanded Live E2E Suite
 - Added zero-dependency `crates/rulen-wasm` (`cdylib` + `rlib` C-ABI linear-memory exports + 45-line ESM wrapper `rulen.mjs`) for browser/edge/Obsidian/VS Code integration with zero `wasm-bindgen` bloat.
 - Expanded live CLI/MCP E2E tests across all 12 complex inputs (`01`..`11` + `bench/microservices.dot`), multimodal Base64 PNG MCP responses, `prompts/get` syntax guide, fenced DOT input, `rulen guide`, and raw stdout PNG streaming (`-o -`).
+
+## v4.0.0 — Final Re-Benchmark, 12-Panel Flagship Gallery, Bilingual Docs & Strict Sub-1MB Release Lock
+- Bumped workspace to `v4.0.0` and re-ran full local hardware benchmarks (`bench/run_bench.py`) against Graphviz `dot 16.1.2` and Mermaid-CLI `12.2.0`:
+  - `release-lite` binary: **`735 KB` (`752,336 bytes`, `215 KB` below the `950 KB` ceiling)**, **0 external crates**, `otool -L` links ONLY `/usr/lib/libSystem.B.dylib`.
+  - Cold CLI SVG: **`3.76 ms`** (`15.6×` faster than `dot`, `152.2×` faster than `mmdc`).
+  - Cold CLI PNG: **`37.20 ms`** CJK+Latin / **`17.20 ms`** Latin-only (**`2.19×` faster than Graphviz C/Cairo**, **`15.9×` faster than Mermaid Chromium**).
+  - Batch 100 SVGs (in-process): **`51.03 ms`** wall (`48.13 ms` internal = **`0.481 ms/diagram`** — **`120.4×` faster than `dot`**, **`1,091×` faster than `mmdc`**).
+  - 12-diagram `--autofix` average score: **`96.4 / 100`** (all 12 in `93.2–100.0`, **9 of 12 at 0 crossings**, **0 node overlaps / 0 label overlaps / 0 edge-through-node hits** across all 12!).
+- Composed and pixel-verified `renders/comparison_board.png` and 3×4 12-panel `renders/flagship_gallery.png` via `read_file` covering all 4 input dialects (`.rulen`, Mermaid `flowchart`+`classDiagram`, Graphviz `.dot`, JSON IR), all 6 themes, `--sketch`, and `--legend`.
+- Updated `BENCHMARK_REPORT.md`, `README.md`, and `README_ZH.md`, verified all workspace tests + clippy `-D warnings` clean, and locked strictly local repository (44 local version tags `v0.1.0`..`v4.0.0`, 0 remotes).

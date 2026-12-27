@@ -1,69 +1,75 @@
 # `rulen`
 
-**A sub-1MB (`702 KB`), zero-dependency, pure-Rust modern architecture & flowchart engine.**
+**A sub-1MB (`735 KB`), zero-dependency, pure-Rust AI-native architecture & flowchart engine.**
 
 [中文文档](README_ZH.md) · [Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
 ---
 
-`rulen` compiles concise text diagrams (native `.rulen` DSL or drop-in Mermaid) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.15× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers** (pan/zoom, search, node inspector), **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.47 ms per SVG** from a single **702 KB** binary with **zero external dependencies**.
+`rulen` compiles **4 auto-detected diagram dialects** (native `.rulen` DSL, **Mermaid** `flowchart`/`sequence`/`state`/`er`/`classDiagram`, **Graphviz `.dot`**, and **Structured JSON Graph IR**) into **studio-grade vector SVGs**, **pure-Rust anti-aliased HD PNGs** (zero headless browser, zero Cairo/Pango, zero JVM — **2.19× faster than Graphviz C/Cairo**!), **interactive standalone HTML5 viewers** (pan/zoom, search, node inspector), **hand-drawn whiteboard `--sketch` art**, and **bitmask-resolved Unicode/ASCII terminal diagrams** — in **0.48 ms per SVG** from a single **735 KB** binary with **zero external dependencies**.
+
+Built from the ground up for **modern AI coding agents**: its slim `<1,000`-token MCP stdio server returns **native multimodal `image/png` Base64 blocks** alongside quantitative layout scores so Vision agents can visually inspect and self-critique their own diagrams, accepts zero-syntax-error **Structured JSON IR**, auto-strips Markdown code fences, emits contextual self-healing parse hints, and ships a zero-dependency **`rulen-wasm`** crate for browser/edge embedding.
 
 ![rulen vs Graphviz dot vs Mermaid-CLI](renders/comparison_board.png)
 
 ## Why `rulen`?
 
-| Metric *(Measured Locally on Apple Silicon)* | **`rulen v3.1` (`release-lite`)** | **Graphviz `dot 16.1.2`** | **Mermaid-CLI `12.2.0`** |
+| Metric *(Measured Locally on Apple Silicon)* | **`rulen v4.0` (`release-lite`)** | **Graphviz `dot 16.1.2`** | **Mermaid-CLI `12.2.0`** |
 | :--- | :---: | :---: | :---: |
-| **Total Install Footprint** | **`702 KB`** *(1 binary, 0 deps)* | `~157 MB` *(14+ C libs)* | `941.5 MB` *(Node + Chromium)* |
-| **Cold CLI Spawn (1 SVG)** | **`3.20 ms`** | `54.81 ms` | `492.88 ms` |
-| **Cold CLI Spawn (1 PNG)** | **`35.99 ms`** *(CJK+Latin)* / **`17.3 ms`** *(Latin)* | `77.46 ms` *(Cairo C)* | `542.19 ms` *(Headless Chrome)* |
-| **Batch 100 SVGs (in-proc)** | **`47.38 ms`** (**`0.474 ms/fig`**) | `6,297.03 ms` | `52,954.58 ms`* |
-| **Default Aesthetics** | **6 studio themes + 36 icons + `--sketch` + halos** | 1995 monochrome boxes | Flat boxes + clipped headers |
-| **AI / MCP Native** | **Built-in `<1,000` token stdio MCP + `eval --autofix`** | None | None |
+| **Total Install Footprint** | **`735 KB`** *(1 binary, 0 deps)* | `~157 MB` *(14+ C libs)* | `941.5 MB` *(Node + Chromium)* |
+| **Cold CLI Spawn (1 SVG)** | **`3.76 ms`** | `58.54 ms` | `572.38 ms` |
+| **Cold CLI Spawn (1 PNG)** | **`37.20 ms`** *(CJK+Latin)* / **`17.2 ms`** *(Latin)* | `81.54 ms` *(Cairo C)* | `591.23 ms` *(Headless Chrome)* |
+| **Batch 100 SVGs (in-proc)** | **`51.03 ms`** wall (**`0.481 ms/fig`**) | `6,142.28 ms` | `55,696.82 ms`* |
+| **Input Dialects** | **Native `.rulen` + Mermaid (`classDiagram`) + Graphviz `.dot` + JSON IR** | `.dot` only | Mermaid only |
+| **Default Aesthetics** | **6 themes + 36 icons + `--sketch` + `--legend` + halos** | 1995 monochrome boxes | Flat boxes + clipped headers |
+| **AI / Vision Agent Loop** | **`<1,000`-tok MCP + Multimodal `image/png` + `prompts/get` + `eval --autofix`** | None | None |
 
 ---
 
-## Nine Complex Real-World Engineering Diagrams (Avg Score `95.1 / 100`)
+## Twelve Flagship Engineering Diagrams (Avg Score `96.4 / 100`, 9 of 12 at 0 Crossings)
 
-![Nine Complex Real-World Engineering Diagrams](renders/flagship_gallery.png)
+![Twelve Flagship Engineering Diagrams](renders/flagship_gallery.png)
 
-1. **Cloud-Native Microservices** (`examples/01_cloud_microservices.rulen`) — 3-level nested VPC/EKS/Data clusters + circuit halos, `linear-dark` (**89.6/100**, 2 crossings).
+1. **Cloud-Native Microservices** (`examples/01_cloud_microservices.rulen`) — 3-level nested VPC/EKS/Data clusters + crossing-aware router + halos, `linear-dark` (**93.9/100**, 1 crossing).
 2. **Multi-Agent MCP Sequence** (`examples/02_multi_agent_mcp_sequence.rulen`) — `autonumber` 1–17, phase divider, dog-ear note, nested `loop`/`par`/`alt`, `stripe-light` (**98.8/100**, 0 crossings).
-3. **GPU Real-Time Ray Tracing Pipeline** (`examples/03_gpu_raytracing_pipeline.rulen`) — Vulkan KHR RT DAG + ReSTIR temporal feedback loop, `blueprint` (**92.8/100**, 0 crossings).
+3. **GPU Real-Time Ray Tracing Pipeline** (`examples/03_gpu_raytracing_pipeline.rulen`) — Vulkan KHR RT DAG + ReSTIR temporal feedback loop, `blueprint` (**93.2/100**, 0 crossings).
 4. **E-Commerce Core ER Schema** (`examples/04_ecommerce_er.rulen`) — 8 tables, **column-level `PK → FK` precision row ports**, crow's-foot cardinality, `notion` (**99.4/100**, 0 crossings).
 5. **Raft Consensus State Machine** (`examples/05_raft_consensus_fsm.rulen`) — Concentric rainbow back-edge arches + corner-extreme self-loops, `nord` (**93.8/100**, **0 crossings**!).
-6. **Layered AI Platform Architecture** (`examples/06_layered_system_architecture.rulen`) — 5 editorial grid tiers with exact intra-tier permutation solver + overpass halos, `linear-dark` (**89.3/100**).
+6. **Layered AI Platform Architecture** (`examples/06_layered_system_architecture.rulen`) — 5 editorial grid tiers with exact intra-tier permutation solver + crossing-aware corridors, `linear-dark` (**94.0/100**, 1 crossing).
 7. **Disaggregated LLM Serving Cluster** (`examples/08_llm_inference_cluster.rulen`) — Prefill/Decode GPU pools + 400GbE RDMA KV fabric, `vercel-mono` (**93.4/100**, 0 crossings).
 8. **Whiteboard Sketch Mode** (`examples/09_whiteboard_sketch_demo.rulen`) — Excalidraw-meets-Linear double-stroke organic ink, `notion` + `--sketch` (**100.0/100**, 0 crossings).
-9. **Drop-In Mermaid Compatibility** (`examples/07_mermaid_compat.mmd`) — Zero-migration Mermaid `flowchart` rendered across all 6 themes (**98.4/100**, 0 crossings).
+9. **Drop-In Mermaid Flowchart** (`examples/07_mermaid_compat.mmd`) — Zero-migration Mermaid `flowchart` rendered across all 6 themes (**98.4/100**, 0 crossings).
+10. **Mermaid `classDiagram` UML** (`examples/10_uml_class_architecture.mmd`) — Namespaces, stereotypes (`<<interface>>`, `<<service>>`), fields/methods, UML arrows (**100.0/100**, 0 crossings).
+11. **AI Structured JSON IR + Auto-Legend** (`examples/11_json_graph_agent.json`) — Zero-syntax-error LLM Structured Output JSON + frosted glass auto-legend bar (**97.4/100**, 0 crossings).
+12. **Zero-Rewrite Graphviz `.dot` Drop-In** (`bench/microservices.dot`) — Legacy `digraph` + nested `subgraph cluster_*` upgraded directly to Linear Dark with auto icons/tones (**94.9/100**, 1 crossing).
 
 ---
 
 ## Key Capabilities
 
-- **World-Class Sugiyama + Compound + Grid Layout Suite**:
-  - Eades-Lin-Smyth FAS cycle removal with `[*]` entry-root pinning & solid-over-dashed request-flow priority
-  - Optimal rank assignment, span tightening, label-aware inter-rank gap expansion, and intra-cluster void compaction
-  - Hierarchical prefix-barycenter crossing minimization + 4-pass Brandes-Köpf balanced coordinate alignment
-  - Exact intra-tier permutation coordinate descent (`rulen-layout::grid`) for layered architecture grids
-  - Arbitrary-depth nested containers (`group` / `subgraph` / `vpc` / `tier`) with bottom-up bounds & foreground frosted header pills
-  - Dedicated engines for **Sequence** (`autonumber`, `== Phase ==` dividers, folded dog-ear notes, nested `alt`/`opt`/`loop`/`par`), **State**, **ER** (automatic monotonic column-level `PK → FK` row ports), and **Architecture Grid** diagrams
-- **Obstacle-Avoiding Orthogonal Routing & Zero-Occlusion Labels**:
-  - Sorted non-crossing perimeter ports with exact attachment on diamonds, circles, hexagons, cylinders, tables, and slanted queues
-  - Container-border repulsion, shortest-Manhattan corridor selection, concentric rainbow back-edges, corner-extreme self-loops, and **surface-matched circuit-schematic overpass halos** at wire intersections
-  - Branch-smart floating pill edge labels avoiding nodes, container headers, badges, arrowheads, container borders, and sibling wires
-- **Five Zero-Dependency Native Renderers**:
-  - **Vector SVG**: Clean semantic layers, subtle ambient shadows, gradients, dot/blueprint/paper grids, 36 crisp 24×24 vector tech icons
-  - **Pure-Rust HD PNG**: Analytical SDF rounded rects & shadows, zero-`sqrt` axis-aligned lines, demand-paged TrueType (`ttf`/`ttc` `glyf`) Latin + CJK outline rasterizer with Format-0 pair kerning (and built-in geometric stroke fallback for fontless containers), and pure-Rust LZ77 + Fixed-Huffman DEFLATE encoder
-  - **Interactive Standalone HTML5 (`--format html`)**: Zero-CDN pan/zoom, live node search (`/`), click-to-inspect metadata & connection drawer, one-click SVG download
-  - **Whiteboard Sketch Mode (`--sketch`)**: Deterministic organic double-stroke ink borders & bowed connectors in both SVG and PNG
-  - **Terminal Unicode & ASCII**: 4-bit bitmask-resolved box-drawing junctions (`╭╮╰╯├┤┬┴┼▶▼`)
+- **4 Auto-Detected Input Dialects (Zero Migration Friction)**:
+  - **Native `.rulen` DSL**: Ultra-compact declarative syntax (`group`, `tier`, `entity`, `participant`, `autonumber`, `legend: auto`, `sketch: true`).
+  - **Mermaid Compatibility**: Auto-detects `flowchart`/`graph` (incl. `classDef`, `class`, `style` hex colors), `sequenceDiagram` (`autonumber`), `stateDiagram-v2`, `erDiagram`, and **`classDiagram`** (namespaces, stereotypes, UML arrows).
+  - **Graphviz DOT Compatibility**: Direct drop-in parsing for `digraph`/`graph`, `rankdir`, nested `subgraph cluster_*`, node shapes, edge styles, `\n` subtitles, and automatic icon/tone enrichment.
+  - **Structured JSON Graph IR**: Zero-dependency JSON graph schema built for LLM Structured Outputs — eliminates syntax errors completely.
+  - **LLM-Forgiving Preprocessing**: Automatic Markdown code-fence (` ```rulen `, ` ```mermaid `, ` ```dot `, ` ```json `) & UTF-8 BOM stripping, plus contextual self-healing `ParseError` (`snippet` + actionable `hint`).
+- **World-Class Layout & Crossing-Aware Orthogonal Routing**:
+  - Sugiyama hierarchical pipeline (FAS cycle removal with `[*]` root pinning & solid-over-dashed weighting, span tightening, label-aware rank gaps, hierarchical prefix-barycenter cluster ordering, 4-pass Brandes-Köpf alignment, intra-cluster gap compaction).
+  - Exact intra-tier permutation coordinate descent (`rulen-layout::grid`) for layered architecture grids.
+  - Dedicated engines for **Sequence** (`autonumber`, `== Phase ==` dividers, folded dog-ear notes, nested fragments), **State**, **ER** (automatic monotonic column-level `PK → FK` row ports), and **UML Class** diagrams.
+  - **Crossing-aware corridor & horizontal-rail orthogonal router** scoring candidate corridors and rail offsets against previously routed edges (`93.2–100.0` across all 12 diagrams), container-border repulsion, concentric rainbow back-edges, corner-extreme self-loops, **surface-matched circuit-schematic overpass halos**, and zero-occlusion pill edge labels.
+- **Five Zero-Dependency Native Renderers + Browser WASM**:
+  - **Vector SVG**: Clean semantic layers, ambient shadows, gradients, dot/blueprint/paper grids, 36 crisp 24×24 vector tech icons, frosted glass auto-legend bar (`--legend`).
+  - **Pure-Rust HD PNG**: Analytical SDF rounded rects & shadows, zero-`sqrt` axis-aligned lines, demand-paged TrueType (`ttf`/`ttc` `glyf`) Latin + CJK rasterizer with Format-0 pair kerning, and pure-Rust LZ77 + Fixed-Huffman DEFLATE encoder.
+  - **Interactive Standalone HTML5 (`--format html`)**: Zero-CDN pan/zoom, live node search (`/`), click-to-inspect metadata & connection drawer, one-click SVG download.
+  - **Whiteboard Sketch Mode (`--sketch`)**: Deterministic organic double-stroke ink borders & bowed connectors in both SVG and PNG.
+  - **Terminal Unicode & ASCII**: 4-bit bitmask-resolved box-drawing junctions (`╭╮╰╯├┤┬┴┼▶▼`).
+  - **`rulen-wasm`**: Zero-dependency `cdylib` C-ABI linear-memory WASM crate + 45-line ESM wrapper (`crates/rulen-wasm/rulen.mjs`) for browser, Obsidian, VS Code, and Edge Workers.
 - **6 Curated Studio Themes**: `linear-dark`, `stripe-light`, `blueprint`, `notion`, `nord`, `vercel-mono`
-- **Drop-In Mermaid Compatibility**: Auto-detects `flowchart`/`graph` (including `classDef`, `class`, `style` hex colors), `sequenceDiagram` (`autonumber`), `stateDiagram-v2`, and `erDiagram`, plus lossless `rulen convert`
-- **Live Dev & AI-Native Quality Loop**:
-  - `rulen watch <input> -o <output>`: Sub-5ms hot-reload authoring loop
-  - `rulen eval --autofix`: Multi-profile geometric quality scorer & automatic seed optimizer
-  - `rulen mcp`: Slim stdio JSON-RPC 2.0 MCP server (`< 1,000` schema tokens) exposing `render_diagram`, `eval_layout`, `convert_mermaid`, and `list_capabilities`
+- **AI-Native Multimodal Closed Loop**:
+  - `rulen mcp`: Slim `<1,000`-token stdio JSON-RPC 2.0 MCP server exposing `render_diagram` (returning **native multimodal `image/png` Base64 blocks** alongside JSON layout eval!), `eval_layout`, `convert_mermaid`, `list_capabilities`, plus `prompts/list` & `prompts/get` (`rulen_syntax_guide`, ~250 tokens).
+  - `rulen guide`: Instant ~250-token LLM cheat-sheet for system prompts or CLI agents.
+  - `rulen watch` & `rulen eval --autofix`: Sub-5ms hot-reload + multi-seed geometric optimization.
 
 ---
 
@@ -71,18 +77,23 @@
 
 ### Build (`release-lite` <= 950 KB)
 ```bash
-cargo build --profile release-lite
-ls -lh target/release-lite/rulen   # 702 KB!
+cargo build --profile release-lite -p rulen-cli
+ls -lh target/release-lite/rulen   # 735 KB!
 ```
 
 ### CLI Usage
 ```bash
-# Render native .rulen or Mermaid .mmd to SVG, 2x HD PNG, interactive HTML5, or Unicode terminal art
+# Render .rulen, Mermaid .mmd (incl. classDiagram), Graphviz .dot, or JSON IR
 rulen render examples/01_cloud_microservices.rulen --autofix -o arch.svg
-rulen render examples/08_llm_inference_cluster.rulen --autofix --theme vercel-mono --scale 2.0 -o llm.png
+rulen render bench/microservices.dot --autofix --theme linear-dark --scale 2.0 -o dot_upgraded.png
+rulen render examples/10_uml_class_architecture.mmd --autofix -o uml.png
+rulen render examples/11_json_graph_agent.json --autofix --legend -o ai_pipeline.png
 rulen render examples/01_cloud_microservices.rulen --autofix -o interactive.html
 rulen render examples/09_whiteboard_sketch_demo.rulen --sketch -o sketch.png
 rulen render examples/07_mermaid_compat.mmd --format unicode
+
+# Pipe stdin & stream raw PNG or SVG directly to stdout (-o -)
+cat examples/11_json_graph_agent.json | rulen render - --format png -o - > out.png
 
 # Live hot-reload authoring (re-renders in < 5 ms on every file save)
 rulen watch examples/01_cloud_microservices.rulen -o preview.html --autofix
@@ -90,16 +101,17 @@ rulen watch examples/01_cloud_microservices.rulen -o preview.html --autofix
 # Quantitative layout evaluation & multi-seed auto-optimization
 rulen eval examples/05_raft_consensus_fsm.rulen --autofix --json -o raft_best.png
 
-# Migrate Mermaid to idiomatic native Rulen DSL
-rulen convert examples/07_mermaid_compat.mmd -o migrated.rulen
+# Convert Mermaid / DOT / JSON into idiomatic native Rulen DSL
+rulen convert bench/microservices.dot -o migrated.rulen
 
-# Local throughput benchmark & discovery
+# Compact ~250-token AI prompt guide, benchmark & discovery
+rulen guide
 rulen bench examples --iterations 100 --format svg
 rulen themes
 rulen icons
 ```
 
-### MCP Integration (`< 1,000` Tokens Schema)
+### MCP Integration (`< 1,000` Tokens + Multimodal `image/png` + `prompts/get`)
 ```json
 {
   "mcpServers": {
@@ -117,10 +129,11 @@ rulen icons
 
 | Crate | Responsibility | External Deps |
 | :--- | :--- | :---: |
-| `rulen-ast` | Unified IR, shapes, edges, ER/Sequence/Grid models, geometry & eval types | `0` |
+| `rulen-ast` | Unified IR, shapes, edges, ER/Sequence/Grid/Legend models, geometry & eval types | `0` |
 | `rulen-theme` | 6 studio design-system themes + 36 shared 24×24 vector tech icons | `0` |
-| `rulen-parse` | Native `.rulen` DSL parser, Mermaid subset parser & DSL formatter | `0` |
-| `rulen-layout` | Sugiyama, Brandes-Köpf, nested containers, ER column ports, corridor router, Sequence/Grid, `eval --autofix` | `0` |
-| `rulen-render` | Vector SVG, pure-Rust SDF/TrueType+Kern/DEFLATE HD PNG, `--sketch`, standalone HTML5 & bitmask Unicode/ASCII | `0` |
-| `rulen-mcp` | Zero-dep JSON parser/serializer & slim `<1,000`-token MCP stdio server | `0` |
-| `rulen-cli` | Fast single-binary CLI (`render`, `watch`, `eval`, `convert`, `bench`, `mcp`) | `0` |
+| `rulen-parse` | Native `.rulen`, Mermaid (incl. `classDiagram`), Graphviz `.dot`, JSON IR, fence stripping & DSL formatter | `0` |
+| `rulen-layout` | Sugiyama, Brandes-Köpf, nested containers, ER column ports, crossing-aware corridor router, Sequence/Grid, `eval --autofix` | `0` |
+| `rulen-render` | Vector SVG, pure-Rust SDF/TrueType+Kern/DEFLATE HD PNG, auto-legend, `--sketch`, standalone HTML5 & Unicode/ASCII | `0` |
+| `rulen-mcp` | Zero-dep JSON, Base64 multimodal `image/png` encoder, `prompts/get` syntax guide & `<1,000`-token MCP stdio server | `0` |
+| `rulen-cli` | Fast single-binary CLI (`render`, `watch`, `eval`, `convert`, `bench`, `guide`, `mcp`, `themes`, `icons`) | `0` |
+| `rulen-wasm` | Zero-dep `cdylib` C-ABI linear-memory WASM bindings + ESM wrapper (`rulen.mjs`) for browser/edge embedding | `0` |
