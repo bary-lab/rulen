@@ -184,3 +184,7 @@ Autonomous engineering log tracking every version from `v0.1.0` through final re
 - Added pure-Rust zero-dependency Base64 encoder in `rulen-mcp` so `render_diagram(format="png")` returns BOTH structured JSON metrics AND a native MCP multimodal `{"type":"image","data":"<base64>","mimeType":"image/png"}` block for Vision-capable coding agents!
 - Added automatic Markdown code-fence (` ```mermaid `, ` ```rulen `, ` ```dot `, ` ```json `) & UTF-8 BOM stripping plus contextual self-healing `ParseError` messages (`snippet` + actionable `hint`) in `rulen-parse`.
 - Added ~250-token `SYNTAX_GUIDE` exposed via MCP `prompts/list` + `prompts/get`, `list_capabilities` (now listing `html`, `sketch`, `legend`, `multimodal_png`), and `rulen guide` CLI, plus raw PNG stdout streaming (`-o -`).
+
+## v3.3.0 — Zero-Dependency Structured JSON Graph IR Input (`json_input`)
+- Implemented zero-dependency recursive-descent JSON parser & `Diagram` mapper (`rulen-parse::json_input`) auto-detected in `rulen_parse::parse()`, allowing LLMs with Structured Output mode to emit 100% syntax-error-free JSON graph objects (nodes, nested groups, ER fields, sequence participants/messages, edges, themes, sketch) and convert seamlessly via `rulen convert`.
+- Added `examples/11_json_graph_agent.json` showcasing the AI Structured JSON -> Multimodal Vision MCP feedback loop.

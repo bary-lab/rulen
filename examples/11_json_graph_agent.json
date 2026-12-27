@@ -1,0 +1,27 @@
+{
+  "kind": "arch",
+  "direction": "LR",
+  "theme": "stripe-light",
+  "title": "AI Structured JSON Output · Zero-Syntax-Error Pipeline",
+  "subtitle": "Direct JSON Graph IR -> rulen Auto-Layout -> Multimodal Vision Feedback Loop",
+  "groups": [
+    { "id": "agent", "label": "Coding Agent Runtime", "icon": "bot", "badge": "LLM + MCP", "tone": "primary" },
+    { "id": "engine", "label": "rulen Sub-1MB Engine", "icon": "layers", "badge": "PURE RUST", "tone": "accent" }
+  ],
+  "nodes": [
+    { "id": "prompt", "label": "User Spec", "sub": "Natural Language", "icon": "user", "tone": "info" },
+    { "id": "planner", "label": "Structured JSON Gen", "sub": "Zero Syntax Errors", "icon": "llm", "parent": "agent", "tone": "primary" },
+    { "id": "vision", "label": "Vision Self-Critique", "sub": "Reads Base64 PNG", "icon": "search", "parent": "agent", "tone": "warning" },
+    { "id": "layout", "label": "Autofix Layout", "sub": "Sugiyama + Halos", "icon": "pipeline", "parent": "engine", "tone": "accent" },
+    { "id": "render", "label": "SVG / PNG / HTML", "sub": "3.2ms SVG · 17ms PNG", "icon": "gpu", "parent": "engine", "tone": "success" },
+    { "id": "out", "label": "Production Artifact", "sub": "Docs · PR · Slides", "icon": "browser", "shape": "pill", "tone": "success" }
+  ],
+  "edges": [
+    { "from": "prompt", "to": "planner", "label": "Task Brief" },
+    { "from": "planner", "to": "layout", "label": "JSON Graph IR", "tone": "primary" },
+    { "from": "layout", "to": "render", "label": "Score >= 92", "tone": "accent" },
+    { "from": "render", "to": "vision", "label": "MCP image/png", "style": "dashed", "tone": "warning" },
+    { "from": "vision", "to": "planner", "label": "Refinement Patch", "style": "dashed", "tone": "warning" },
+    { "from": "render", "to": "out", "label": "Publish", "tone": "success" }
+  ]
+}
