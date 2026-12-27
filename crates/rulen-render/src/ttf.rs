@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -53,13 +54,16 @@ fn read_file_range(f: &mut File, off: u64, len: usize) -> Option<Vec<u8>> {
 }
 
 impl TtfFace {
-    fn from_file(path: &str, face_index: usize) -> Option<Self> {
+    fn from_file(path: &Path, face_index: usize) -> Option<Self> {
         let mut file = File::open(path).ok()?;
         let mut hdr12 = [0u8; 12];
         file.read_exact(&mut hdr12).ok()?;
 
         let sfnt_off = if &hdr12[0..4] == b"ttcf" {
             let num_fonts = read_u32(&hdr12, 8)? as usize;
+            if num_fonts == 0 {
+                return None;
+            }
             let idx = face_index.min(num_fonts.saturating_sub(1));
             let off_bytes = read_file_range(&mut file, (12 + idx * 4) as u64, 4)?;
             read_u32(&off_bytes, 0)? as u64
@@ -761,62 +765,59 @@ pub fn global_fonts() -> &'static FontStack {
     })
 }
 
+#[derive(Clone, Copy)]
+enum FontSlot {
+    Regular,
+    Bold,
+    Mono,
+    Cjk,
+}
+
 impl FontStack {
+    /// Construct a completely empty font stack (simulates zero-font minimal containers).
+    pub fn empty() -> Self {
+        Self {
+            regular: OnceLock::from(None),
+            bold: OnceLock::from(None),
+            mono: OnceLock::from(None),
+            cjk: OnceLock::from(None),
+            cache: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Construct a font stack that loads Latin/Mono system fonts lazily but disables CJK fonts
+    /// (simulates Linux environments with only `DejaVu`/`Liberation` installed).
+    pub fn without_cjk() -> Self {
+        Self {
+            regular: OnceLock::new(),
+            bold: OnceLock::new(),
+            mono: OnceLock::new(),
+            cjk: OnceLock::from(None),
+            cache: Mutex::new(HashMap::new()),
+        }
+    }
+
     fn regular_face(&self) -> Option<&TtfFace> {
         self.regular
-            .get_or_init(|| {
-                load_first(&[
-                    ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
-                    ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
-                    ("/System/Library/Fonts/Helvetica.ttc", 0),
-                    ("/System/Library/Fonts/SFNS.ttf", 0),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
-                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
-                    ("C:\\Windows\\Fonts\\arial.ttf", 0),
-                ])
-            })
+            .get_or_init(|| load_system_slot(FontSlot::Regular))
             .as_ref()
     }
 
     fn bold_face(&self) -> Option<&TtfFace> {
         self.bold
-            .get_or_init(|| {
-                load_first(&[
-                    ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
-                    ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
-                    ("/System/Library/Fonts/Helvetica.ttc", 1),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
-                    ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
-                    ("C:\\Windows\\Fonts\\arialbd.ttf", 0),
-                ])
-            })
+            .get_or_init(|| load_system_slot(FontSlot::Bold))
             .as_ref()
     }
 
     fn mono_face(&self) -> Option<&TtfFace> {
         self.mono
-            .get_or_init(|| {
-                load_first(&[
-                    ("/System/Library/Fonts/Menlo.ttc", 0),
-                    ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
-                    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
-                    ("C:\\Windows\\Fonts\\consola.ttf", 0),
-                ])
-            })
+            .get_or_init(|| load_system_slot(FontSlot::Mono))
             .as_ref()
     }
 
     fn cjk_face(&self) -> Option<&TtfFace> {
         self.cjk
-            .get_or_init(|| {
-                load_first(&[
-                    ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
-                    ("/System/Library/Fonts/STHeiti Light.ttc", 0),
-                    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
-                    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
-                    ("C:\\Windows\\Fonts\\msyh.ttc", 0),
-                ])
-            })
+            .get_or_init(|| load_system_slot(FontSlot::Cjk))
             .as_ref()
     }
 
@@ -858,6 +859,10 @@ impl FontStack {
 
     /// Fetch or rasterize a cached anti-aliased glyph bitmap.
     pub fn rasterize(&self, ch: char, px_size: f32, style: FontStyle) -> Option<RasterGlyph> {
+        if !px_size.is_finite() || px_size <= 0.0 {
+            return None;
+        }
+        let px_size = px_size.clamp(1.0, 2048.0);
         let (face, face_id, gid) = self.select_face(ch, style)?;
         let size_key = (px_size * 4.0).round() as u16;
         let key = (face_id, gid, size_key);
@@ -926,17 +931,128 @@ impl FontStack {
     }
 }
 
-fn load_first(candidates: &[(&str, usize)]) -> Option<TtfFace> {
-    for &(path, idx) in candidates {
-        if let Some(f) = TtfFace::from_file(path, idx) {
+fn load_first_paths(candidates: impl IntoIterator<Item = (PathBuf, usize)>) -> Option<TtfFace> {
+    for (path, idx) in candidates {
+        if let Some(f) = TtfFace::from_file(&path, idx) {
             return Some(f);
         }
     }
     None
 }
 
-fn fallback_advance(ch: char, px_size: f32, mono: bool) -> f32 {
-    if ch as u32 >= 0x2E80 {
+#[cfg(target_os = "macos")]
+fn load_system_slot(slot: FontSlot) -> Option<TtfFace> {
+    let list: &[(&str, usize)] = match slot {
+        FontSlot::Regular => &[
+            ("/System/Library/Fonts/HelveticaNeue.ttc", 0),
+            ("/System/Library/Fonts/Supplemental/Arial.ttf", 0),
+            ("/System/Library/Fonts/Helvetica.ttc", 0),
+            ("/System/Library/Fonts/SFNS.ttf", 0),
+        ],
+        FontSlot::Bold => &[
+            ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
+            ("/System/Library/Fonts/HelveticaNeue.ttc", 1),
+            ("/System/Library/Fonts/Helvetica.ttc", 1),
+        ],
+        FontSlot::Mono => &[
+            ("/System/Library/Fonts/Menlo.ttc", 0),
+            ("/System/Library/Fonts/Supplemental/Courier New.ttf", 0),
+        ],
+        FontSlot::Cjk => &[
+            ("/System/Library/Fonts/STHeiti Medium.ttc", 0),
+            ("/System/Library/Fonts/STHeiti Light.ttc", 0),
+            ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+        ],
+    };
+    load_first_paths(list.iter().map(|&(p, idx)| (PathBuf::from(p), idx)))
+}
+
+#[cfg(target_os = "windows")]
+fn load_system_slot(slot: FontSlot) -> Option<TtfFace> {
+    let fonts_dir = std::env::var_os("WINDIR")
+        .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+        .join("Fonts");
+    let list: &[(&str, usize)] = match slot {
+        FontSlot::Regular => &[
+            ("segoeui.ttf", 0),
+            ("arial.ttf", 0),
+            ("calibri.ttf", 0),
+            ("tahoma.ttf", 0),
+        ],
+        FontSlot::Bold => &[
+            ("segoeuib.ttf", 0),
+            ("arialbd.ttf", 0),
+            ("calibrib.ttf", 0),
+            ("tahomabd.ttf", 0),
+        ],
+        FontSlot::Mono => &[
+            ("consola.ttf", 0),
+            ("cour.ttf", 0),
+            ("lucon.ttf", 0),
+        ],
+        FontSlot::Cjk => &[
+            ("msyh.ttc", 0),
+            ("simsun.ttc", 0),
+            ("simhei.ttf", 0),
+            ("YuGothR.ttc", 0),
+            ("malgun.ttf", 0),
+        ],
+    };
+    load_first_paths(list.iter().map(|&(name, idx)| (fonts_dir.join(name), idx)))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn load_system_slot(slot: FontSlot) -> Option<TtfFace> {
+    let list: &[(&str, usize)] = match slot {
+        FontSlot::Regular => &[
+            ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+            ("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", 0),
+            ("/usr/share/fonts/TTF/DejaVuSans.ttf", 0),
+            ("/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf", 0),
+            ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+            ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf", 0),
+            ("/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", 0),
+            ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
+            ("/usr/share/fonts/truetype/freefont/FreeSans.ttf", 0),
+            ("/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf", 0),
+        ],
+        FontSlot::Bold => &[
+            ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+            ("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf", 0),
+            ("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", 0),
+            ("/usr/share/fonts/ttf-dejavu/DejaVuSans-Bold.ttf", 0),
+            ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", 0),
+            ("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf", 0),
+            ("/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", 0),
+            ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0),
+            ("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf", 0),
+            ("/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf", 0),
+        ],
+        FontSlot::Mono => &[
+            ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
+            ("/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf", 0),
+            ("/usr/share/fonts/TTF/DejaVuSansMono.ttf", 0),
+            ("/usr/share/fonts/ttf-dejavu/DejaVuSansMono.ttf", 0),
+            ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", 0),
+            ("/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf", 0),
+            ("/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf", 0),
+            ("/usr/share/fonts/truetype/freefont/FreeMono.ttf", 0),
+            ("/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf", 0),
+        ],
+        FontSlot::Cjk => &[
+            ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+            ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+            ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", 0),
+            ("/usr/share/fonts/truetype/arphic/uming.ttc", 0),
+            ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+        ],
+    };
+    load_first_paths(list.iter().map(|&(p, idx)| (PathBuf::from(p), idx)))
+}
+
+pub fn fallback_advance(ch: char, px_size: f32, mono: bool) -> f32 {
+    let cp = ch as u32;
+    if cp >= 0x2E80 || matches!(cp, 0x1100..=0x115F | 0x2600..=0x27BF) {
         px_size * 1.0
     } else if mono {
         px_size * 0.62
@@ -964,6 +1080,7 @@ pub fn fallback_stroke_glyph(ch: char) -> &'static [(f32, f32, f32, f32)] {
         'N' => &[(0.18, 1.0, 0.18, 0.0), (0.18, 0.0, 0.82, 1.0), (0.82, 1.0, 0.82, 0.0)],
         'O' | '0' => &[(0.3, 0.0, 0.7, 0.0), (0.7, 0.0, 0.86, 0.28), (0.86, 0.28, 0.86, 0.72), (0.86, 0.72, 0.7, 1.0), (0.7, 1.0, 0.3, 1.0), (0.3, 1.0, 0.14, 0.72), (0.14, 0.72, 0.14, 0.28), (0.14, 0.28, 0.3, 0.0)],
         'P' => &[(0.18, 0.0, 0.18, 1.0), (0.18, 0.0, 0.72, 0.0), (0.72, 0.0, 0.85, 0.25), (0.85, 0.25, 0.72, 0.52), (0.18, 0.52, 0.72, 0.52)],
+        'Q' => &[(0.3, 0.0, 0.7, 0.0), (0.7, 0.0, 0.86, 0.28), (0.86, 0.28, 0.86, 0.72), (0.86, 0.72, 0.7, 1.0), (0.7, 1.0, 0.3, 1.0), (0.3, 1.0, 0.14, 0.72), (0.14, 0.72, 0.14, 0.28), (0.14, 0.28, 0.3, 0.0), (0.56, 0.68, 0.90, 1.0)],
         'R' => &[(0.18, 0.0, 0.18, 1.0), (0.18, 0.0, 0.72, 0.0), (0.72, 0.0, 0.85, 0.25), (0.85, 0.25, 0.72, 0.5), (0.18, 0.5, 0.72, 0.5), (0.52, 0.5, 0.85, 1.0)],
         'S' => &[(0.82, 0.18, 0.65, 0.0), (0.65, 0.0, 0.32, 0.0), (0.32, 0.0, 0.16, 0.22), (0.16, 0.22, 0.32, 0.48), (0.32, 0.48, 0.7, 0.54), (0.7, 0.54, 0.84, 0.78), (0.84, 0.78, 0.68, 1.0), (0.68, 1.0, 0.3, 1.0), (0.3, 1.0, 0.15, 0.82)],
         'T' => &[(0.12, 0.0, 0.88, 0.0), (0.5, 0.0, 0.5, 1.0)],
@@ -983,10 +1100,22 @@ pub fn fallback_stroke_glyph(ch: char) -> &'static [(f32, f32, f32, f32)] {
         '8' => &[(0.3, 0.0, 0.7, 0.0), (0.7, 0.0, 0.82, 0.25), (0.82, 0.25, 0.2, 0.74), (0.2, 0.74, 0.32, 1.0), (0.32, 1.0, 0.68, 1.0), (0.68, 1.0, 0.82, 0.74), (0.82, 0.74, 0.2, 0.25), (0.2, 0.25, 0.3, 0.0)],
         '9' => &[(0.82, 0.48, 0.24, 0.48), (0.24, 0.48, 0.18, 0.18), (0.18, 0.18, 0.5, 0.0), (0.5, 0.0, 0.82, 0.18), (0.82, 0.18, 0.82, 0.75), (0.82, 0.75, 0.46, 1.0), (0.46, 1.0, 0.2, 0.92)],
         '-' => &[(0.2, 0.52, 0.8, 0.52)],
+        '+' => &[(0.2, 0.52, 0.8, 0.52), (0.5, 0.22, 0.5, 0.82)],
+        '=' => &[(0.2, 0.38, 0.8, 0.38), (0.2, 0.66, 0.8, 0.66)],
         '_' => &[(0.12, 0.96, 0.88, 0.96)],
         '/' => &[(0.24, 1.0, 0.76, 0.0)],
         '.' => &[(0.46, 0.9, 0.54, 0.98)],
+        ',' => &[(0.52, 0.86, 0.42, 1.0)],
         ':' => &[(0.46, 0.32, 0.54, 0.4), (0.46, 0.82, 0.54, 0.9)],
+        '(' => &[(0.66, 0.0, 0.36, 0.3), (0.36, 0.3, 0.36, 0.7), (0.36, 0.7, 0.66, 1.0)],
+        ')' => &[(0.34, 0.0, 0.64, 0.3), (0.64, 0.3, 0.64, 0.7), (0.64, 0.7, 0.34, 1.0)],
+        '[' => &[(0.66, 0.0, 0.36, 0.0), (0.36, 0.0, 0.36, 1.0), (0.36, 1.0, 0.66, 1.0)],
+        ']' => &[(0.34, 0.0, 0.64, 0.0), (0.64, 0.0, 0.64, 1.0), (0.64, 1.0, 0.34, 1.0)],
+        '<' => &[(0.74, 0.16, 0.24, 0.5), (0.24, 0.5, 0.74, 0.84)],
+        '>' => &[(0.26, 0.16, 0.76, 0.5), (0.76, 0.5, 0.26, 0.84)],
+        '!' => &[(0.5, 0.0, 0.5, 0.68), (0.48, 0.88, 0.52, 0.96)],
+        '?' => &[(0.22, 0.22, 0.42, 0.0), (0.42, 0.0, 0.74, 0.0), (0.74, 0.0, 0.8, 0.26), (0.8, 0.26, 0.5, 0.54), (0.5, 0.54, 0.5, 0.72), (0.48, 0.9, 0.52, 0.98)],
+        '*' => &[(0.5, 0.16, 0.5, 0.84), (0.2, 0.34, 0.8, 0.66), (0.8, 0.34, 0.2, 0.66)],
         _ => &[],
     }
 }
@@ -1008,5 +1137,37 @@ mod tests {
                 assert!(cn.width > 8 && cn.alpha.iter().any(|&a| a > 180));
             }
         }
+    }
+
+    #[test]
+    fn fontless_stack_degrades_gracefully_for_latin_cjk_and_emoji() {
+        let empty = FontStack::empty();
+        assert!(!empty.has_system_fonts());
+        assert_eq!(empty.metrics_ratio(FontStyle::Regular), (0.80, -0.20));
+        assert_eq!(empty.kern_offset('A', 'V', 16.0, FontStyle::Regular), 0.0);
+        assert!(empty.rasterize('A', 16.0, FontStyle::Regular).is_none());
+        assert!(empty.rasterize('云', 16.0, FontStyle::Regular).is_none());
+        assert!(empty.rasterize('🚀', 16.0, FontStyle::Regular).is_none());
+
+        let w = empty.measure_width("Hello 世界 🚀", 14.0, FontStyle::Regular);
+        assert!(w.is_finite() && w > 60.0);
+        for ch in ('A'..='Z').chain('0'..='9') {
+            assert!(
+                !fallback_stroke_glyph(ch).is_empty(),
+                "missing fallback stroke for '{ch}'"
+            );
+        }
+    }
+
+    #[test]
+    fn latin_only_stack_degrades_gracefully_for_cjk_and_emoji() {
+        let latin_only = FontStack::without_cjk();
+        let w = latin_only.measure_width("API 网关 🔥 v4.1", 16.0, FontStyle::Bold);
+        assert!(w.is_finite() && w > 50.0);
+        assert!(latin_only.rasterize('A', 0.0, FontStyle::Regular).is_none());
+        assert!(latin_only.rasterize('A', f32::NAN, FontStyle::Regular).is_none());
+        // Should never panic even if CJK or emoji glyph is absent from Latin font
+        let _ = latin_only.rasterize('云', 18.0, FontStyle::Regular);
+        let _ = latin_only.rasterize('🚀', 18.0, FontStyle::Regular);
     }
 }

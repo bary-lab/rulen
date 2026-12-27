@@ -36,8 +36,11 @@ fn all_flagship_diagrams_have_zero_overlaps_and_zero_edge_node_hits() {
     ];
 
     for rel in files {
+        let path = rel.split('/').fold(root.clone(), |acc, seg| acc.join(seg));
         let out = Command::new(bin_path())
-            .args(["eval", root.join(rel).to_str().unwrap(), "--autofix", "--json"])
+            .arg("eval")
+            .arg(&path)
+            .args(["--autofix", "--json"])
             .output()
             .expect("spawn rulen eval");
         assert!(
@@ -171,4 +174,55 @@ fn cli_renders_svg_html_unicode_ascii_and_stdout_png_from_stdin() {
     assert!(guide.status.success());
     let gtxt = String::from_utf8(guide.stdout).unwrap();
     assert!(gtxt.contains("rulen DSL Quick Sheet") && gtxt.len() < 1600);
+}
+
+#[test]
+fn cli_handles_crlf_input_nested_temp_output_and_version_flag() {
+    let ver = Command::new(bin_path()).arg("--version").output().expect("rulen --version");
+    assert!(ver.status.success());
+    let vtxt = String::from_utf8(ver.stdout).unwrap();
+    assert_eq!(vtxt.trim(), format!("rulen {}", env!("CARGO_PKG_VERSION")));
+
+    let base = std::env::temp_dir().join(format!("rulen-e2e-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let in_file = base.join("input_crlf.mmd");
+    let out_svg = base.join("nested").join("deep").join("diagram.svg");
+    let out_png = base.join("nested").join("deep").join("diagram.png");
+
+    std::fs::create_dir_all(&base).expect("create temp base");
+    let crlf_mmd = "flowchart LR\r\n  A[客户端 🚀] -->|TLS| B[(数据库 💾)]\r\n";
+    std::fs::write(&in_file, crlf_mmd).expect("write crlf input");
+
+    let svg_run = Command::new(bin_path())
+        .arg("render")
+        .arg(&in_file)
+        .arg("-o")
+        .arg(&out_svg)
+        .output()
+        .expect("render svg to nested temp dir");
+    assert!(
+        svg_run.status.success(),
+        "render svg failed: {}",
+        String::from_utf8_lossy(&svg_run.stderr)
+    );
+    let svg_text = std::fs::read_to_string(&out_svg).expect("read svg output");
+    assert!(svg_text.starts_with("<svg") && svg_text.contains("客户端") && svg_text.contains("数据库"));
+
+    let png_run = Command::new(bin_path())
+        .arg("render")
+        .arg(&in_file)
+        .args(["--scale", "1.0", "-o"])
+        .arg(&out_png)
+        .output()
+        .expect("render png to nested temp dir");
+    assert!(
+        png_run.status.success(),
+        "render png failed: {}",
+        String::from_utf8_lossy(&png_run.stderr)
+    );
+    let png_bytes = std::fs::read(&out_png).expect("read png output");
+    assert!(png_bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+    assert!(png_bytes.ends_with(b"IEND\xAE\x42\x60\x82"));
+
+    let _ = std::fs::remove_dir_all(&base);
 }

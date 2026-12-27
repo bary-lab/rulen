@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "rulen-ast"
-version = "4.0.0"
+version = "4.1.0"
 
 [[package]]
 name = "rulen-cli"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-ast",
  "rulen-layout",
@@ -20,14 +20,14 @@ dependencies = [
 
 [[package]]
 name = "rulen-layout"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-ast",
 ]
 
 [[package]]
 name = "rulen-mcp"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-ast",
  "rulen-layout",
@@ -38,14 +38,14 @@ dependencies = [
 
 [[package]]
 name = "rulen-parse"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-ast",
 ]
 
 [[package]]
 name = "rulen-render"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-ast",
  "rulen-theme",
@@ -53,14 +53,14 @@ dependencies = [
 
 [[package]]
 name = "rulen-theme"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-ast",
 ]
 
 [[package]]
 name = "rulen-wasm"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "rulen-layout",
  "rulen-mcp",

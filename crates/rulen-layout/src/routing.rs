@@ -1592,41 +1592,77 @@ pub fn place_edge_labels(
         let mut best_cost = f64::INFINITY;
 
         for (cand, dist_pen) in candidates {
+            if dist_pen >= best_cost {
+                continue;
+            }
             let mut cost = dist_pen;
             for nb in &node_boxes {
                 let area = cand.overlap_area(*nb);
                 if area > 0.0 {
                     cost += 10_000.0 + area * 10.0;
+                    if cost >= best_cost {
+                        break;
+                    }
                 }
+            }
+            if cost >= best_cost {
+                continue;
             }
             for hb in &header_boxes {
                 let area = cand.overlap_area(*hb);
                 if area > 0.0 {
                     cost += 8_000.0 + area * 10.0;
+                    if cost >= best_cost {
+                        break;
+                    }
                 }
+            }
+            if cost >= best_cost {
+                continue;
             }
             for pl in &placed_labels {
                 let area = cand.expand(3.0).overlap_area(*pl);
                 if area > 0.0 {
                     cost += 6_000.0 + area * 10.0;
+                    if cost >= best_cost {
+                        break;
+                    }
                 }
+            }
+            if cost >= best_cost {
+                continue;
             }
             for ep in &endpoint_boxes {
                 if cand.intersects(*ep) {
                     cost += 1_500.0;
+                    if cost >= best_cost {
+                        break;
+                    }
                 }
+            }
+            if cost >= best_cost {
+                continue;
             }
             // Strongly penalize crossing ANOTHER edge's wire (eliminates branch-label ambiguity!)
             let cand_exp = cand.expand(2.0);
             for &(other_ei, sa, sb) in &all_edge_segs {
                 if other_ei != edge_idx && seg_hits_rect(sa, sb, cand_exp) {
                     cost += 2_200.0;
+                    if cost >= best_cost {
+                        break;
+                    }
                 }
+            }
+            if cost >= best_cost {
+                continue;
             }
             // Gently penalize straddling a container's dashed outline
             for g in groups {
                 if rect_straddles_border(cand, g.rect) {
                     cost += 380.0;
+                    if cost >= best_cost {
+                        break;
+                    }
                 }
             }
             if cost < best_cost {

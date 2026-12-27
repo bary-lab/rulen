@@ -391,15 +391,16 @@ fn build_group_descendant_nodes(diag: &Diagram) -> HashMap<String, Vec<usize>> {
         .collect();
 
     for (idx, n) in diag.nodes.iter().enumerate() {
+        let mut seen = HashSet::new();
         let mut cur = n.parent.as_deref();
         let mut guard = 0;
         while let Some(gid) = cur {
+            if !seen.insert(gid) || guard >= 64 {
+                break;
+            }
             map.entry(gid.to_string()).or_default().push(idx);
             cur = parent_of.get(gid).copied().flatten();
             guard += 1;
-            if guard > 32 {
-                break;
-            }
         }
     }
     map
@@ -416,15 +417,16 @@ fn build_node_group_chains(diag: &Diagram) -> Vec<Vec<String>> {
         .iter()
         .map(|n| {
             let mut chain = Vec::new();
+            let mut seen = HashSet::new();
             let mut cur = n.parent.as_deref();
             let mut guard = 0;
             while let Some(gid) = cur {
+                if !seen.insert(gid) || guard >= 64 {
+                    break;
+                }
                 chain.push(gid.to_string());
                 cur = parent_of.get(gid).copied().flatten();
                 guard += 1;
-                if guard > 32 {
-                    break;
-                }
             }
             chain.reverse();
             chain
@@ -476,6 +478,15 @@ fn remove_cycles(
     pinned_roots: &HashSet<usize>,
     seed: u64,
 ) -> HashSet<usize> {
+    let mut out_adj: Vec<Vec<(usize, i64)>> = vec![Vec::new(); n];
+    let mut in_adj: Vec<Vec<(usize, i64)>> = vec![Vec::new(); n];
+    for &(_, u, v, w) in edges {
+        if u != v {
+            out_adj[u].push((v, w as i64));
+            in_adj[v].push((u, w as i64));
+        }
+    }
+
     let mut alive = vec![true; n];
     let mut remaining = n;
     let mut left_order = Vec::with_capacity(n);
@@ -485,13 +496,7 @@ fn remove_cycles(
     let mut init_sources: Vec<usize> = pinned_roots
         .iter()
         .copied()
-        .filter(|&u| {
-            edges
-                .iter()
-                .filter(|&&(_, a, b, _)| b == u && a != b)
-                .count()
-                == 0
-        })
+        .filter(|&u| in_adj[u].is_empty())
         .collect();
     init_sources.sort_unstable();
     for u in init_sources {
@@ -523,11 +528,7 @@ fn remove_cycles(
                 if !is_alive {
                     continue;
                 }
-                let out_deg = edges
-                    .iter()
-                    .filter(|&&(_, a, b, _)| a == u && alive[b] && a != b)
-                    .count();
-                if out_deg == 0 {
+                if !out_adj[u].iter().any(|&(b, _)| alive[b]) {
                     found = Some(u);
                     break;
                 }
@@ -547,11 +548,7 @@ fn remove_cycles(
                 if !is_alive {
                     continue;
                 }
-                let in_deg = edges
-                    .iter()
-                    .filter(|&&(_, a, b, _)| b == u && alive[a] && a != b)
-                    .count();
-                if in_deg == 0 {
+                if !in_adj[u].iter().any(|&(a, _)| alive[a]) {
                     found = Some(u);
                     break;
                 }
@@ -573,15 +570,15 @@ fn remove_cycles(
                 if !is_alive {
                     continue;
                 }
-                let out_w: i64 = edges
+                let out_w: i64 = out_adj[u]
                     .iter()
-                    .filter(|&&(_, a, b, _)| a == u && alive[b] && a != b)
-                    .map(|&(_, _, _, w)| w as i64)
+                    .filter(|&&(b, _)| alive[b])
+                    .map(|&(_, w)| w)
                     .sum();
-                let in_w: i64 = edges
+                let in_w: i64 = in_adj[u]
                     .iter()
-                    .filter(|&&(_, a, b, _)| b == u && alive[a] && a != b)
-                    .map(|&(_, _, _, w)| w as i64)
+                    .filter(|&&(a, _)| alive[a])
+                    .map(|&(_, w)| w)
                     .sum();
                 let delta = out_w - in_w;
                 let tie = if seed == 0 {
@@ -865,6 +862,8 @@ fn transpose_pass(
             if layers[r].len() < 2 {
                 continue;
             }
+            let prev_pos = (r > 0).then(|| index_map(&layers[r - 1]));
+            let next_pos = (r + 1 < layers.len()).then(|| index_map(&layers[r + 1]));
             for i in 0..layers[r].len() - 1 {
                 let u = layers[r][i];
                 let v = layers[r][i + 1];
@@ -872,13 +871,25 @@ fn transpose_pass(
                 if vnodes[u].group_key != vnodes[v].group_key {
                     continue;
                 }
-                let before = local_pair_crossings(layers, r, u, v, out_adj, in_adj);
-                layers[r].swap(i, i + 1);
-                let after = local_pair_crossings(layers, r, v, u, out_adj, in_adj);
+                let before = local_pair_crossings(
+                    prev_pos.as_ref(),
+                    next_pos.as_ref(),
+                    u,
+                    v,
+                    out_adj,
+                    in_adj,
+                );
+                let after = local_pair_crossings(
+                    prev_pos.as_ref(),
+                    next_pos.as_ref(),
+                    v,
+                    u,
+                    out_adj,
+                    in_adj,
+                );
                 if after < before {
-                    improved = true;
-                } else {
                     layers[r].swap(i, i + 1);
+                    improved = true;
                 }
             }
         }
@@ -886,34 +897,36 @@ fn transpose_pass(
 }
 
 fn local_pair_crossings(
-    layers: &[Vec<usize>],
-    r: usize,
+    prev_pos: Option<&HashMap<usize, usize>>,
+    next_pos: Option<&HashMap<usize, usize>>,
     left_v: usize,
     right_v: usize,
     out_adj: &[Vec<usize>],
     in_adj: &[Vec<usize>],
 ) -> usize {
     let mut c = 0;
-    if r > 0 {
-        let ppos = index_map(&layers[r - 1]);
+    if let Some(ppos) = prev_pos {
         for &a in &in_adj[left_v] {
-            for &b in &in_adj[right_v] {
-                if let (Some(&pa), Some(&pb)) = (ppos.get(&a), ppos.get(&b))
-                    && pa > pb
-                {
-                    c += 1;
+            if let Some(&pa) = ppos.get(&a) {
+                for &b in &in_adj[right_v] {
+                    if let Some(&pb) = ppos.get(&b)
+                        && pa > pb
+                    {
+                        c += 1;
+                    }
                 }
             }
         }
     }
-    if r + 1 < layers.len() {
-        let npos = index_map(&layers[r + 1]);
+    if let Some(npos) = next_pos {
         for &a in &out_adj[left_v] {
-            for &b in &out_adj[right_v] {
-                if let (Some(&pa), Some(&pb)) = (npos.get(&a), npos.get(&b))
-                    && pa > pb
-                {
-                    c += 1;
+            if let Some(&pa) = npos.get(&a) {
+                for &b in &out_adj[right_v] {
+                    if let Some(&pb) = npos.get(&b)
+                        && pa > pb
+                    {
+                        c += 1;
+                    }
                 }
             }
         }

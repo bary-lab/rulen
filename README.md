@@ -1,6 +1,10 @@
 # `rulen`
 
-**A sub-1MB (`735 KB`), zero-dependency, pure-Rust AI-native architecture & flowchart engine.**
+[![CI](https://github.com/bary-lab/rulen/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/rulen/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**A sub-1MB (`751 KB`), zero-dependency, pure-Rust AI-native architecture & flowchart engine.**
 
 [中文文档](README_ZH.md) · [Benchmark Report](BENCHMARK_REPORT.md) · [Competitor Analysis](COMPETITOR_ANALYSIS.md) · [Iteration Log](ITERATION_LOG.md)
 
@@ -75,10 +79,30 @@ Built from the ground up for **modern AI coding agents**: its slim `<1,000`-toke
 
 ## Quick Start
 
-### Build (`release-lite` <= 950 KB)
+### Install Prebuilt Binary ([GitHub Releases](https://github.com/bary-lab/rulen/releases))
+Prebuilt sub-1MB static binaries + `SHA256SUMS.txt` are published for macOS (`arm64`), Linux (`x86_64`), and Windows (`x86_64`):
+
+```bash
+# macOS (Apple Silicon)
+curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-macos-arm64.tar.gz | tar -xz
+sudo mv rulen-v4.1.0-macos-arm64/rulen /usr/local/bin/
+
+# Linux (x86_64)
+curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-linux-x86_64.tar.gz | tar -xz
+sudo mv rulen-v4.1.0-linux-x86_64/rulen /usr/local/bin/
+```
+
+```powershell
+# Windows (x86_64 PowerShell)
+Invoke-WebRequest -Uri https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-windows-x86_64.zip -OutFile rulen.zip
+Expand-Archive rulen.zip -DestinationPath .
+.\rulen-v4.1.0-windows-x86_64\rulen.exe --version
+```
+
+### Build from Source (`release-lite` <= 950 KB)
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 735 KB!
+ls -lh target/release-lite/rulen   # 751 KB (768,928 B)!
 ```
 
 ### CLI Usage

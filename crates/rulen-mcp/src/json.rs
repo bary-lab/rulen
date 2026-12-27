@@ -88,19 +88,26 @@ pub fn escape_json_str(s: &str) -> String {
     out
 }
 
+const MAX_JSON_DEPTH: usize = 128;
+
 pub fn parse_json(input: &str) -> Result<Json, String> {
     let mut p = Parser {
         bytes: input.as_bytes(),
         pos: 0,
+        depth: 0,
     };
     let v = p.parse_val()?;
     p.skip_ws();
+    if p.pos < p.bytes.len() {
+        return Err(format!("unexpected trailing bytes at {}", p.pos));
+    }
     Ok(v)
 }
 
 struct Parser<'a> {
     bytes: &'a [u8],
     pos: usize,
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -151,9 +158,13 @@ impl<'a> Parser<'a> {
             }
         }
         let s = std::str::from_utf8(&self.bytes[start..self.pos]).map_err(|e| e.to_string())?;
-        s.parse::<f64>()
-            .map(Json::Num)
-            .map_err(|e| format!("invalid number '{s}': {e}"))
+        let n = s
+            .parse::<f64>()
+            .map_err(|e| format!("invalid number '{s}': {e}"))?;
+        if !n.is_finite() {
+            return Err(format!("non-finite number '{s}'"));
+        }
+        Ok(Json::Num(n))
     }
 
     fn parse_str(&mut self) -> Result<String, String> {
@@ -174,14 +185,38 @@ impl<'a> Parser<'a> {
                     return Err("unterminated escape".to_string());
                 }
                 match self.bytes[self.pos] {
-                    b'"' => out.push('"'),
-                    b'\\' => out.push('\\'),
-                    b'/' => out.push('/'),
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
-                    b'b' => out.push('\x08'),
-                    b'f' => out.push('\x0C'),
+                    b'"' => {
+                        out.push('"');
+                        self.pos += 1;
+                    }
+                    b'\\' => {
+                        out.push('\\');
+                        self.pos += 1;
+                    }
+                    b'/' => {
+                        out.push('/');
+                        self.pos += 1;
+                    }
+                    b'n' => {
+                        out.push('\n');
+                        self.pos += 1;
+                    }
+                    b'r' => {
+                        out.push('\r');
+                        self.pos += 1;
+                    }
+                    b't' => {
+                        out.push('\t');
+                        self.pos += 1;
+                    }
+                    b'b' => {
+                        out.push('\x08');
+                        self.pos += 1;
+                    }
+                    b'f' => {
+                        out.push('\x0C');
+                        self.pos += 1;
+                    }
                     b'u' => {
                         if self.pos + 4 >= self.bytes.len() {
                             return Err("truncated \\u escape".to_string());
@@ -192,11 +227,15 @@ impl<'a> Parser<'a> {
                         if let Some(ch) = char::from_u32(cp) {
                             out.push(ch);
                         }
-                        self.pos += 4;
+                        self.pos += 5;
                     }
-                    other => out.push(other as char),
+                    _ => {
+                        let s = std::str::from_utf8(&self.bytes[self.pos..]).map_err(|e| e.to_string())?;
+                        let ch = s.chars().next().ok_or("utf8 error")?;
+                        out.push(ch);
+                        self.pos += ch.len_utf8();
+                    }
                 }
-                self.pos += 1;
             } else {
                 let s = std::str::from_utf8(&self.bytes[self.pos..]).map_err(|e| e.to_string())?;
                 let ch = s.chars().next().ok_or("utf8 error")?;
@@ -208,12 +247,17 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_arr(&mut self) -> Result<Json, String> {
+        if self.depth >= MAX_JSON_DEPTH {
+            return Err("JSON nesting exceeds maximum depth (128)".to_string());
+        }
+        self.depth += 1;
         self.pos += 1;
         let mut arr = Vec::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b']') {
                 self.pos += 1;
+                self.depth -= 1;
                 return Ok(Json::Arr(arr));
             }
             arr.push(self.parse_val()?);
@@ -222,6 +266,7 @@ impl<'a> Parser<'a> {
                 Some(b',') => self.pos += 1,
                 Some(b']') => {
                     self.pos += 1;
+                    self.depth -= 1;
                     return Ok(Json::Arr(arr));
                 }
                 _ => return Err(format!("expected ',' or ']' at {}", self.pos)),
@@ -230,12 +275,17 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_obj(&mut self) -> Result<Json, String> {
+        if self.depth >= MAX_JSON_DEPTH {
+            return Err("JSON nesting exceeds maximum depth (128)".to_string());
+        }
+        self.depth += 1;
         self.pos += 1;
         let mut map = BTreeMap::new();
         loop {
             self.skip_ws();
             if self.peek() == Some(b'}') {
                 self.pos += 1;
+                self.depth -= 1;
                 return Ok(Json::Obj(map));
             }
             let k = self.parse_str()?;
@@ -251,6 +301,7 @@ impl<'a> Parser<'a> {
                 Some(b',') => self.pos += 1,
                 Some(b'}') => {
                     self.pos += 1;
+                    self.depth -= 1;
                     return Ok(Json::Obj(map));
                 }
                 _ => return Err(format!("expected ',' or '}}' at {}", self.pos)),

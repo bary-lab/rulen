@@ -1,6 +1,6 @@
 //! Compound nested container bounding-box calculation, header clearance, and sibling collision separation.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rulen_ast::{Diagram, LayoutGroup, LayoutNode, Rect};
 
@@ -15,13 +15,15 @@ pub fn group_depth_map(diag: &Diagram) -> HashMap<String, usize> {
     let mut depths = HashMap::new();
     for g in &diag.groups {
         let mut d = 0usize;
+        let mut seen = HashSet::new();
+        seen.insert(g.id.as_str());
         let mut cur = g.parent.as_deref();
         while let Some(p) = cur {
-            d += 1;
-            cur = parent_of.get(p).copied().flatten();
-            if d > 32 {
+            if !seen.insert(p) || d >= 64 {
                 break;
             }
+            d += 1;
+            cur = parent_of.get(p).copied().flatten();
         }
         depths.insert(g.id.clone(), d);
     }
@@ -34,10 +36,12 @@ pub fn root_group_of<'a>(diag: &'a Diagram, mut gid: &'a str) -> &'a str {
         .iter()
         .map(|g| (g.id.as_str(), g.parent.as_deref()))
         .collect();
-    for _ in 0..32 {
+    let mut seen = HashSet::new();
+    seen.insert(gid);
+    for _ in 0..64 {
         match parent_of.get(gid).copied().flatten() {
-            Some(p) => gid = p,
-            None => return gid,
+            Some(p) if seen.insert(p) => gid = p,
+            _ => return gid,
         }
     }
     gid
@@ -256,15 +260,16 @@ fn collect_group_node_indices(
         .collect();
     let mut map: HashMap<String, Vec<usize>> = HashMap::new();
     for (ni, n) in nodes.iter().enumerate() {
+        let mut seen = HashSet::new();
         let mut cur = n.parent.as_deref();
         let mut guard = 0;
         while let Some(gid) = cur {
+            if !seen.insert(gid) || guard >= 64 {
+                break;
+            }
             map.entry(gid.to_string()).or_default().push(ni);
             cur = parent_of.get(gid).copied().flatten();
             guard += 1;
-            if guard > 32 {
-                break;
-            }
         }
     }
     map

@@ -139,4 +139,28 @@ mod tests {
         let ev = eval_json_from_source("a -> b: \"ok\"", true).unwrap();
         assert!(ev.contains("\"score\":"));
     }
+
+    #[test]
+    fn wasm_abi_handles_malformed_input_null_ptrs_and_alloc_round_trip() {
+        let ptr = rulen_alloc(64);
+        assert!(!ptr.is_null());
+        unsafe { rulen_dealloc(ptr, 64) };
+        unsafe { rulen_dealloc(std::ptr::null_mut(), 0) };
+
+        // Null pointer input degrades cleanly without panic
+        let rc_null = unsafe { rulen_render_svg(std::ptr::null(), 0, std::ptr::null(), 0, 0) };
+        assert_eq!(rc_null, 0);
+
+        // Broken JSON returns error status 1 with UTF-8 diagnostic in result buffer
+        let bad = b"{\"nodes\": [}";
+        let rc_err = unsafe {
+            rulen_render_svg(bad.as_ptr(), bad.len(), std::ptr::null(), 0, 0)
+        };
+        assert_eq!(rc_err, 1);
+        let len = rulen_result_len();
+        let err_str = unsafe {
+            std::str::from_utf8(std::slice::from_raw_parts(rulen_result_ptr(), len)).unwrap()
+        };
+        assert!(!err_str.is_empty());
+    }
 }

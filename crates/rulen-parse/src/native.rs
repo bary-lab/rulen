@@ -311,16 +311,21 @@ fn parse_group_header(
         ));
     };
     let (head, attrs) = split_trailing_attrs(before_brace.trim())?;
-    let (id, label) = parse_id_and_opt_label(head, line_no)?;
+    let (raw_id, label) = parse_id_and_opt_label(head, line_no)?;
+    let id = if parent == Some(raw_id.as_str()) || diag.find_group(&raw_id).is_some() {
+        let mut k = 2usize;
+        while diag.find_group(&format!("{raw_id}_{k}")).is_some() {
+            k += 1;
+        }
+        format!("{raw_id}_{k}")
+    } else {
+        raw_id.clone()
+    };
     let order = diag.groups.len();
-    let mut group = Group::new(id.clone(), label.unwrap_or_else(|| id.clone()), order);
+    let mut group = Group::new(id.clone(), label.unwrap_or(raw_id), order);
     group.parent = parent.map(str::to_string);
     apply_group_attrs(&mut group, &attrs);
-    if let Some(existing) = diag.find_group_mut(&id) {
-        *existing = group;
-    } else {
-        diag.groups.push(group);
-    }
+    diag.groups.push(group);
     Ok(id)
 }
 
@@ -390,9 +395,18 @@ fn try_parse_state_decl(
     let rest = rest.trim();
     if let Some(before_brace) = rest.strip_suffix('{') {
         let (head, attrs) = split_trailing_attrs(before_brace.trim())?;
-        let (id, label) = parse_id_and_opt_label(head, line_no)?;
+        let (raw_id, label) = parse_id_and_opt_label(head, line_no)?;
+        let id = if parent == Some(raw_id.as_str()) || diag.find_group(&raw_id).is_some() {
+            let mut k = 2usize;
+            while diag.find_group(&format!("{raw_id}_{k}")).is_some() {
+                k += 1;
+            }
+            format!("{raw_id}_{k}")
+        } else {
+            raw_id.clone()
+        };
         let order = diag.groups.len();
-        let mut grp = Group::new(id.clone(), label.unwrap_or_else(|| id.clone()), order);
+        let mut grp = Group::new(id.clone(), label.unwrap_or(raw_id), order);
         grp.parent = parent.map(str::to_string);
         apply_group_attrs(&mut grp, &attrs);
         diag.groups.push(grp);

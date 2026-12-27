@@ -2,12 +2,13 @@
 
 use rulen_ast::{Node, NodeShape};
 
-/// Returns true if a Unicode scalar is a wide East Asian / CJK / fullwidth character.
+/// Returns true if a Unicode scalar is a wide East Asian / CJK / fullwidth / emoji character.
 pub fn is_wide_char(c: char) -> bool {
     let cp = c as u32;
     matches!(
         cp,
         0x1100..=0x115F
+            | 0x2600..=0x27BF
             | 0x2E80..=0x303E
             | 0x3041..=0x33FF
             | 0x3400..=0x4DBF
@@ -18,6 +19,7 @@ pub fn is_wide_char(c: char) -> bool {
             | 0xFE10..=0xFE6F
             | 0xFF01..=0xFF60
             | 0xFFE0..=0xFFE6
+            | 0x1F300..=0x1FAFF
             | 0x20000..=0x2FA1F
     )
 }

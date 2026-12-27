@@ -3,6 +3,7 @@
 pub mod json;
 
 use std::io::{self, BufRead, BufReader, Write};
+use std::path::Path;
 
 use rulen_ast::LayoutEval;
 use rulen_layout::{evaluate_scene, layout, layout_autofix};
@@ -58,8 +59,16 @@ pub fn run_stdio() -> io::Result<()> {
             continue;
         }
 
-        let (payload, use_content_length) = if let Some(rest) = trimmed.strip_prefix("Content-Length:") {
+        let (payload, use_content_length) = if let Some((hdr_name, rest)) = trimmed.split_once(':')
+            && hdr_name.trim().eq_ignore_ascii_case("Content-Length")
+        {
             let len: usize = rest.trim().parse().unwrap_or(0);
+            if len > 64 * 1024 * 1024 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "Content-Length exceeds 64 MiB limit",
+                ));
+            }
             // Drain headers until blank line
             loop {
                 let mut hdr = String::new();
@@ -146,6 +155,16 @@ pub fn handle_jsonrpc_message(raw: &str) -> Option<String> {
     }
 }
 
+fn write_output_creating_parents(path: &str, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = Path::new(path).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("failed creating parent dir for {path}: {e}"))?;
+    }
+    std::fs::write(path, bytes).map_err(|e| format!("failed writing {path}: {e}"))
+}
+
 fn text_content(text: &str) -> String {
     format!(r#"[{{"type":"text","text":{}}}]"#, escape_json_str(text))
 }
@@ -210,8 +229,8 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                     let bytes = render_png(&scene, &theme, scale);
                     let mut saved_field = String::new();
                     if let Some(path) = output_path {
-                        if let Err(e) = std::fs::write(path, &bytes) {
-                            return (text_content(&format!("failed writing {path}: {e}")), true);
+                        if let Err(e) = write_output_creating_parents(path, &bytes) {
+                            return (text_content(&e), true);
                         }
                         saved_field = format!(r#","path":{}"#, escape_json_str(path));
                     }
@@ -233,8 +252,8 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                 "html" => {
                     let out = render_html(&scene, &theme);
                     if let Some(path) = output_path {
-                        if let Err(e) = std::fs::write(path, &out) {
-                            return (text_content(&format!("failed writing {path}: {e}")), true);
+                        if let Err(e) = write_output_creating_parents(path, out.as_bytes()) {
+                            return (text_content(&e), true);
                         }
                         return (
                             text_content(&format!(
@@ -251,26 +270,26 @@ fn dispatch_tool(name: &str, args: Option<&Json>) -> (String, bool) {
                 "unicode" => {
                     let out = render_unicode(&scene);
                     if let Some(path) = output_path
-                        && let Err(e) = std::fs::write(path, &out)
+                        && let Err(e) = write_output_creating_parents(path, out.as_bytes())
                     {
-                        return (text_content(&format!("failed writing {path}: {e}")), true);
+                        return (text_content(&e), true);
                     }
                     (text_content(&out), false)
                 }
                 "ascii" => {
                     let out = render_ascii(&scene);
                     if let Some(path) = output_path
-                        && let Err(e) = std::fs::write(path, &out)
+                        && let Err(e) = write_output_creating_parents(path, out.as_bytes())
                     {
-                        return (text_content(&format!("failed writing {path}: {e}")), true);
+                        return (text_content(&e), true);
                     }
                     (text_content(&out), false)
                 }
                 _ => {
                     let out = render_svg(&scene, &theme);
                     if let Some(path) = output_path {
-                        if let Err(e) = std::fs::write(path, &out) {
-                            return (text_content(&format!("failed writing {path}: {e}")), true);
+                        if let Err(e) = write_output_creating_parents(path, out.as_bytes()) {
+                            return (text_content(&e), true);
                         }
                         return (
                             text_content(&format!(

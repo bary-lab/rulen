@@ -1,5 +1,6 @@
 //! Clean formatter converting any parsed `Diagram` IR into idiomatic native `rulen` DSL.
 
+use std::collections::HashSet;
 use std::fmt::Write;
 
 use rulen_ast::{
@@ -143,8 +144,9 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
         return out;
     }
 
-    // Emit top-level nodes and nested groups recursively
-    emit_scope(diag, None, 0, &mut out);
+    // Emit top-level nodes and nested groups recursively (cycle-safe)
+    let mut visited_groups = HashSet::new();
+    emit_scope(diag, None, 0, &mut visited_groups, &mut out);
 
     if !diag.edges.is_empty() {
         out.push('\n');
@@ -189,7 +191,16 @@ pub fn to_rulen_dsl(diag: &Diagram) -> String {
     out
 }
 
-fn emit_scope(diag: &Diagram, parent: Option<&str>, indent: usize, out: &mut String) {
+fn emit_scope(
+    diag: &Diagram,
+    parent: Option<&str>,
+    indent: usize,
+    visited: &mut HashSet<String>,
+    out: &mut String,
+) {
+    if indent > 64 {
+        return;
+    }
     let pad = "  ".repeat(indent);
     for n in &diag.nodes {
         if n.parent.as_deref() != parent {
@@ -223,7 +234,7 @@ fn emit_scope(diag: &Diagram, parent: Option<&str>, indent: usize, out: &mut Str
     }
 
     for g in &diag.groups {
-        if g.parent.as_deref() != parent {
+        if g.parent.as_deref() != parent || !visited.insert(g.id.clone()) {
             continue;
         }
         let mut attrs = Vec::new();
@@ -238,7 +249,7 @@ fn emit_scope(diag: &Diagram, parent: Option<&str>, indent: usize, out: &mut Str
         }
         let attr_s = fmt_attrs(&attrs);
         let _ = writeln!(out, "{pad}group {} {}{attr_s} {{", g.id, quote(&g.label));
-        emit_scope(diag, Some(&g.id), indent + 1, out);
+        emit_scope(diag, Some(&g.id), indent + 1, visited, out);
         let _ = writeln!(out, "{pad}}}");
     }
 }

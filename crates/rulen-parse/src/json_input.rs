@@ -1,7 +1,7 @@
 //! Zero-dependency Structured JSON Graph IR parser for AI-native first-shot generation.
 //! Accepts clean JSON objects describing `arch`/`flow`/`grid`/`er`/`state`/`sequence` diagrams.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rulen_ast::{
     ArrowKind, Diagram, DiagramKind, Direction, Edge, EdgeStyle, Group, Node, NodeShape, NoteSide,
@@ -10,9 +10,10 @@ use rulen_ast::{
 
 use crate::ParseError;
 
+const MAX_JSON_DEPTH: usize = 128;
+
 pub fn is_json_graph(input: &str) -> bool {
-    let t = input.trim_start();
-    t.starts_with('{') && t.trim_end().ends_with('}')
+    input.trim_start().starts_with('{')
 }
 
 pub fn parse_json_graph(input: &str) -> Result<Diagram, ParseError> {
@@ -76,11 +77,17 @@ pub fn parse_json_graph(input: &str) -> Result<Diagram, ParseError> {
         diag.legend = true;
     }
 
-    // Parse groups / containers
+    // Parse groups / containers (deduplicate IDs and break any cyclic or dangling parent references)
     if let Some(groups) = obj.get("groups").and_then(Val::as_arr) {
+        let mut seen_groups: HashSet<String> = HashSet::new();
         for g_val in groups {
             let Some(g) = g_val.as_obj() else { continue };
-            let Some(id) = g.get("id").and_then(Val::as_str) else { continue };
+            let Some(id) = g.get("id").and_then(Val::as_str).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            if !seen_groups.insert(id.to_string()) {
+                continue;
+            }
             let label = g.get("label").and_then(Val::as_str).unwrap_or(id);
             let mut grp = Group::new(id, label, diag.groups.len());
             grp.subtitle = g
@@ -93,11 +100,16 @@ pub fn parse_json_graph(input: &str) -> Result<Diagram, ParseError> {
             if let Some(t) = g.get("tone").and_then(Val::as_str).and_then(Tone::from_str_loose) {
                 grp.tone = t;
             }
-            grp.parent = g.get("parent").and_then(Val::as_str).map(str::to_string);
+            grp.parent = g
+                .get("parent")
+                .and_then(Val::as_str)
+                .filter(|p| !p.is_empty() && *p != id)
+                .map(str::to_string);
             grp.dashed = g.get("dashed").and_then(Val::as_bool).unwrap_or(false);
-            grp.cols = g.get("cols").and_then(Val::as_usize);
+            grp.cols = g.get("cols").and_then(Val::as_usize).map(|c| c.clamp(1, 32));
             diag.groups.push(grp);
         }
+        sanitize_group_hierarchy(&mut diag.groups);
     }
 
     // Parse nodes / ER entities
@@ -118,6 +130,7 @@ pub fn parse_json_graph(input: &str) -> Result<Diagram, ParseError> {
                 .get("parent")
                 .or_else(|| n.get("group"))
                 .and_then(Val::as_str)
+                .filter(|p| diag.find_group(p).is_some())
                 .map(str::to_string);
             if let Some(sh) = n.get("shape").and_then(Val::as_str).and_then(NodeShape::from_str_loose) {
                 node.shape = sh;
@@ -260,6 +273,40 @@ pub fn parse_json_graph(input: &str) -> Result<Diagram, ParseError> {
     Ok(diag)
 }
 
+/// Remove dangling group parent references and break any cyclic parent chains (e.g. `a -> b -> a`).
+fn sanitize_group_hierarchy(groups: &mut [Group]) {
+    let valid_ids: HashSet<String> = groups.iter().map(|g| g.id.clone()).collect();
+    for g in groups.iter_mut() {
+        if let Some(ref p) = g.parent
+            && (!valid_ids.contains(p) || p == &g.id)
+        {
+            g.parent = None;
+        }
+    }
+    let id_to_idx: HashMap<String, usize> = groups
+        .iter()
+        .enumerate()
+        .map(|(i, g)| (g.id.clone(), i))
+        .collect();
+    for i in 0..groups.len() {
+        let mut visited: HashSet<usize> = HashSet::new();
+        visited.insert(i);
+        let mut cur = i;
+        while let Some(p_id) = groups[cur].parent.clone() {
+            let Some(&p_idx) = id_to_idx.get(&p_id) else {
+                groups[cur].parent = None;
+                break;
+            };
+            if !visited.insert(p_idx) {
+                // Break the cycle cleanly on the back-edge!
+                groups[cur].parent = None;
+                break;
+            }
+            cur = p_idx;
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Minimal zero-dependency recursive-descent JSON parser (~115 lines)
 // ---------------------------------------------------------------------------
@@ -288,7 +335,7 @@ impl Val {
     }
     fn as_usize(&self) -> Option<usize> {
         match self {
-            Val::Num(n) if *n >= 0.0 => Some(*n as usize),
+            Val::Num(n) if n.is_finite() && *n >= 0.0 && *n <= 10_000.0 => Some(*n as usize),
             _ => None,
         }
     }
@@ -309,16 +356,22 @@ impl Val {
 struct JParser<'a> {
     bytes: &'a [u8],
     pos: usize,
+    depth: usize,
 }
 
 fn parse_val(input: &str) -> Result<Val, ParseError> {
     let mut p = JParser {
         bytes: input.as_bytes(),
         pos: 0,
+        depth: 0,
     };
     p.skip_ws();
     let v = p.next_val()?;
     p.skip_ws();
+    if p.pos < p.bytes.len() {
+        return Err(ParseError::new(p.cur_line(), "unexpected trailing characters after JSON object")
+            .with_hint("ensure valid JSON without trailing garbage or unmatched braces"));
+    }
     Ok(v)
 }
 
@@ -362,11 +415,16 @@ impl<'a> JParser<'a> {
         }
     }
     fn parse_obj(&mut self) -> Result<Val, ParseError> {
+        if self.depth >= MAX_JSON_DEPTH {
+            return Err(ParseError::new(self.cur_line(), "JSON nesting exceeds maximum depth (128)"));
+        }
+        self.depth += 1;
         self.pos += 1; // '{'
         let mut map = BTreeMap::new();
         self.skip_ws();
         if self.peek() == Some(b'}') {
             self.pos += 1;
+            self.depth -= 1;
             return Ok(Val::Obj(map));
         }
         loop {
@@ -393,14 +451,20 @@ impl<'a> JParser<'a> {
                 _ => return Err(ParseError::new(self.cur_line(), "expected ',' or '}' in JSON object")),
             }
         }
+        self.depth -= 1;
         Ok(Val::Obj(map))
     }
     fn parse_arr(&mut self) -> Result<Val, ParseError> {
+        if self.depth >= MAX_JSON_DEPTH {
+            return Err(ParseError::new(self.cur_line(), "JSON nesting exceeds maximum depth (128)"));
+        }
+        self.depth += 1;
         self.pos += 1; // '['
         let mut out = Vec::new();
         self.skip_ws();
         if self.peek() == Some(b']') {
             self.pos += 1;
+            self.depth -= 1;
             return Ok(Val::Arr(out));
         }
         loop {
@@ -420,6 +484,7 @@ impl<'a> JParser<'a> {
                 _ => return Err(ParseError::new(self.cur_line(), "expected ',' or ']' in JSON array")),
             }
         }
+        self.depth -= 1;
         Ok(Val::Arr(out))
     }
     fn parse_str(&mut self) -> Result<String, ParseError> {
@@ -440,12 +505,30 @@ impl<'a> JParser<'a> {
                     break;
                 }
                 match self.bytes[self.pos] {
-                    b'"' => out.push('"'),
-                    b'\\' => out.push('\\'),
-                    b'/' => out.push('/'),
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
+                    b'"' => {
+                        out.push('"');
+                        self.pos += 1;
+                    }
+                    b'\\' => {
+                        out.push('\\');
+                        self.pos += 1;
+                    }
+                    b'/' => {
+                        out.push('/');
+                        self.pos += 1;
+                    }
+                    b'n' => {
+                        out.push('\n');
+                        self.pos += 1;
+                    }
+                    b'r' => {
+                        out.push('\r');
+                        self.pos += 1;
+                    }
+                    b't' => {
+                        out.push('\t');
+                        self.pos += 1;
+                    }
                     b'u' if self.pos + 5 <= self.bytes.len() => {
                         if let Ok(hex) = std::str::from_utf8(&self.bytes[self.pos + 1..self.pos + 5])
                             && let Ok(code) = u32::from_str_radix(hex, 16)
@@ -453,11 +536,16 @@ impl<'a> JParser<'a> {
                         {
                             out.push(ch);
                         }
-                        self.pos += 4;
+                        self.pos += 5;
                     }
-                    other => out.push(other as char),
+                    _ => {
+                        let s = std::str::from_utf8(&self.bytes[self.pos..])
+                            .map_err(|_| ParseError::new(self.cur_line(), "invalid UTF-8 in JSON escape"))?;
+                        let ch = s.chars().next().unwrap();
+                        out.push(ch);
+                        self.pos += ch.len_utf8();
+                    }
                 }
-                self.pos += 1;
             } else {
                 // Safe UTF-8 multi-byte decoding
                 let s = std::str::from_utf8(&self.bytes[self.pos..])
@@ -483,6 +571,12 @@ impl<'a> JParser<'a> {
         let n = s
             .parse::<f64>()
             .map_err(|_| ParseError::new(self.cur_line(), format!("invalid JSON number '{s}'")))?;
+        if !n.is_finite() {
+            return Err(ParseError::new(
+                self.cur_line(),
+                format!("non-finite JSON number '{s}'"),
+            ));
+        }
         Ok(Val::Num(n))
     }
 }

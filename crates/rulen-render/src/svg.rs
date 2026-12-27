@@ -1756,13 +1756,35 @@ pub(crate) fn find_edge_crossing_halos(
 ) -> std::collections::HashMap<usize, Vec<(Point, f64, f64)>> {
     let mut map: std::collections::HashMap<usize, Vec<(Point, f64, f64)>> =
         std::collections::HashMap::new();
+    // Precompute edge bounding boxes for O(1) disjoint-edge rejection on large dense graphs
+    let bboxes: Vec<(f64, f64, f64, f64)> = edges
+        .iter()
+        .map(|e| {
+            let mut min_x = f64::INFINITY;
+            let mut min_y = f64::INFINITY;
+            let mut max_x = f64::NEG_INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            for p in &e.points {
+                min_x = min_x.min(p.x);
+                min_y = min_y.min(p.y);
+                max_x = max_x.max(p.x);
+                max_y = max_y.max(p.y);
+            }
+            (min_x, min_y, max_x, max_y)
+        })
+        .collect();
     for i in 1..edges.len() {
         let ei = &edges[i];
         if ei.points.len() < 2 {
             continue;
         }
-        for ej in edges.iter().take(i) {
+        let (ix0, iy0, ix1, iy1) = bboxes[i];
+        for (j, ej) in edges.iter().enumerate().take(i) {
             if ej.points.len() < 2 {
+                continue;
+            }
+            let (jx0, jy0, jx1, jy1) = bboxes[j];
+            if ix1 < jx0 - 0.1 || jx1 < ix0 - 0.1 || iy1 < jy0 - 0.1 || jy1 < iy0 - 0.1 {
                 continue;
             }
             for si in 0..ei.points.len() - 1 {

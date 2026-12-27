@@ -1,6 +1,10 @@
 # `rulen`
 
-**亚 1MB（`735 KB`）、零外部依赖、纯 Rust AI 原生现代审美架构图与流程图引擎。**
+[![CI](https://github.com/bary-lab/rulen/actions/workflows/ci.yml/badge.svg)](https://github.com/bary-lab/rulen/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bary-lab/rulen?sort=semver)](https://github.com/bary-lab/rulen/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**亚 1MB（`751 KB`）、零外部依赖、纯 Rust AI 原生现代审美架构图与流程图引擎。**
 
 [English README](README.md) · [实测性能报告](BENCHMARK_REPORT.md) · [竞品深度拆解](COMPETITOR_ANALYSIS.md) · [版本迭代日志](ITERATION_LOG.md)
 
@@ -72,10 +76,30 @@
 
 ## 快速开始
 
-### 构建亚 1MB 单二进制
+### 下载预编译单二进制（[GitHub Releases](https://github.com/bary-lab/rulen/releases)）
+每个正式版本均提供 macOS (`arm64`)、Linux (`x86_64`)、Windows (`x86_64`) 亚 1MB 预编译包与 `SHA256SUMS.txt` 校验文件：
+
+```bash
+# macOS (Apple Silicon)
+curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-macos-arm64.tar.gz | tar -xz
+sudo mv rulen-v4.1.0-macos-arm64/rulen /usr/local/bin/
+
+# Linux (x86_64)
+curl -fsSL https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-linux-x86_64.tar.gz | tar -xz
+sudo mv rulen-v4.1.0-linux-x86_64/rulen /usr/local/bin/
+```
+
+```powershell
+# Windows (x86_64 PowerShell)
+Invoke-WebRequest -Uri https://github.com/bary-lab/rulen/releases/latest/download/rulen-v4.1.0-windows-x86_64.zip -OutFile rulen.zip
+Expand-Archive rulen.zip -DestinationPath .
+.\rulen-v4.1.0-windows-x86_64\rulen.exe --version
+```
+
+### 从源码构建亚 1MB 单二进制
 ```bash
 cargo build --profile release-lite -p rulen-cli
-ls -lh target/release-lite/rulen   # 仅 735 KB!
+ls -lh target/release-lite/rulen   # 仅 751 KB (768,928 B)!
 ```
 
 ### 常用命令

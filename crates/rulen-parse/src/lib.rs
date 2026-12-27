@@ -76,10 +76,16 @@ impl std::fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-/// Strip UTF-8 BOM and accidental outer Markdown code fences (` ```rulen `, ` ```mermaid `, etc.)
-/// that LLMs frequently include in tool calls.
+/// Strip UTF-8 BOM, normalize CRLF line endings, and strip accidental outer Markdown code fences
+/// (` ```rulen `, ` ```mermaid `, etc.) that LLMs frequently include in tool calls.
 pub fn preprocess_input(input: &str) -> String {
-    let s = input.trim_start_matches('\u{FEFF}').trim();
+    let normalized = if input.contains('\r') {
+        input.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        input.to_string()
+    };
+    let no_bom = normalized.trim_start_matches('\u{FEFF}');
+    let s = no_bom.trim();
     if let Some(after_open) = s.strip_prefix("```") {
         // Strip language tag line (`mermaid`, `rulen`, `dot`, `json`, etc.)
         if let Some(nl) = after_open.find('\n') {
@@ -91,7 +97,7 @@ pub fn preprocess_input(input: &str) -> String {
             return body.to_string();
         }
     }
-    input.trim_start_matches('\u{FEFF}').to_string()
+    no_bom.to_string()
 }
 
 /// Auto-detect Structured JSON, Graphviz DOT, Mermaid, or Native `rulen` DSL and parse into a `Diagram` IR.

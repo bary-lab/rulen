@@ -10,7 +10,7 @@ use rulen_theme::icons::{resolve_icon, IconOp};
 use rulen_theme::{Color, GridPattern, Theme};
 
 use crate::png_codec::encode_rgba_png;
-use crate::ttf::{fallback_stroke_glyph, global_fonts, FontStyle};
+use crate::ttf::{fallback_advance, fallback_stroke_glyph, global_fonts, FontStack, FontStyle};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TextAlign {
@@ -22,13 +22,24 @@ enum TextAlign {
 /// Render a laid-out `LayoutScene` into a compressed pure-Rust HD PNG byte buffer.
 /// `scale = 2.0` produces Retina-crisp 2× HD output; `1.0` produces native 1× speed.
 pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
+    render_png_with_fonts(scene, theme, scale, global_fonts())
+}
+
+/// Render a laid-out `LayoutScene` using an explicit `FontStack` (enables deterministic
+/// fontless and Latin-only degradation testing across all operating systems).
+pub fn render_png_with_fonts(
+    scene: &LayoutScene,
+    theme: &Theme,
+    scale: f64,
+    fonts: &FontStack,
+) -> Vec<u8> {
     let scale = scale.clamp(0.5, 4.0) as f32;
     let logical_w = scene.width.max(240.0) as f32;
     let logical_h = scene.height.max(160.0) as f32;
     let pw = ((logical_w * scale).ceil() as u32).clamp(1, 8192);
     let ph = ((logical_h * scale).ceil() as u32).clamp(1, 8192);
 
-    let mut c = Canvas::new(pw, ph, scale, theme.bg);
+    let mut c = Canvas::new(pw, ph, scale, theme.bg, fonts);
     draw_background(&mut c, logical_w, logical_h, theme);
     draw_title_header(&mut c, scene, logical_w, theme);
 
@@ -102,15 +113,16 @@ pub fn render_png(scene: &LayoutScene, theme: &Theme, scale: f64) -> Vec<u8> {
     encode_rgba_png(pw, ph, &c.buf)
 }
 
-struct Canvas {
+struct Canvas<'a> {
     w: u32,
     h: u32,
     scale: f32,
     buf: Vec<u8>,
+    fonts: &'a FontStack,
 }
 
-impl Canvas {
-    fn new(w: u32, h: u32, scale: f32, bg: Color) -> Self {
+impl<'a> Canvas<'a> {
+    fn new(w: u32, h: u32, scale: f32, bg: Color, fonts: &'a FontStack) -> Self {
         let mut buf = vec![0u8; (w as usize) * (h as usize) * 4];
         for px in buf.as_chunks_mut::<4>().0 {
             px[0] = bg.r;
@@ -118,7 +130,13 @@ impl Canvas {
             px[2] = bg.b;
             px[3] = 255;
         }
-        Self { w, h, scale, buf }
+        Self {
+            w,
+            h,
+            scale,
+            buf,
+            fonts,
+        }
     }
 
     #[inline]
@@ -665,8 +683,9 @@ impl Canvas {
         if text.is_empty() {
             return;
         }
-        let fonts = global_fonts();
+        let fonts = self.fonts;
         let px_size = size * self.scale;
+        let is_mono = style == FontStyle::Mono;
 
         if fonts.has_system_fonts() {
             let total_w = fonts.measure_width(text, px_size, style);
@@ -700,15 +719,36 @@ impl Canvas {
                     }
                     pen_x += glyph.advance;
                 } else {
-                    pen_x += px_size * 0.55;
+                    // Graceful degradation when a glyph (e.g. CJK or emoji on Latin-only Linux/Windows)
+                    // is absent from system TTFs: preserve exact advance matching `measure_width`
+                    // and draw fallback strokes if available.
+                    let adv = fallback_advance(ch, px_size, is_mono);
+                    let strokes = fallback_stroke_glyph(ch);
+                    if !strokes.is_empty() {
+                        let cw = adv / self.scale;
+                        let ch_h = size * 0.72;
+                        let top_y = baseline_y - ch_h;
+                        let sw = (size * if style == FontStyle::Bold { 0.11 } else { 0.085 }).max(1.0);
+                        let lx = pen_x / self.scale;
+                        for &(x0, y0, x1, y1) in strokes {
+                            self.draw_line(
+                                lx + x0 * (cw * 0.82),
+                                top_y + y0 * ch_h,
+                                lx + x1 * (cw * 0.82),
+                                top_y + y1 * ch_h,
+                                sw,
+                                color,
+                            );
+                        }
+                    }
+                    pen_x += adv;
                 }
                 prev_ch = Some(ch);
             }
         } else {
             // Fontless container fallback: clean built-in geometric vector stroke font
-            let cw = size * 0.58;
             let ch_h = size * 0.72;
-            let total_w = (text.chars().count() as f32) * cw;
+            let total_w = fonts.measure_width(text, size, style);
             let mut pen_x = match align {
                 TextAlign::Left => x,
                 TextAlign::Center => x - total_w * 0.5,
@@ -717,6 +757,7 @@ impl Canvas {
             let top_y = baseline_y - ch_h;
             let sw = (size * if style == FontStyle::Bold { 0.11 } else { 0.085 }).max(1.0);
             for ch in text.chars() {
+                let cw = fallback_advance(ch, size, is_mono);
                 for &(x0, y0, x1, y1) in fallback_stroke_glyph(ch) {
                     self.draw_line(
                         pen_x + x0 * (cw * 0.82),
@@ -1794,7 +1835,7 @@ fn draw_seq_block_labels(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
     );
     if !b.label.is_empty() {
         let lbl = format!("[{}]", b.label);
-        let tw = global_fonts().measure_width(&lbl, 11.0, FontStyle::Bold) as f64;
+        let tw = c.fonts.measure_width(&lbl, 11.0, FontStyle::Bold) as f64;
         let lw = (tw + 16.0).max(48.0);
         let lx = b.label_x;
         let ly = t.y + 2.0;
@@ -1823,7 +1864,7 @@ fn draw_seq_block_labels(c: &mut Canvas, b: &LayoutSeqBlock, theme: &Theme) {
     for (dy, dlbl) in &b.dividers {
         if !dlbl.is_empty() {
             let lbl = format!("{div_kw} [{dlbl}]");
-            let tw = global_fonts().measure_width(&lbl, 10.8, FontStyle::Bold) as f64;
+            let tw = c.fonts.measure_width(&lbl, 10.8, FontStyle::Bold) as f64;
             let lw = (tw + 16.0).max(48.0);
             let lx = b.divider_label_x;
             let ly = *dy + 4.0;
@@ -1863,7 +1904,7 @@ fn draw_seq_divider(c: &mut Canvas, d: &rulen_ast::LayoutDivider, theme: &Theme)
     let col = theme.divider.with_alpha(190);
     c.draw_line(d.x0 as f32, (d.y - 2.0) as f32, d.x1 as f32, (d.y - 2.0) as f32, 1.0, col);
     c.draw_line(d.x0 as f32, (d.y + 2.0) as f32, d.x1 as f32, (d.y + 2.0) as f32, 1.0, col);
-    let tw = global_fonts().measure_width(&d.label, 10.5, FontStyle::Bold) as f64;
+    let tw = c.fonts.measure_width(&d.label, 10.5, FontStyle::Bold) as f64;
     let bw = (tw + 28.0).max(110.0);
     let cx = 0.5 * (d.x0 + d.x1);
     c.draw_rrect_grad(
@@ -2073,4 +2114,75 @@ fn sample_rrect_outline(r: Rect, rad: f64) -> Vec<Point> {
         pts.push(first);
     }
     pts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rulen_ast::{DiagramKind, LayoutEdge, LayoutNode, LayoutScene};
+
+    fn sample_multilingual_scene() -> LayoutScene {
+        LayoutScene {
+            kind: DiagramKind::Flow,
+            title: Some("Edge Gateway 网关 🚀".to_string()),
+            subtitle: Some("Latin + 中文 + Emoji".to_string()),
+            width: 420.0,
+            height: 220.0,
+            header_height: 68.0,
+            nodes: vec![LayoutNode {
+                id: "gw".to_string(),
+                label: "Query API 查询 🔥".to_string(),
+                subtitle: Some("QPS 10k · 零依赖".to_string()),
+                badge: Some("v4.1".to_string()),
+                shape: NodeShape::Card,
+                icon: Some("server".to_string()),
+                tone: Tone::Primary,
+                custom_fill: None,
+                custom_stroke: None,
+                parent: None,
+                fields: Vec::new(),
+                rect: Rect::new(60.0, 96.0, 260.0, 72.0),
+                label_lines: vec!["Query API 查询 🔥".to_string()],
+                subtitle_lines: vec!["QPS 10k · 零依赖".to_string()],
+            }],
+            edges: vec![LayoutEdge {
+                id: 0,
+                from: "gw".to_string(),
+                to: "gw".to_string(),
+                label: Some("TLS 1.3 🔒".to_string()),
+                label_lines: vec!["TLS 1.3 🔒".to_string()],
+                label_rect: Some(Rect::new(140.0, 178.0, 96.0, 22.0)),
+                style: EdgeStyle::Solid,
+                start_arrow: ArrowKind::None,
+                end_arrow: ArrowKind::Filled,
+                tone: Tone::Accent,
+                points: vec![Point::new(320.0, 120.0), Point::new(360.0, 120.0), Point::new(360.0, 150.0)],
+                corner_radius: 6.0,
+                is_self_loop: true,
+                is_back_edge: false,
+                seq_num: None,
+            }],
+            ..LayoutScene::default()
+        }
+    }
+
+    #[test]
+    fn renders_valid_png_with_zero_system_fonts_fallback() {
+        let scene = sample_multilingual_scene();
+        let empty = FontStack::empty();
+        let png = render_png_with_fonts(&scene, &Theme::linear_dark(), 1.0, &empty);
+        assert!(png.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+        assert!(png.ends_with(b"IEND\xAE\x42\x60\x82"));
+        assert!(png.len() > 2000);
+    }
+
+    #[test]
+    fn renders_valid_png_with_latin_only_fonts_for_cjk_and_emoji() {
+        let scene = sample_multilingual_scene();
+        let latin_only = FontStack::without_cjk();
+        let png = render_png_with_fonts(&scene, &Theme::stripe_light(), 1.0, &latin_only);
+        assert!(png.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+        assert!(png.ends_with(b"IEND\xAE\x42\x60\x82"));
+        assert!(png.len() > 2000);
+    }
 }

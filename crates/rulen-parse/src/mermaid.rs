@@ -128,7 +128,8 @@ fn parse_mermaid_flowchart(
             }
             if low.starts_with("subgraph ") {
                 let rest = stmt[9..].trim();
-                let (gid, label) = parse_subgraph_title(rest, diag.groups.len());
+                let (raw_gid, label) = parse_subgraph_title(rest, diag.groups.len());
+                let gid = unique_group_id(&diag, &raw_gid);
                 let mut grp = Group::new(gid.clone(), label, diag.groups.len());
                 grp.parent = group_stack.last().cloned();
                 diag.groups.push(grp);
@@ -239,6 +240,11 @@ fn find_mmd_edge(s: &str) -> Option<(MmdEdgeMatch, Option<String>)> {
     let mut i = 0;
     while i < bytes.len() {
         let b = bytes[i];
+        if b >= 0x80 {
+            let step = s[i..].chars().next().map_or(1, char::len_utf8);
+            i += step;
+            continue;
+        }
         if b == b'"' {
             in_quote = !in_quote;
             i += 1;
@@ -740,8 +746,14 @@ fn parse_mermaid_state(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
         if let Some(rest) = strip_prefix_ci(line, "state ") {
             let rest = rest.trim();
             if let Some(before) = rest.strip_suffix('{') {
-                let id = before.trim().trim_matches('"').to_string();
-                let mut grp = Group::new(id.clone(), id.clone(), diag.groups.len());
+                let raw_id = before.trim().trim_matches('"');
+                let label = if raw_id.is_empty() {
+                    format!("state_{}", diag.groups.len())
+                } else {
+                    raw_id.to_string()
+                };
+                let id = unique_group_id(&diag, &label);
+                let mut grp = Group::new(id.clone(), label, diag.groups.len());
                 grp.parent = group_stack.last().cloned();
                 diag.groups.push(grp);
                 group_stack.push(id);
@@ -960,13 +972,19 @@ fn parse_mermaid_class(lines: &[(usize, &str)]) -> Result<Diagram, ParseError> {
         if let Some(rest) = strip_prefix_ci(line, "namespace ")
             && let Some(before) = rest.strip_suffix('{')
         {
-            let name = unquote(before.trim());
-            let mut grp = Group::new(name.clone(), name.clone(), diag.groups.len());
+            let label = unquote(before.trim());
+            let base = if label.is_empty() {
+                format!("namespace_{}", diag.groups.len())
+            } else {
+                label.clone()
+            };
+            let gid = unique_group_id(&diag, &base);
+            let mut grp = Group::new(gid.clone(), if label.is_empty() { gid.clone() } else { label }, diag.groups.len());
             grp.parent = group_stack.last().cloned();
             grp.icon = Some("layers".to_string());
             grp.tone = Tone::Primary;
             diag.groups.push(grp);
-            group_stack.push(name);
+            group_stack.push(gid);
             continue;
         }
 
@@ -1168,6 +1186,25 @@ fn try_parse_uml_relation(diag: &mut Diagram, line: &str, parent: Option<&str>) 
         }
     }
     false
+}
+
+fn unique_group_id(diag: &Diagram, desired: &str) -> String {
+    let base = if desired.is_empty() {
+        "group"
+    } else {
+        desired
+    };
+    if diag.find_group(base).is_none() {
+        return base.to_string();
+    }
+    let mut k = 2usize;
+    loop {
+        let cand = format!("{base}_{k}");
+        if diag.find_group(&cand).is_none() {
+            return cand;
+        }
+        k += 1;
+    }
 }
 
 fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {

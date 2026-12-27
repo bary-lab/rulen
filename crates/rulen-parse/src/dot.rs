@@ -68,9 +68,10 @@ fn strip_dot_comments(input: &str) -> String {
     while i < bytes.len() {
         if in_str {
             if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                out.push(bytes[i] as char);
-                out.push(bytes[i + 1] as char);
-                i += 2;
+                out.push('\\');
+                let next_ch = input[i + 1..].chars().next().unwrap();
+                out.push(next_ch);
+                i += 1 + next_ch.len_utf8();
                 continue;
             }
             if bytes[i] == b'"' {
@@ -161,13 +162,14 @@ fn tokenize_dot(s: &str) -> Vec<Tok> {
                 let mut buf = String::new();
                 while i < bytes.len() {
                     if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                        match bytes[i + 1] {
-                            b'n' | b'l' | b'r' => buf.push('\n'),
-                            b'"' => buf.push('"'),
-                            b'\\' => buf.push('\\'),
-                            other => buf.push(other as char),
+                        let next_ch = s[i + 1..].chars().next().unwrap();
+                        match next_ch {
+                            'n' | 'l' | 'r' => buf.push('\n'),
+                            '"' => buf.push('"'),
+                            '\\' => buf.push('\\'),
+                            other => buf.push(other),
                         }
-                        i += 2;
+                        i += 1 + next_ch.len_utf8();
                     } else if bytes[i] == b'"' {
                         i += 1;
                         break;
@@ -219,7 +221,7 @@ fn tokenize_dot(s: &str) -> Vec<Tok> {
                 if i > start {
                     toks.push(Tok::Ident(s[start..i].to_string()));
                 } else {
-                    i += 1;
+                    i += s[i..].chars().next().map_or(1, char::len_utf8);
                 }
             }
         }
@@ -276,12 +278,15 @@ impl<'a> DotParser<'a> {
         }
         if self.peek() == Some(&Tok::LBrace) {
             self.pos += 1;
-            self.parse_block(None)?;
+            self.parse_block(None, 0)?;
         }
         Ok(())
     }
 
-    fn parse_block(&mut self, current_cluster: Option<&str>) -> Result<(), ParseError> {
+    fn parse_block(&mut self, current_cluster: Option<&str>, depth: usize) -> Result<(), ParseError> {
+        if depth > 64 {
+            return Err(ParseError::new(1, "DOT subgraph nesting exceeds maximum depth (64)"));
+        }
         while let Some(tok) = self.peek().cloned() {
             match tok {
                 Tok::RBrace => {
@@ -299,26 +304,39 @@ impl<'a> DotParser<'a> {
                         format!("cluster_{}", self.diag.groups.len())
                     };
                     let is_cluster = raw_id.starts_with("cluster") || !raw_id.is_empty();
-                    let gid = raw_id
+                    let base_gid = raw_id
                         .strip_prefix("cluster_")
                         .or_else(|| raw_id.strip_prefix("cluster"))
                         .filter(|s| !s.is_empty())
                         .unwrap_or(&raw_id)
                         .to_string();
+                    let mut gid = if base_gid.is_empty() {
+                        format!("cluster_{}", self.diag.groups.len())
+                    } else {
+                        base_gid.clone()
+                    };
+                    if self.diag.find_group(&gid).is_some() {
+                        let mut k = 2usize;
+                        while self.diag.find_group(&format!("{gid}_{k}")).is_some() {
+                            k += 1;
+                        }
+                        gid = format!("{gid}_{k}");
+                    }
                     if self.peek() == Some(&Tok::LBrace) {
                         self.pos += 1;
                         if is_cluster {
-                            let mut grp = Group::new(gid.clone(), gid.clone(), self.diag.groups.len());
+                            let label = if base_gid.is_empty() { gid.clone() } else { base_gid };
+                            let mut grp = Group::new(gid.clone(), label, self.diag.groups.len());
                             grp.parent = self.group_stack.last().cloned();
-                            let (ic, tn) = infer_dot_icon_tone(&gid, &gid);
+                            let (ic, tn) = infer_dot_icon_tone(&gid, &grp.label);
                             grp.icon = ic;
                             grp.tone = tn;
                             self.diag.groups.push(grp);
                             self.group_stack.push(gid.clone());
-                            self.parse_block(Some(&gid))?;
+                            self.parse_block(Some(&gid), depth + 1)?;
                             self.group_stack.pop();
                         } else {
-                            self.parse_block(current_cluster)?;
+                            self.parse_block(current_cluster, depth + 1)?;
                         }
                     }
                 }
